@@ -26,8 +26,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
@@ -44,6 +44,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import java.io.File
@@ -77,7 +78,6 @@ import org.eu.nl.syu.yareader.image.pictureAllocator
 import org.eu.nl.syu.yareader.playback.MediaCommand
 import org.eu.nl.syu.yareader.playback.MediaControls
 import org.eu.nl.syu.yareader.playback.NowPlaying
-import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
@@ -213,6 +213,14 @@ class LibraryWindowTest {
         onAllNodes(named(name) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    /** Where the button is that leads back. While pages change there are two of them. */
+    private fun DesktopComposeUiTest.wayBack(): Offset {
+        val button = hasContentDescription("Back") and hasClickAction()
+        waitUntil("one way back is shown", 5_000) { onAllNodes(button).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 }
+        waitForIdle()
+        return onNode(button).fetchSemanticsNode().boundsInRoot.topLeft
+    }
+
     private fun DesktopComposeUiTest.chooseFolder(books: Int = 4) {
         tap("Add books")
         tap("Choose your book folder")
@@ -244,10 +252,15 @@ class LibraryWindowTest {
         tap("By author (ascending)")
         tap("By title (ascending)")
         tap("The Tower")
+        await("The Long Stair")
+        val corners = mutableListOf(wayBack())
         tap("The Long Stair")
         await("Start reading")
+        corners += wayBack()
         tap("Edit")
         await("Edit book")
+        corners += wayBack()
+        assertEquals("the way back is in the same corner of all pages: $corners", 1, corners.toSet().size)
         for (i in 1..3) tap("Back")
         // The sidebar stays beside all of them
         for ((page, wayBack) in listOf("Bookmarks" to "Back", "Reading History" to "Back")) {
@@ -369,6 +382,14 @@ class LibraryWindowTest {
         onNode(page).performKeyInput { if (isCtrl) withKeyDown(Key.CtrlLeft) { pressKey(key) } else pressKey(key) }
     }
 
+    /** Somebody has to let go again. */
+    private fun DesktopComposeUiTest.hold(at: Offset) {
+        onNode(page).performMouseInput {
+            moveTo(at)
+            press()
+        }
+    }
+
     @Test
     fun bookIsReadAndFoundAgainWhereItWasLeft() = use {
         chooseFolder()
@@ -431,7 +452,7 @@ class LibraryWindowTest {
         File(home, "words.txt").writeText("night knight\n")
         assertTrue(program.speech.importDictionary(File(home, "words.txt")))
         val book = read("A Long Night")
-        runOnIdle { book.act(ReaderActionRegistry.TTS_PLAY) }
+        runOnIdle { book.readAloud.start() }
         await("Start reading")
         assertEquals("nothing is said before that", 0, service.texts.size)
         tap("Start reading")
@@ -566,9 +587,66 @@ class LibraryWindowTest {
         onNode(page).performMouseInput { click(middle) }
         waitUntil("a click ends it", 5_000) { !book.session.selection.isThere }
         assertEquals(1, book.session.state.value.page)
-        onNode(page).performMouseInput { doubleClick(middle) }
+        hold(middle)
         waitUntil("a word is selected", 5_000) { book.session.selection.isThere }
+        onNode(page).performMouseInput { release() }
         assertTrue(copied.contains(book.session.selection.current!!.text!!))
+    }
+
+    /** The menu once took a click for the second one of two if it came right after the mouse had moved into it. */
+    @Test
+    fun aQuickClickInTheMenuCounts() = use {
+        chooseFolder()
+        val book = read("A Long Night")
+        onNode(page).performMouseInput { rightClick(Offset(200f, 200f)) }
+        val pages = hasContentDescription("Go to")
+        await(pages)
+        // Longer than two clicks are apart, without a movement
+        Thread.sleep(400)
+        onNode(pages).performMouseInput { click(Offset(width * .6f, height * .5f)) }
+        waitUntil("the book is at another page", 5_000) { book.session.state.value.page > 1 }
+        await(pages)
+        onNode(page).performMouseInput { click(Offset(width * .97f, height * .97f)) }
+        waitUntil("a click beside it closes it", 5_000) { onAllNodes(pages).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+    }
+
+    /** At the left and right of the page a click turns it. Everything else opens the menu, and nothing else. */
+    @Test
+    fun aClickTurnsThePageOrOpensTheMenu() = use {
+        chooseFolder()
+        val book = read("A Long Night")
+        val menu = hasContentDescription("Go to")
+        fun clickAt(x: Float, y: Float, button: MouseButton = MouseButton.Primary) =
+            onNode(page).performMouseInput { click(Offset(width * x, height * y), button) }
+        var expected = 1
+        for (height in listOf(.1f, .5f, .9f)) {
+            clickAt(.9f, height)
+            expected += 2
+            awaitPage(book, "page $expected") { it == expected }
+        }
+        for (height in listOf(.1f, .5f, .9f)) {
+            clickAt(.1f, height)
+            expected -= 2
+            awaitPage(book, "page $expected") { it == expected }
+        }
+        fun closeMenu() {
+            await(menu)
+            // The left edge is the only place that the menu never covers here
+            onNode(page).performMouseInput { click(Offset(width * .03f, height * .97f)) }
+            waitUntil("the menu is closed", 5_000) { onAllNodes(menu).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+        }
+        for (height in listOf(.1f, .5f, .9f)) {
+            clickAt(.5f, height)
+            closeMenu()
+        }
+        for (button in listOf(MouseButton.Secondary, MouseButton.Tertiary)) for (x in listOf(.1f, .9f)) {
+            clickAt(x, .5f, button)
+            closeMenu()
+        }
+        assertEquals(1, book.session.state.value.page)
+        clickAt(.5f, .5f)
+        await(menu)
+        assertTrue(onAllNodes(hasText("Tap zones")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
     }
 
     @Test
@@ -592,8 +670,9 @@ class LibraryWindowTest {
         tap("Home")
         tap("Ebooks")
         val book = read("A Long Night")
-        onNode(page).performMouseInput { doubleClick(Offset(300f, 400f)) }
+        hold(Offset(300f, 400f))
         waitUntil("a word is selected", 5_000) { book.session.selection.current?.text != null }
+        onNode(page).performMouseInput { release() }
         val word = book.session.selection.current!!.text!!.trim()
         tap("Copy quote")
         waitUntil("the quote is copied", 10_000) { copied.startsWith("“") }
@@ -626,9 +705,10 @@ class LibraryWindowTest {
             BackgroundThread.await { (20 until 440 step 20).map { Offset(270f, it.toFloat()) }.firstOrNull { book.session.document.getEmbeddedImage(it.x.toInt(), it.y.toInt(), pictureAllocator) != null } }
         }
         assertNotNull("the picture is on the page", at)
-        onNode(page).performMouseInput { doubleClick(at!!) }
+        hold(at!!)
         val shown = SemanticsMatcher("the picture") { it.config.getOrNull(SemanticsProperties.TestTag) == PICTURE }
         await(shown)
+        onNode(page).performMouseInput { release() }
         val open = window.reader.model.openPicture.value!!
         assertEquals(300 to 200, open.picture.width to open.picture.height)
         val fitting = open.place!!
@@ -650,7 +730,7 @@ class LibraryWindowTest {
 
         // It is found again without the file, by the way back from another page
         assertTrue(new.delete())
-        runBlocking(Dispatchers.Main) { book.act(ReaderActionRegistry.BOOK_INFO) }
+        runBlocking(Dispatchers.Main) { book.showDetails() }
         waitUntil("the book is closed", 5_000) { window.reader.current == null }
         tap("Back")
         book = awaitBook("Another One")

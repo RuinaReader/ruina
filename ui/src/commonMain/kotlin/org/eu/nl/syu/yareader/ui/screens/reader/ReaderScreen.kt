@@ -23,9 +23,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
@@ -59,7 +59,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.eu.nl.syu.yareader.ui.icons.Icons
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
@@ -68,7 +67,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
@@ -81,16 +79,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -122,11 +119,9 @@ import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
-import org.eu.nl.syu.yareader.ui.platform.KeepFullscreen
 import org.eu.nl.syu.yareader.ui.platform.SystemBars
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
 import org.eu.nl.syu.yareader.ui.platform.hasMouse
-import org.eu.nl.syu.yareader.ui.platform.sheetProperties
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.reader.StatusBarItem
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
@@ -296,6 +291,10 @@ fun ReaderScreen(
     onApplyStyleProps: (SRProperties) -> Unit = {},
     onLeft: () -> Unit = {},
     onPagePlaced: (offset: IntOffset, accentColor: Int) -> Unit = { _, _ -> },
+    /** Whether nothing is on top of the page, so that it can have the keys. */
+    onPageFree: (Boolean) -> Unit = {},
+    /** See [PanelSheet]. */
+    onSecondClick: () -> Unit = {},
     onPauseReadingTimer: () -> Unit = {},
     onResumeReadingTimer: () -> Unit = {},
     onBack: () -> Unit,
@@ -303,6 +302,10 @@ fun ReaderScreen(
     page: @Composable () -> Unit
 ) {
     var showReaderMenu by remember { mutableStateOf(false) }
+    val lastPress = remember { LastPress() }
+    var menuPlace by remember { mutableStateOf<Offset?>(null) }
+    // The way back from there is to the menu
+    var isStyleFromMenu by remember { mutableStateOf(false) }
     var showReaderToc by remember { mutableStateOf(false) }
     var tocEntries by remember { mutableStateOf(emptyList<ReaderTocItemUi>()) }
     var tocCurrentPage by remember { mutableStateOf(-1) }
@@ -353,6 +356,8 @@ fun ReaderScreen(
 
     LaunchedEffect(readerViewModel.menuOpenRequestToken.value) {
         if (readerViewModel.menuOpenRequestToken.value > 0) {
+            menuPlace = lastPress.recent()
+            showReaderStyle = false
             showReaderMenu = true
         }
     }
@@ -385,7 +390,9 @@ fun ReaderScreen(
 
     LaunchedEffect(readerViewModel.styleOpenRequestToken.value) {
         if (readerViewModel.styleOpenRequestToken.value > 0) {
+            menuPlace = lastPress.recent()
             styleSnapshot = onRequestStyleSnapshot()
+            isStyleFromMenu = false
             showReaderStyle = styleSnapshot != null
         }
     }
@@ -441,23 +448,14 @@ fun ReaderScreen(
         }
     }
 
+    val isCovered = showExitConfirm || showReaderBookmarkEdit || showReaderSearch || showReaderBookmarks || showDefinitionHistory ||
+            showReaderMenu || showReaderToc || showReaderGo || showReaderTts || showReaderStyle || showReaderSelection || tapZoneVisible
+    LaunchedEffect(isCovered) { onPageFree(!isCovered) }
+
     // Back navigation: close top-most reader overlay first; route pop is handled by NavHost.
-    BackHandler(enabled = isBackHandlerEnabled && (
-        showExitConfirm ||
-            openPicture != null ||
-            readerViewModel.focusedBookmark.value != null ||
-            showReaderBookmarkEdit ||
-            showReaderSearch ||
-            showReaderBookmarks ||
-            showDefinitionHistory ||
-            showReaderMenu ||
-            showReaderToc ||
-            showReaderGo ||
-            showReaderTts ||
-            showReaderStyle ||
-            showReaderSelection ||
-            tapZoneVisible
-    )) {
+    BackHandler(
+        enabled = isBackHandlerEnabled && (isCovered || openPicture != null || readerViewModel.focusedBookmark.value != null)
+    ) {
         when {
             showExitConfirm -> showExitConfirm = false
             openPicture != null -> openPicture = null
@@ -480,7 +478,10 @@ fun ReaderScreen(
                 showReaderTts = false
                 onTtsStopAndClose()
             }
-            showReaderStyle -> showReaderStyle = false
+            showReaderStyle -> {
+                showReaderStyle = false
+                showReaderMenu = isStyleFromMenu
+            }
             showReaderSelection -> onSelectionClose()
             tapZoneVisible -> readerViewModel.hideTapZoneOverlay()
         }
@@ -489,8 +490,6 @@ fun ReaderScreen(
     val accentColor = MaterialTheme.colorScheme.primary
     SideEffect { readerViewModel.accentColor = accentColor.toArgb() }
     SystemBars(color = pageColor, colorAfterwards = MaterialTheme.colorScheme.surface)
-    // The page is still behind the system bars when a sheet is open
-    val sheetProperties = remember(pageColor) { sheetProperties(hasLightBars = pageColor.luminance() > .5f) }
 
     // For the scrubber of the menu and the go-to panel
     var chapters by remember(route.filePath) { mutableStateOf(emptyList<ReaderTocItemUi>()) }
@@ -506,6 +505,8 @@ fun ReaderScreen(
 
     PaperScaffold(
         paper = pageColor,
+        // Anywhere in the reader, not only on the page
+        modifier = if (hasMouse) lastPress.follow(onMenuPress = readerViewModel::requestMenuOpen) else Modifier,
         // On top of the bar of the reader too, not below it
         screens = {
             if (showReaderSearch) {
@@ -557,6 +558,225 @@ fun ReaderScreen(
                         onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() }
                     )
                 }
+            }
+
+            val menu: @Composable () -> Unit = {
+                // The reader only knows its page while it holds a picture of it. The engine always knows
+                var position by remember { mutableStateOf(onRequestGoState()?.takeIf { it.second > 0 }) }
+                LaunchedEffect(Unit) { if (position == null) position = onLoadPosition() }
+                ReaderMenuScreen(
+                    page = position?.first ?: 0,
+                    pageCount = position?.second ?: 0,
+                    chapters = chapters,
+                    onGoToPage = onGoToPage,
+                    onNewBookmark = {
+                        showReaderMenu = false
+                        onNewBookmark()
+                    },
+                    onBookInfo = {
+                        showReaderMenu = false
+                        onOpenBookInfo()
+                    },
+                    onTtsPlay = {
+                        showReaderMenu = false
+                        onTtsPlay()
+                    },
+                    onToc = {
+                        showReaderMenu = false
+                        val snapshot = onRequestTocSnapshot() ?: return@ReaderMenuScreen
+                        tocEntries = snapshot.first
+                        tocCurrentPage = snapshot.second
+                        showReaderToc = true
+                    },
+                    onBookmarks = {
+                        showReaderMenu = false
+                        onOpenBookmarks()
+                    },
+                    onStyle = {
+                        showReaderMenu = false
+                        styleSnapshot = onRequestStyleSnapshot()
+                        isStyleFromMenu = true
+                        showReaderStyle = styleSnapshot != null
+                    },
+                    onStartSelection = {
+                        showReaderMenu = false
+                        onStartSelection()
+                    },
+                    onSearch = {
+                        showReaderMenu = false
+                        onOpenSearch()
+                    },
+                    onOptions = {
+                        showReaderMenu = false
+                        onOpenSettings()
+                    },
+                    onToggleFullscreen = {
+                        showReaderMenu = false
+                        onToggleFullscreen()
+                    },
+                    onOpenBook = {
+                        showReaderMenu = false
+                        onOpenBook()
+                    },
+                    onRecentBooks = {
+                        showReaderMenu = false
+                        onOpenRecentBooks()
+                    },
+                    onOpenLibrary = {
+                        showReaderMenu = false
+                        onOpenLibrary()
+                    },
+                    onShowTapZones = {
+                        showReaderMenu = false
+                        val actionNames = onRequestTapZoneActionNames()
+                        if (actionNames.size == 9) {
+                            readerViewModel.showTapZoneOverlay(actionNames, keepUntilTapped = true)
+                        }
+                    }.takeUnless { hasMouse },
+                    onSaveAllImages = {
+                        showReaderMenu = false
+                        onSaveAllImages()
+                    },
+                    onExit = {
+                        showReaderMenu = false
+                        showExitConfirm = true
+                    },
+                    onExtensionAction = { button ->
+                        showReaderMenu = false
+                        onExtensionAction(button)
+                    }
+                )
+            }
+            // A submenu of it. It can also be opened by itself, but leads to the menu then too
+            val style: @Composable () -> Unit = {
+                styleSnapshot?.let { (props, language) ->
+                    ReaderStyleSheet(
+                        initialProps = props,
+                        bookLanguage = language,
+                        onApplyProps = onApplyStyleProps,
+                        onBack = {
+                            showReaderStyle = false
+                            showReaderMenu = true
+                        }
+                    )
+                }
+            }
+            if (hasMouse) {
+                // What it showed last stays while it goes
+                var isStyle by remember { mutableStateOf(false) }
+                if (showReaderStyle != isStyle && (showReaderStyle || showReaderMenu)) isStyle = showReaderStyle
+                MenuPopup(
+                    isOpen = showReaderMenu || showReaderStyle,
+                    page = isStyle,
+                    at = menuPlace,
+                    onDismiss = {
+                        showReaderMenu = false
+                        showReaderStyle = false
+                    },
+                    onMove = {
+                        menuPlace = it
+                        showReaderStyle = false
+                        showReaderMenu = true
+                    },
+                    onSecondClick = onSecondClick,
+                    content = if (isStyle) style else menu
+                )
+            } else {
+                PanelSheet(isOpen = showReaderMenu, onDismiss = { showReaderMenu = false }, content = menu)
+                // The page behind it shows what the settings do
+                PanelSheet(isOpen = showReaderStyle, onDismiss = { showReaderStyle = false }, isPageSeen = true) {
+                    // An edge, as the sheet has the colour of the page. It goes on below the sheet, also behind the
+                    // navigation bar, so that the round corners at its end are never seen
+                    val edge = MaterialTheme.colorScheme.outlineVariant
+                    val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 56.dp
+                    Box(
+                        modifier = Modifier.drawBehind {
+                            val corner = CornerRadius(28.dp.toPx())
+                            drawRoundRect(
+                                color = edge,
+                                size = Size(size.width, size.height + below.toPx()),
+                                cornerRadius = corner,
+                                style = Stroke(2.dp.toPx())
+                            )
+                        }
+                    ) { style() }
+                }
+            }
+
+            PanelSheet(isOpen = showReaderToc, onDismiss = { showReaderToc = false }, hasHandle = true, onSecondClick = onSecondClick) {
+                ReaderTocSheet(
+                    entries = tocEntries,
+                    currentPage = tocCurrentPage,
+                    pageCount = tocPageCount,
+                    onSelectPage = { page ->
+                        showReaderToc = false
+                        onSelectTocPage(page)
+                    }
+                )
+            }
+
+            PanelSheet(isOpen = showReaderGo, onDismiss = { showReaderGo = false }, hasHandle = true, onSecondClick = onSecondClick) {
+                val scope = rememberCoroutineScope()
+                ReaderGoSheet(
+                    currentPage = goCurrentPage,
+                    pageCount = goPageCount,
+                    chapters = chapters,
+                    onPrevChapter = {
+                        onGoPrevChapter()
+                        scope.launch {
+                            delay(200)
+                            goCurrentPage = onRequestGoState()?.first ?: goCurrentPage
+                        }
+                    },
+                    onNextChapter = {
+                        onGoNextChapter()
+                        scope.launch {
+                            delay(200)
+                            goCurrentPage = onRequestGoState()?.first ?: goCurrentPage
+                        }
+                    },
+                    onPrevPage = {
+                        onGoPrevPage()
+                        goCurrentPage = (goCurrentPage - 1).coerceAtLeast(1)
+                    },
+                    onNextPage = {
+                        onGoNextPage()
+                        goCurrentPage = (goCurrentPage + 1).coerceAtMost(goPageCount)
+                    },
+                    onJumpToPage = { page ->
+                        onGoToPage(page)
+                        goCurrentPage = page
+                    }
+                )
+            }
+
+            PanelSheet(
+                isOpen = showReaderTts,
+                onDismiss = {
+                    showReaderTts = false
+                    onTtsStopAndClose()
+                },
+                hasHandle = true
+            ) {
+                ReaderTtsSheet(
+                    state = ttsState.copy(isSpeaking = readerViewModel.isReadingAloud.value),
+                    onPlayPause = onTtsPlayPause,
+                    onPrev = onTtsPrev,
+                    onNext = onTtsNext,
+                    onSetVolume = {
+                        ttsState = ttsState.copy(volume = it)
+                        onTtsSetVolume(it)
+                    },
+                    onSetSpeechRate = {
+                        ttsState = ttsState.copy(speechRate = it)
+                        onTtsSetSpeechRate(it)
+                    },
+                    onOpenOptions = onTtsOpenOptions,
+                    onStopAndClose = {
+                        showReaderTts = false
+                        onTtsStopAndClose()
+                    }
+                )
             }
 
             if (showReaderBookmarkEdit) {
@@ -659,7 +879,7 @@ fun ReaderScreen(
                                 Icon(incognito.icon, contentDescription = stringResource(incognito.action))
                             }
                         }
-                        IconButton(onClick = { showReaderMenu = true }) {
+                        IconButton(onClick = readerViewModel::requestMenuOpen) {
                             Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.action_menu))
                         }
                         IconButton(onClick = onOpenSearch) {
@@ -732,101 +952,6 @@ fun ReaderScreen(
                     PausedOverlay(onResume = { readerViewModel.paused.value = false })
                 }
 
-            if (showReaderMenu) {
-                ModalBottomSheet(
-                    onDismissRequest = { showReaderMenu = false },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    properties = sheetProperties,
-                    dragHandle = null
-                ) {
-                    KeepFullscreen(isFullscreen)
-                    // The reader only knows its page while it holds a picture of it. The engine always knows
-                    var position by remember { mutableStateOf(onRequestGoState()?.takeIf { it.second > 0 }) }
-                    LaunchedEffect(Unit) { if (position == null) position = onLoadPosition() }
-                    ReaderMenuScreen(
-                        page = position?.first ?: 0,
-                        pageCount = position?.second ?: 0,
-                        chapters = chapters,
-                        onGoToPage = onGoToPage,
-                        onNewBookmark = {
-                            showReaderMenu = false
-                            onNewBookmark()
-                        },
-                        onBookInfo = {
-                            showReaderMenu = false
-                            onOpenBookInfo()
-                        },
-                        onTtsPlay = {
-                            showReaderMenu = false
-                            onTtsPlay()
-                        },
-                        onToc = {
-                            showReaderMenu = false
-                            val snapshot = onRequestTocSnapshot() ?: return@ReaderMenuScreen
-                            tocEntries = snapshot.first
-                            tocCurrentPage = snapshot.second
-                            showReaderToc = true
-                        },
-                        onBookmarks = {
-                            showReaderMenu = false
-                            onOpenBookmarks()
-                        },
-                        onStyle = {
-                            showReaderMenu = false
-                            styleSnapshot = onRequestStyleSnapshot()
-                            showReaderStyle = styleSnapshot != null
-                        },
-                        onStartSelection = {
-                            showReaderMenu = false
-                            onStartSelection()
-                        },
-                        onSearch = {
-                            showReaderMenu = false
-                            onOpenSearch()
-                        },
-                        onOptions = {
-                            showReaderMenu = false
-                            onOpenSettings()
-                        },
-                        onToggleFullscreen = {
-                            showReaderMenu = false
-                            onToggleFullscreen()
-                        },
-                        onOpenBook = {
-                            showReaderMenu = false
-                            onOpenBook()
-                        },
-                        onRecentBooks = {
-                            showReaderMenu = false
-                            onOpenRecentBooks()
-                        },
-                        onOpenLibrary = {
-                            showReaderMenu = false
-                            onOpenLibrary()
-                        },
-                        onShowTapZones = {
-                            showReaderMenu = false
-                            val actionNames = onRequestTapZoneActionNames()
-                            if (actionNames.size == 9) {
-                                readerViewModel.showTapZoneOverlay(actionNames, keepUntilTapped = true)
-                            }
-                        },
-                        onSaveAllImages = {
-                            showReaderMenu = false
-                            onSaveAllImages()
-                        },
-                        onExit = {
-                            showReaderMenu = false
-                            showExitConfirm = true
-                        },
-                        onExtensionAction = { button ->
-                            showReaderMenu = false
-                            onExtensionAction(button)
-                        }
-                    )
-                }
-            }
-
             if (showExitConfirm) {
                 AlertDialog(
                     onDismissRequest = { showExitConfirm = false },
@@ -846,129 +971,6 @@ fun ReaderScreen(
                         }
                     }
                 )
-            }
-
-            if (showReaderToc) {
-                ModalBottomSheet(onDismissRequest = { showReaderToc = false }, properties = sheetProperties) {
-                    KeepFullscreen(isFullscreen)
-                    ReaderTocSheet(
-                        entries = tocEntries,
-                        currentPage = tocCurrentPage,
-                        pageCount = tocPageCount,
-                        onSelectPage = { page ->
-                            showReaderToc = false
-                            onSelectTocPage(page)
-                        }
-                    )
-                }
-            }
-
-            if (showReaderGo) {
-                ModalBottomSheet(onDismissRequest = { showReaderGo = false }, properties = sheetProperties) {
-                    KeepFullscreen(isFullscreen)
-                    val scope = rememberCoroutineScope()
-                    ReaderGoSheet(
-                        currentPage = goCurrentPage,
-                        pageCount = goPageCount,
-                        chapters = chapters,
-                        onPrevChapter = {
-                            onGoPrevChapter()
-                            scope.launch {
-                                delay(200)
-                                goCurrentPage = onRequestGoState()?.first ?: goCurrentPage
-                            }
-                        },
-                        onNextChapter = {
-                            onGoNextChapter()
-                            scope.launch {
-                                delay(200)
-                                goCurrentPage = onRequestGoState()?.first ?: goCurrentPage
-                            }
-                        },
-                        onPrevPage = {
-                            onGoPrevPage()
-                            goCurrentPage = (goCurrentPage - 1).coerceAtLeast(1)
-                        },
-                        onNextPage = {
-                            onGoNextPage()
-                            goCurrentPage = (goCurrentPage + 1).coerceAtMost(goPageCount)
-                        },
-                        onJumpToPage = { page ->
-                            onGoToPage(page)
-                            goCurrentPage = page
-                        }
-                    )
-                }
-            }
-
-            if (showReaderTts) {
-                ModalBottomSheet(
-                    onDismissRequest = {
-                        showReaderTts = false
-                        onTtsStopAndClose()
-                    },
-                    // Windows aren't high
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = hasMouse),
-                    properties = sheetProperties
-                ) {
-                    KeepFullscreen(isFullscreen)
-                    ReaderTtsSheet(
-                        state = ttsState.copy(isSpeaking = readerViewModel.isReadingAloud.value),
-                        onPlayPause = onTtsPlayPause,
-                        onPrev = onTtsPrev,
-                        onNext = onTtsNext,
-                        onSetVolume = {
-                            ttsState = ttsState.copy(volume = it)
-                            onTtsSetVolume(it)
-                        },
-                        onSetSpeechRate = {
-                            ttsState = ttsState.copy(speechRate = it)
-                            onTtsSetSpeechRate(it)
-                        },
-                        onOpenOptions = onTtsOpenOptions,
-                        onStopAndClose = {
-                            showReaderTts = false
-                            onTtsStopAndClose()
-                        }
-                    )
-                }
-            }
-
-            if (showReaderStyle) {
-                // Without a scrim, because the page behind it shows what the settings do
-                ModalBottomSheet(
-                    onDismissRequest = { showReaderStyle = false },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    properties = sheetProperties,
-                    scrimColor = Color.Transparent,
-                    dragHandle = null
-                ) {
-                    KeepFullscreen(isFullscreen)
-                    val snapshot = styleSnapshot
-                    if (snapshot != null) {
-                        // An edge, as the sheet has the colour of the page. It goes on below the sheet, also behind the
-                        // navigation bar, so that the round corners at its end are never seen
-                        val edge = MaterialTheme.colorScheme.outlineVariant
-                        val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 56.dp
-                        Box(
-                            modifier = Modifier.drawBehind {
-                                val corner = CornerRadius(28.dp.toPx())
-                                drawRoundRect(
-                                    color = edge,
-                                    size = Size(size.width, size.height + below.toPx()),
-                                    cornerRadius = corner,
-                                    style = Stroke(2.dp.toPx())
-                                )
-                            }
-                        ) {
-                            ReaderStyleSheet(
-                                initialProps = snapshot.first,
-                                bookLanguage = snapshot.second,
-                                onApplyProps = onApplyStyleProps
-                            )
-                        }
-                    }
-                }
             }
 
             if (showReaderSelection) {
@@ -1096,6 +1098,7 @@ fun ReaderScreen(
 @Composable
 private fun PaperScaffold(
     paper: Color,
+    modifier: Modifier,
     contentWindowInsets: WindowInsets,
     topBar: @Composable () -> Unit,
     screens: @Composable () -> Unit,
@@ -1103,6 +1106,7 @@ private fun PaperScaffold(
 ) {
     PaperTheme(paper) {
         Scaffold(
+            modifier = modifier,
             containerColor = paper,
             contentWindowInsets = contentWindowInsets,
             topBar = topBar,

@@ -184,7 +184,6 @@
     <string name="run_action">Perform an action</string>
     <string name="select_text">Select text</string>
     <string name="touch_screen_actions_single_tap">Touch screen actions (single tap)</string>
-    <string name="click_actions">What a click does</string>
     <string name="touch_screen_actions_long_tap">Touch screen actions (long tap)</string>
     <string name="touch_screen_actions_double_tap">Touch screen actions (double tap)</string>
     <string name="serif_font">Serif font</string>
@@ -844,7 +843,6 @@
     <string name="tap_zones_double">Double tap</string>
     <string name="tap_zones_long">Long press</string>
     <string name="tap_zones_hint">Tap a part of the page to choose what happens there.</string>
-    <string name="click_zones_hint">Click a part of the page to choose what happens there.</string>
     <string name="backup_section_folder">Your folder</string>
     <string name="backup_section_file">As a file</string>
     <string name="export_reading_info_summary">Save your progress, bookmarks and settings to a file</string>

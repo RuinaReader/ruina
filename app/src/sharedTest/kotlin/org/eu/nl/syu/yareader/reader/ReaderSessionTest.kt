@@ -41,6 +41,7 @@ import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.library.ImportPlace
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.junit.After
@@ -171,6 +172,25 @@ class ReaderSessionTest {
             }
         }
     }.also { goToPage(it) }
+
+    @Test
+    fun chaptersKeepTheirPagesWhenABookIsOpenedAgain() {
+        fun ReaderSession.pages(): List<Int> = await {
+            fun all(item: DocumentTOCItem): List<Int> = item.children.orEmpty().flatMap { listOf(it.page) + all(it) }
+            contents()?.let(::all).orEmpty()
+        }
+
+        val first = session().open()
+        val pages = first.pages()
+        assertTrue("$pages", pages.distinct().size > 3)
+        await { delay(1500) }
+        first.end()
+        repeat(2) {
+            val again = session().open()
+            assertEquals(pages, again.pages())
+            again.end()
+        }
+    }
 
     private fun ReaderSession.end() {
         onMain { close() }
@@ -367,7 +387,23 @@ class ReaderSessionTest {
     }
 
     @Test
-    fun aSelectionAtTheEdgeScrollsTheBook() {
+    fun aWordAtTheEdgeDoesNotMoveThePage() {
+        val session = session().open()
+        val page = session.goToPageWithMostText()
+        onMain { session.selection.selectWord(300, 760) }
+        settle()
+        assertTrue(session.selection.isThere)
+        // The handles hang from the last line, also where nothing is left of the page below it
+        val word = session.selection.current!!
+        for (handle in listOf(word.startHandleWndPos, word.endHandleWndPos))
+            assertTrue("handle at ${handle.x}, ${handle.y}", handle.y in 1..session.images.height && handle.x in 0..session.images.width)
+        assertTrue(session.images.isPageMode)
+        assertEquals(page, session.state.value.page)
+        session.end()
+    }
+
+    @Test
+    fun aSelectionDrawnToTheEdgeScrollsTheBook() {
         val session = session().open()
         val page = session.goToPageWithMostText()
         assertTrue(session.images.isPageMode)
@@ -378,12 +414,22 @@ class ReaderSessionTest {
         assertTrue(session.selection.isBeginning)
         onMain {
             session.selection.from.run { x = 100; y = 300 }
-            session.selection.to.run { x = 500; y = 760 }
-            session.selection.update(isWholeWords = true, isFinal = true)
+            session.selection.to.run { x = 500; y = 400 }
+            session.selection.update(isWholeWords = true, isFinal = false)
         }
+        settle()
+        assertTrue(session.images.isPageMode)
+        val height = session.selection.current!!.startHandleWndPos.y
+        onMain {
+            session.selection.to.run { x = 500; y = 760 }
+            session.selection.update(isWholeWords = true, isFinal = false)
+        }
+        settle()
         settle()
         assertTrue(session.selection.isThere)
         assertFalse(session.images.isPageMode)
+        // What is selected stays below the finger
+        assertEquals(height, session.selection.current!!.startHandleWndPos.y)
         onMain { session.selection.clear() }
         settle()
         settle()

@@ -39,11 +39,17 @@ class WindowMemory(private val store: KeyValueStore) {
         get() = store.getString(MAXIMIZED) == "1"
         set(value) = store.changeSoon(MAXIMIZED to if (value) "1" else null)
 
+    /** How wide the sidebar was drawn. */
+    var sidebar: Int?
+        get() = store.getString(SIDEBAR)?.toIntOrNull()?.takeIf { it > 0 }
+        set(value) = store.changeSoon(SIDEBAR to value?.toString())
+
     val placement: WindowPlacement get() = if (isMaximized) WindowPlacement.Maximized else WindowPlacement.Floating
 
     companion object {
         private const val PLACE = "place"
         private const val MAXIMIZED = "maximized"
+        private const val SIDEBAR = "sidebar"
 
         // So much of the window has to be on a screen to get hold of it
         private const val GRIP = 80

@@ -18,18 +18,22 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PathMeasure
-import android.graphics.RectF
-import android.os.Build
-import androidx.core.graphics.PathParser
-import androidx.core.graphics.toColorInt
-import androidx.core.graphics.withClip
-import androidx.core.graphics.withSave
-import org.eu.nl.syu.yareader.AppIcon
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.rotate
+import androidx.compose.ui.graphics.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -40,55 +44,62 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import org.eu.nl.syu.yareader.AppIcon
 
 /**
  * The very first start: the book of the icon is still whole. A corner breaks off its page and turns to gold, the
  * corner breaks into pieces, and between the pieces is the way into the app.
  *
  * All places are those in the drawing of the icon.
+ *
+ * @param bannerFile the banner of [AppIcon.DEFAULT]. It has to be read without waiting: this is on the screen before anything else.
+ * @param beginsWithClosedBook the closed book is on the screen already, and goes.
  */
-internal class FirstStartScene(context: Context, private val book: ClosedBook, private val signals: OpeningSignals) : OpeningScene {
+class FirstStartScene(
+    pictures: OpeningPictures,
+    private val book: ClosedBook,
+    private val signals: OpeningSignals,
+    bannerFile: String,
+    private val beginsWithClosedBook: Boolean = false
+) : OpeningScene {
     private class Shard(val path: Path, val x: Float, val y: Float, val turn: Float, val speed: Float)
 
     private class Crumb(val path: Path, val x: Float, val y: Float, val fall: Float, val turn: Float)
 
-    private val brush = BookBrush(context, book)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+    private val brush = BookBrush(pictures, book)
+    private val fill = Paint()
+    private val line = Paint().apply {
+        style = PaintingStyle.Stroke
+        strokeCap = StrokeCap.Round
+        strokeJoin = StrokeJoin.Round
     }
 
     // The parts of the drawing, in the order in which it is painted
-    private val drawing = AppIcon.partsOf(
-        // Without waiting: this is on the screen before anything else
-        context.assets.open("composeResources/org.eu.nl.syu.yareader.ui.resources/files/${AppIcon.DEFAULT.bannerFile}").use { it.readBytes().decodeToString() }
-    )
+    private val drawing = AppIcon.partsOf(bannerFile)
     private val solid = drawing.filter { it[0] == "mark" && it[2] == "none" }
-    private val paper = solid[0][1].toColorInt()
-    private val goldSide = solid[3][1].toColorInt()
-    private val gold = solid[4][1].toColorInt()
+    private val paper = solid[0][1].let(::colorOf)
+    private val goldSide = solid[3][1].let(::colorOf)
+    private val gold = solid[4][1].let(::colorOf)
     private val brokenLeft = path(solid[0][4])
     private val brokenRight = path(solid[1][4])
     private val underline = path(solid[2][4])
-    private val pen = PathMeasure(path(UNDERLINE), false)
-    private val star = solid.drop(5).map { path(it[4]) to it[1].toColorInt() }
+    private val pen = measureOf(path(UNDERLINE))
+    private val star = solid.drop(5).map { path(it[4]) to it[1].let(::colorOf) }
     private val edges = drawing.filter { it[0] == "mark" && it[1] == "none" }
     private val pageEdges = edges.take(2).map { path(it[4]) }
-    private val ink = edges[0][2].toColorInt()
-    private val goldInk = edges[2][2].toColorInt()
+    private val ink = edges[0][2].let(::colorOf)
+    private val goldInk = edges[2][2].let(::colorOf)
     private val goldEdge = path(edges[2][4])
-    private val curls = drawing.filter { it[0] == "curl" }.map { PathMeasure(path(it[4]), false) }
+    private val curls = drawing.filter { it[0] == "curl" }.map { measureOf(path(it[4])) }
 
     private val wholeRight = path(WHOLE_RIGHT)
     private val wholeLeft = path(WHOLE_LEFT)
     private val wholeEdges = listOf(path(WHOLE_RIGHT_EDGE), path(WHOLE_LEFT_EDGE))
-    private val tears = listOf(PathMeasure(path(TEAR_RIGHT), false), PathMeasure(path(TEAR_LEFT), false))
+    private val tears = listOf(measureOf(path(TEAR_RIGHT)), measureOf(path(TEAR_LEFT)))
     private val crumbs = CRUMBS.mapIndexed { i, data ->
         val path = path(data)
-        val bounds = RectF().also { path.computeBounds(it, true) }
-        Crumb(path, bounds.centerX(), bounds.centerY(), 1 + i * .23f, if (i % 2 == 0) -70f else 95f)
+        val middle = path.getBounds().center
+        Crumb(path, middle.x, middle.y, 1 + i * .23f, if (i % 2 == 0) -70f else 95f)
     }
 
     /** The corner in the page, and where it is in the finished drawing. */
@@ -96,7 +107,6 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
     private val cornerInIcon = numbers(solid[4][4])
     private val corner = Path()
     private val part = Path()
-    private val stroke = Path()
     private val piece = path(solid[4][4])
 
     private val unit = min(book.width * .7f, book.height * .42f) / 74
@@ -124,7 +134,6 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         val cut = if (cutStart < 0) 0f else progress(now, cutStart, 200f)
         val exit = if (exitStart < 0) 0f else progress(now, exitStart, EXIT)
         if (cut >= 1 || exit >= 1) return false
-        if (cut > 0) canvas.saveLayerAlpha(0f, 0f, book.width.toFloat(), book.height.toFloat(), (255 * (1 - cut)).toInt())
 
         val apart = progress(exit, APART, 1 - APART)
         if (apart > 0) signals.leaving = true
@@ -134,9 +143,10 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         val grown = easeInOut(progress(now, APPEAR, 560f))
         val size = mix(book.dp(LAUNCH_UNIT), unit, grown)
         val scale = size * exp(ln(farthest / unit) * move)
+        if (cut > 0) canvas.saveLayer(Rect(0f, 0f, book.width.toFloat(), book.height.toFloat()), Paint().apply { alpha = 1 - cut })
         brush.desk(canvas, brush.deskColor, DESK_LIGHT, .45f * easeInOut(progress(now, 200f, 900f)))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) drawClosedBook(canvas, 1 - progress(now, OpeningSignals.LAUNCH_WINDOW, 320f))
-        canvas.withSave {
+        if (beginsWithClosedBook) drawClosedBook(canvas, 1 - progress(now, OpeningSignals.LAUNCH_WINDOW, 320f))
+        canvas.saved {
             // To the corner, which comes to the middle of the screen
             translate(
                 mix(book.centerX + (HIT_X - MIDDLE_X) * size, book.centerX, move),
@@ -159,34 +169,33 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
     /** What the launch window shows before Android 12. */
     private fun drawClosedBook(canvas: Canvas, alpha: Float) {
         if (alpha <= 0) return
-        val target = RectF(0f, 0f, book.bookWidth, book.bookHeight)
-        target.offset(book.centerX - book.bookWidth / 2, book.centerY - book.bookHeight / 2)
-        canvas.saveLayerAlpha(0f, 0f, book.width.toFloat(), book.height.toFloat(), (255 * alpha).toInt())
-        brush.shadow(canvas, target.left, target.top, target.right, target.bottom)
-        val depth = book.depth
-        brush.box(canvas, target.left, target.top + depth, target.right + depth, target.bottom + depth, brush.boardColor)
-        brush.box(canvas, target.left, target.top + depth / 2, target.right + depth / 2, target.bottom + depth / 2, brush.paperEdgeColor)
-        brush.bitmap(canvas, brush.cover, target)
-        canvas.restore()
+        val target = Rect(Offset(book.centerX - book.bookWidth / 2, book.centerY - book.bookHeight / 2), Size(book.bookWidth, book.bookHeight))
+        canvas.faded(book, alpha) {
+            brush.shadow(this, target.left, target.top, target.right, target.bottom)
+            val depth = book.depth
+            brush.box(this, target.left, target.top + depth, target.right + depth, target.bottom + depth, brush.boardColor)
+            brush.box(this, target.left, target.top + depth / 2, target.right + depth / 2, target.bottom + depth / 2, brush.paperEdgeColor)
+            brush.picture(this, brush.cover, target)
+        }
     }
 
     private fun drawBook(canvas: Canvas, now: Float) {
         val there = progress(now, APPEAR, 220f)
         val broken = now >= BREAK
-        fill.color = paper
-        fill.alpha = (255 * there).toInt()
+        fill.color = Color(paper)
+        fill.alpha = there
         canvas.drawPath(if (broken) brokenLeft else wholeLeft, fill)
         canvas.drawPath(if (broken) brokenRight else wholeRight, fill)
 
-        line.color = ink
+        line.color = Color(ink)
         line.strokeWidth = .55f
-        line.alpha = (255 * there).toInt()
+        line.alpha = there
         if (broken) {
             for (edge in pageEdges) canvas.drawPath(edge, line)
         } else {
             for (edge in wholeEdges) canvas.drawPath(edge, line)
         }
-        line.alpha = 255
+        line.alpha = 1f
         line.strokeWidth = 1.35f
         val written = progress(now, CURLS, 700f)
         for ((i, curl) in curls.withIndex()) {
@@ -198,7 +207,7 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         if (!broken) {
             // Slowly at first. Then it holds for a moment, before it gives way
             val crack = progress(now, CRACK, CRACKED - CRACK)
-            line.color = brush.deskColor
+            line.color = Color(brush.deskColor)
             line.strokeWidth = .35f + .7f * crack
             for (tear in tears) drawPart(canvas, tear, 0f, crack * crack)
         } else {
@@ -220,25 +229,25 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         val seconds = (now - BREAK) / 1000
         val alpha = 1 - progress(seconds, .18f, .3f)
         if (alpha <= 0) return
-        fill.color = paper
-        fill.alpha = (255 * alpha).toInt()
-        for (crumb in crumbs) canvas.withSave {
+        fill.color = Color(paper)
+        fill.alpha = alpha
+        for (crumb in crumbs) canvas.saved {
             translate(-1.1f - 14 * seconds * crumb.fall, .9f - 6 * seconds + 70 * seconds * seconds * crumb.fall)
             rotate(crumb.turn * seconds, crumb.x, crumb.y)
             drawPath(crumb.path, fill)
         }
-        fill.alpha = 255
+        fill.alpha = 1f
     }
 
     private fun drawStar(canvas: Canvas, share: Float) {
         if (share <= 0) return
         // A little too large at first
         val size = 1 + 2.4f * (share - 1) * (share - 1) * (share - 1) + 1.4f * (share - 1) * (share - 1)
-        canvas.withSave {
+        canvas.saved {
             rotate(-50 * (1 - easeOut(share)), STAR_X, STAR_Y)
             scale(size, size, STAR_X, STAR_Y)
             for ((path, color) in star) {
-                fill.color = color
+                fill.color = Color(color)
                 drawPath(path, fill)
             }
         }
@@ -247,13 +256,20 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
     /** The cover under the pages runs from the star to the other side. */
     private fun drawUnderline(canvas: Canvas, share: Float) {
         if (share <= 0) return
-        fill.color = paper
+        fill.color = Color(paper)
         if (share >= 1) return canvas.drawPath(underline, fill)
         part.rewind()
         pen.getSegment(0f, pen.length * share, part, true)
         line.strokeWidth = 7f
-        line.getFillPath(part, stroke)
-        canvas.withClip(stroke) { drawPath(underline, fill) }
+        // As far as the pen is
+        val bounds = Rect(0f, 0f, 108f, 108f)
+        line.color = Color.Black
+        canvas.saveLayer(bounds, Paint())
+        canvas.drawPath(underline, fill)
+        canvas.saveLayer(bounds, Paint().apply { blendMode = BlendMode.DstIn })
+        canvas.drawPath(part, line)
+        canvas.restore()
+        canvas.restore()
     }
 
     /** The corner comes off the page, and gets its place, its shape and its color on the way. */
@@ -265,21 +281,21 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         val moved = 1 + 2.6f * back * back * back + 1.6f * back * back
         val golden = easeInOut(progress(way, .05f, .6f))
         shape(corner, moved)
-        canvas.withSave {
+        canvas.saved {
             rotate(-9 * sin(way * PI.toFloat()), HIT_X, HIT_Y)
-            fill.color = goldSide
+            fill.color = Color(goldSide)
             // Its side grows out from under it
-            withSave {
+            saved {
                 translate(SIDE_X * golden, SIDE_Y * golden)
                 drawPath(corner, fill)
             }
-            fill.color = blend(paper, gold, golden)
+            fill.color = Color(blend(paper, gold, golden))
             drawPath(corner, fill)
-            line.color = goldInk
+            line.color = Color(goldInk)
             line.strokeWidth = .6f
-            line.alpha = (255 * progress(way, .7f, .3f)).toInt()
+            line.alpha = progress(way, .7f, .3f)
             drawPath(goldEdge, line)
-            line.alpha = 255
+            line.alpha = 1f
         }
     }
 
@@ -295,53 +311,56 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         if (apart > 0) {
             // Where the corner was, the app can be seen. The hole grows, so that it is all there is before the last piece is gone
             val hole = 1 + 1.4f * apart * apart
-            canvas.withSave {
+            canvas.saved {
                 scale(hole, hole, HIT_X, HIT_Y)
                 drawPath(piece, brush.punch)
             }
         }
         val away = apart * apart * .6f + apart * .25f
         if (apart <= 0) {
-            fill.color = goldSide
-            canvas.withSave {
+            fill.color = Color(goldSide)
+            canvas.saved {
                 translate(SIDE_X, SIDE_Y)
                 drawPath(piece, fill)
             }
-            fill.color = gold
+            fill.color = Color(gold)
             canvas.drawPath(piece, fill)
-            line.color = goldInk
+            line.color = Color(goldInk)
             line.strokeWidth = .6f
             // The pieces don't have it any more
-            line.alpha = (255 * (1 - progress(exit, APART - .16f, .16f))).toInt()
+            line.alpha = (1 - progress(exit, APART - .16f, .16f))
             canvas.drawPath(goldEdge, line)
-            line.alpha = 255
+            line.alpha = 1f
             // The cracks run from the place where it was hit
             val reach = easeInOut(progress(exit, SPLIT, APART - SPLIT)) * 17
-            line.color = goldSide
+            line.color = Color(goldSide)
             line.strokeWidth = mix(.12f, CRACK_WIDTH, progress(exit, SPLIT, APART - SPLIT))
             part.rewind()
-            part.addCircle(HIT_X, HIT_Y, reach, Path.Direction.CW)
-            if (reach > 0) canvas.withClip(part) { for (shard in shards) drawPath(shard.path, line) }
+            part.addOval(Rect(Offset(HIT_X, HIT_Y), reach))
+            if (reach > 0) canvas.saved {
+                clipPath(part)
+                for (shard in shards) drawPath(shard.path, line)
+            }
             return
         }
         // At first they look just like the corner with its cracks: the sides lie under all of them, and the lines fade
         val side = mix(1f, .6f, min(1f, apart * 3))
-        fill.color = goldSide
-        for (shard in shards) canvas.withSave {
+        fill.color = Color(goldSide)
+        for (shard in shards) canvas.saved {
             place(shard, away)
             translate(SIDE_X * side, SIDE_Y * side)
             drawPath(shard.path, fill)
         }
-        fill.color = gold
-        line.color = goldSide
+        fill.color = Color(gold)
+        line.color = Color(goldSide)
         line.strokeWidth = CRACK_WIDTH
-        line.alpha = (255 * (1 - min(1f, apart * 3))).toInt()
-        for (shard in shards) canvas.withSave {
+        line.alpha = (1 - min(1f, apart * 3))
+        for (shard in shards) canvas.saved {
             place(shard, away)
             drawPath(shard.path, fill)
             if (line.alpha > 0) drawPath(shard.path, line)
         }
-        line.alpha = 255
+        line.alpha = 1f
     }
 
     /** Toward the reader and out of the way, the ones in the middle faster. */
@@ -369,12 +388,12 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
             }
         }
         return middles.mapIndexedNotNull { i, middle ->
-            val cell = Path(piece)
-            for (other in middles) if (other !== middle) cell.op(nearer(middle, other), Path.Op.INTERSECT)
+            val cell = Path().apply { addPath(piece) }
+            for (other in middles) if (other !== middle) cell.op(cell, nearer(middle, other), PathOperation.Intersect)
             if (cell.isEmpty) return@mapIndexedNotNull null
-            val bounds = RectF().also { cell.computeBounds(it, true) }
+            val center = cell.getBounds().center
             val near = 1 - hypot(middle[0] - HIT_X, middle[1] - HIT_Y) / 16
-            Shard(cell, bounds.centerX(), bounds.centerY(), (if (i % 2 == 0) 38f else -46f) * (1 + .4f * sin(i * 1.9f)), 1 + .5f * near)
+            Shard(cell, center.x, center.y, (if (i % 2 == 0) 38f else -46f) * (1 + .4f * sin(i * 1.9f)), 1 + .5f * near)
         }
     }
 
@@ -396,13 +415,12 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
 
     /** How large the corner has to be until nothing but it is on the screen. */
     private fun scaleToFill(): Float {
-        val measure = PathMeasure(piece, false)
-        val at = FloatArray(2)
+        val measure = measureOf(piece)
         var scale = unit
         for (i in 0 until 200) {
-            measure.getPosTan(measure.length * i / 200, at, null)
-            val x = book.width / 2f / abs(at[0] - HIT_X).coerceAtLeast(.01f)
-            val y = book.height / 2f / abs(at[1] - HIT_Y).coerceAtLeast(.01f)
+            val at = measure.getPosition(measure.length * i / 200)
+            val x = book.width / 2f / abs(at.x - HIT_X).coerceAtLeast(.01f)
+            val y = book.height / 2f / abs(at.y - HIT_Y).coerceAtLeast(.01f)
             scale = max(scale, min(x, y))
         }
         return scale * 1.05f
@@ -479,7 +497,11 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
             "M36,63 L38.6,63 L40.7,65 L41.8,67.2 L44.4,69.3 L40,68 L35,67 Z"
         )
 
-        fun path(data: String): Path = PathParser.createPathFromPathData(data)
+        fun path(data: String): Path = PathParser().parsePathString(data).toPath()
+
+        fun measureOf(path: Path) = PathMeasure().apply { setPath(path, false) }
+
+        fun colorOf(text: String): Int = 0xFF000000.toInt() or text.removePrefix("#").toInt(16)
 
         fun numbers(data: String): FloatArray = Regex("""-?[\d.]+""").findAll(data).map { it.value.toFloat() }.toList().toFloatArray()
 

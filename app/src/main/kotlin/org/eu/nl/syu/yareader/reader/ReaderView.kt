@@ -1723,7 +1723,7 @@ class ReaderView(
     }
 
     private fun newPageTurn(dir: Int, page1: PageImage, page2: PageImage): AbstractAnimation = when (mPageAnimationType) {
-        PageAnimationType.Paper -> NaturalPageFlipAnimation(dir, page1, page2, false)
+        PageAnimationType.Paper -> NaturalPageFlipAnimation(dir, page1, page2)
         PageAnimationType.VertSlide -> PageVertFlipAnimation(dir, page1, page2)
         else -> PageFlipAnimation(dir, page1, page2)
     }

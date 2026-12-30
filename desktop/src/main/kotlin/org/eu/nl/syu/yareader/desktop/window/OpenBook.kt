@@ -25,6 +25,7 @@ import androidx.navigation.NavController
 import java.text.DecimalFormatSymbols
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -45,8 +46,6 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.NoFileException
-import org.eu.nl.syu.yareader.reader.ReaderAction
-import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.reader.ReaderProgress
 import org.eu.nl.syu.yareader.reader.ReaderSession
@@ -67,7 +66,6 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
 import org.eu.nl.syu.yareader.ui.screens.reader.OpenPicture
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderPanels
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
-import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
@@ -84,7 +82,7 @@ internal class OpenBook(
     private val model: ReaderViewModel = reader.model
     private val scope = CoroutineScope(SupervisorJob() + TaskQueues.main.asDispatcher())
     val focus = FocusRequester()
-    val page = BookPage(isAnimated = { program.services.areAnimationsOn && animation != PageAnimationType.None })
+    val page = BookPage(animation = { if (program.services.areAnimationsOn) animation else PageAnimationType.None })
     val session = ReaderSession(
         program.library, program.storage, program.files, program.services.pageBackgrounds, Texts, page, page.allocator, page::release,
         isIncognito = { main.incognitoMode.value },
@@ -95,7 +93,6 @@ internal class OpenBook(
     private var settings = SRProperties(main.settings.value)
     private var hold: DeviceSync.Hold? = null
     private var isClosed = false
-    var isSystemDark = false
 
     private val animation get() = PageAnimationType.byOrdinal(settings.getInt(PropNames.App.PAGE_ANIM_TYPE, PageAnimationType.Slide.ordinal))
 
@@ -152,9 +149,6 @@ internal class OpenBook(
         reader.filesFromOutside.computeIfPresent(route.filePath) { _, _ -> book.fileInfo.pathNameWA }
         DeviceSync.current.request()
         model.bookTitle.value = book.title
-        if (settings.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false)) {
-            model.showTapZoneOverlay(zoneNames(), settings.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false))
-        }
         scope.launch {
             panels.begin(beginning.chapter, book.id?.let(reader.edited::take))
             model.completeBookLoading()
@@ -207,22 +201,34 @@ internal class OpenBook(
 
     fun setInFront(isInFront: Boolean) {
         page.isInFront = isInFront
-        if (isInFront) session.clock.start()
+        if (isInFront) {
+            session.clock.start()
+            if (isPageFree) scope.launch { takeFocus() }
+        }
         else {
             session.clock.stop()
             session.savePlace()
         }
     }
 
-    /** Nothing is on top of the page any more. */
+    /** Whether nothing is on top of the page. Then it has the keys. */
+    var isPageFree = true
+        set(value) {
+            field = value
+            if (value) scope.launch { takeFocus() }
+        }
+
     fun resume() {
         if (!main.incognitoMode.value) session.clock.resume()
-        scope.launch { takeFocus() }
     }
 
     private suspend fun takeFocus() {
         // What was on top of the page has to be gone
         delay(FRAME_MILLIS)
+        if (isPageFree) focusOnPage()
+    }
+
+    private fun focusOnPage() {
         try {
             focus.requestFocus()
         } catch (e: IllegalStateException) {
@@ -294,11 +300,35 @@ internal class OpenBook(
 
     private val wheel = WheelPages()
 
-    override fun onClick(at: Offset) {
-        if (!session.isOpen) return
-        if (session.selection.isThere) return session.selection.clear()
+    /** What the first of perhaps two clicks does. The second one selects a word instead. */
+    private var firstClick: Pair<Job, Offset>? = null
+
+    override fun onPress() {
+        if (isPageFree) focusOnPage()
+    }
+
+    /** To wait here for a second click would hold up everybody who only wants to turn a page or see the menu. */
+    override fun onClick(at: Offset): Boolean {
+        firstClick = null
+        if (!session.isOpen) return true
+        if (session.selection.isThere) {
+            session.selection.clear()
+            return true
+        }
+        val job = click(at)
+        val isTurn = sideOf(at) != 0
+        if (!isTurn) firstClick = job to at
+        return isTurn
+    }
+
+    /** The second click has met the panel that the first one has opened. */
+    fun onSecondClick() {
+        firstClick?.let { (_, at) -> onDoubleClick(at) }
+    }
+
+    private fun click(at: Offset): Job {
         val (x, y) = at.x.roundToInt() to at.y.roundToInt()
-        scope.launch {
+        return scope.launch {
             val (link, bookmark) = BackgroundThread.await {
                 val link = session.document.checkLink(x, y, (LINK_REACH_DP * program.screen.scale).roundToInt())
                 link to if (link == null) session.document.checkBookmark(x, y) else null
@@ -307,12 +337,16 @@ internal class OpenBook(
                 link != null && link.startsWith("#") -> session.followLink(link) { from -> from?.let { model.focusBookmark(it, returnToPage = true) } }
                 link != null && (link.startsWith("http://") || link.startsWith("https://")) -> reader.openLink(link)
                 bookmark != null && bookmark.type != Bookmark.TYPE_POSITION -> panels.editFound(bookmark)
-                else -> actionAt(at)?.let(::act)
+                else -> sideOf(at).let { if (it == 0) model.requestMenuOpen() else turn(it) }
             }
         }
     }
 
+    override fun onHold(at: Offset) = onDoubleClick(at)
+
     override fun onDoubleClick(at: Offset) {
+        firstClick?.first?.cancel()
+        firstClick = null
         if (!session.isOpen) return
         val (x, y) = at.x.roundToInt() to at.y.roundToInt()
         scope.launch {
@@ -326,7 +360,10 @@ internal class OpenBook(
         session.selection.drag(from.x.roundToInt(), from.y.roundToInt(), to.x.roundToInt(), to.y.roundToInt(), model.selectionWholeWords.value, isDone)
     }
 
-    override fun onMenu() = model.requestMenuOpen()
+    fun onMenu() {
+        firstClick = null
+        model.requestMenuOpen()
+    }
 
     override fun onWheel(lines: Float) {
         if (isScrolled) return scroll(lines * WHEEL_PART)
@@ -334,19 +371,12 @@ internal class OpenBook(
         if (direction != 0) turn(direction)
     }
 
-    // ---- Zones of the page, as on a phone
-
-    private fun actionOf(zone: Int): ReaderAction? =
-        settings.getProperty("${PropNames.App.TAP_ZONE_ACTIONS_TAP_BASE}$zone")?.let(ReaderActionRegistry::findById)?.takeUnless { it.isNone }
-
-    private fun actionAt(at: Offset): ReaderAction? {
-        if (page.width == 0 || page.height == 0) return null
-        val column = (at.x * 3 / page.width).toInt().coerceIn(0, 2)
-        val row = (at.y * 3 / page.height).toInt().coerceIn(0, 2)
-        return actionOf(row * 3 + column)
+    /** What a click at a place does: 1 for the next page, -1 for the one before, 0 for the menu. */
+    private fun sideOf(at: Offset): Int = when ((at.x * 3 / page.width.coerceAtLeast(1)).toInt()) {
+        0 -> -1
+        1 -> 0
+        else -> 1
     }
-
-    fun zoneNames(): List<String> = (0..8).map { textOf(actionOf(it)?.nameResId ?: Res.string.action_none) }
 
     // ---- Selected text
 
@@ -417,50 +447,9 @@ internal class OpenBook(
         BackgroundThread.postBackground { BackgroundThread.postGUI { model.readerBookmarks.value = session.bookmarks() } }
     }
 
-    fun act(action: ReaderAction) {
-        when (val command = action.cmd) {
-            ReaderCommand.DCMD_PAGEDOWN, ReaderCommand.DCMD_PAGEUP -> {
-                val direction = if (command == ReaderCommand.DCMD_PAGEDOWN) 1 else -1
-                if (action.param == 1) turn(direction) else run(command, action.param)
-            }
-            ReaderCommand.DCMD_MOVE_BY_CHAPTER, ReaderCommand.DCMD_BEGIN, ReaderCommand.DCMD_END, ReaderCommand.DCMD_SCROLL_BY,
-            ReaderCommand.DCMD_GO_POS, ReaderCommand.DCMD_GO_PAGE -> run(command, action.param)
-            ReaderCommand.DCMD_LINK_BACK, ReaderCommand.DCMD_LINK_FORWARD -> session.goThroughHistory(isBack = command == ReaderCommand.DCMD_LINK_BACK)
-            ReaderCommand.DCMD_ZOOM_IN -> changeTextSize(1)
-            ReaderCommand.DCMD_ZOOM_OUT -> changeTextSize(-1)
-            ReaderCommand.DCMD_TOGGLE_DOCUMENT_STYLES -> session.toggleStylesOfBook()
-            ReaderCommand.DCMD_TOGGLE_FULLSCREEN, ReaderCommand.DCMD_TOGGLE_TITLEBAR -> reader.toggleFullScreen()
-            ReaderCommand.DCMD_TOGGLE_DAY_NIGHT_MODE -> toggleTheme()
-            ReaderCommand.DCMD_SHOW_POSITION_INFO_POPUP -> panels.showPosition()
-            ReaderCommand.DCMD_BOOKMARKS -> panels.showBookmarks()
-            ReaderCommand.DCMD_NEW_BOOKMARK -> markPage()
-            ReaderCommand.DCMD_SEARCH -> search()
-            ReaderCommand.DCMD_SHOW_GO_PANEL -> model.requestGoOpen()
-            ReaderCommand.DCMD_SHOW_TOC -> model.requestTocOpen()
-            ReaderCommand.DCMD_OPTIONS_STYLE -> model.requestStyleOpen()
-            ReaderCommand.DCMD_READER_MENU -> onMenu()
-            ReaderCommand.DCMD_BOOK_INFO -> showDetails()
-            ReaderCommand.DCMD_OPTIONS_DIALOG -> navController.navigate(LibraryRoutes.Settings)
-            ReaderCommand.DCMD_ABOUT, ReaderCommand.DCMD_USER_MANUAL -> navController.navigate(LibraryRoutes.About)
-            ReaderCommand.DCMD_EXIT, ReaderCommand.DCMD_FILE_BROWSER_ROOT, ReaderCommand.DCMD_SHOW_HOME_SCREEN, ReaderCommand.DCMD_OPEN_PREVIOUS_BOOK,
-            ReaderCommand.DCMD_RECENT_BOOKS_LIST, ReaderCommand.DCMD_OPEN_LIBRARY, ReaderCommand.DCMD_FILE_BROWSER,
-            ReaderCommand.DCMD_CURRENT_BOOK_DIRECTORY, ReaderCommand.DCMD_OPEN_FILE -> navController.popBackStack()
-            ReaderCommand.DCMD_TTS_PLAY -> readAloud.start()
-            else -> log.info("$command does nothing here")
-        }
-    }
-
-    private fun showDetails() {
+    fun showDetails() {
         val book = session.book?.takeIf { session.isOpen } ?: return
         navController.navigate(BookInfoRoute(filePath = book.fileInfo.pathNameWA ?: route.filePath, fromReader = true, bookId = book.id))
-    }
-
-    private fun toggleTheme() {
-        val chosen = SettingsManager.Theme.entries.find { it.name == settings.getProperty(PropNames.App.THEME) } ?: SettingsManager.Theme.DAYNIGHT
-        val isDark = chosen == SettingsManager.Theme.DARK || chosen == SettingsManager.Theme.DAYNIGHT && isSystemDark
-        val wanted = if (isDark) SettingsManager.Theme.LIGHT else SettingsManager.Theme.DARK
-        reader.changeSettings(SRProperties().apply { setProperty(PropNames.App.THEME, wanted.name) })
-        program.services.showMessage(textOf(if (isDark) Res.string.theme_switched_to_light else Res.string.theme_switched_to_dark))
     }
 
     private companion object {

@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -38,38 +39,45 @@ import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.asDispatcher
+import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
-import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.BookReadiness
 import org.eu.nl.syu.yareader.library.EditedPositions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.reader.Bookmark
-import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.components.MessageDialog
+import org.eu.nl.syu.yareader.ui.components.book.BookLooks
+import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
 import org.eu.nl.syu.yareader.ui.components.message
-import org.eu.nl.syu.yareader.ui.platform.LocalSystemIsDark
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
+import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
+import org.eu.nl.syu.yareader.ui.screens.startup.UnknownBook
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
@@ -82,6 +90,8 @@ class DesktopReader(
     val model: ReaderViewModel,
     private val main: MainViewModel,
     private val library: LibraryViewModel,
+    private val opening: WindowOpening,
+    private val covers: () -> BookCovers,
 ) {
     /** Where to begin the book that is opened next. Only once: whoever comes back to the reader wants to go on. */
     internal class Beginning(val place: String?, val chapter: Int, val isReadAloud: Boolean = false)
@@ -126,11 +136,66 @@ class DesktopReader(
                     beginning = Beginning(bookmark?.startPos, if (bookmark == null) chapter else -1)
                     model.pendingJumpToPage.value = 0
                     bookmark?.let(model::focusBookmark)
+                    playOpening(book)
                     navController.navigate(ReaderRoute(filePath = path, bookId = book.id, startPos = bookmark?.startPos)) { launchSingleTop = true }
                 }
             }
         }
     }
+
+    // ---- How a book opens
+
+    private var followed: Job? = null
+
+    /** The book is taken from its shelf and opened, while the reader gets ready behind it. */
+    private fun playOpening(book: BookInfo) {
+        val shown = BookPlaces.find(book)
+        model.loadingBookLook.value = shown?.first
+        followed?.cancel()
+        followed = scope.launch {
+            val look = shown?.first ?: withTimeoutOrNull(COVER_MILLIS) { BookLooks.load(book, covers(), COVER_WIDTH) } ?: BookLooks.bound(book, COVER_WIDTH)
+            model.loadingBookLook.value = look
+            follow(
+                opening.playBook(
+                    TappedBook(
+                        look, shown?.second, paperColor, inkColor, title = book.title?.ifBlank { null } ?: book.fileInfo.fileName.orEmpty(),
+                        note = if (book.lastPosition == null) textOf(Res.string.book_opening_first_time) else ""
+                    )
+                )
+            )
+        }
+    }
+
+    /** The program was started with this file: nothing is known about it yet but its name. */
+    fun beginWith(file: File) {
+        val playing = opening.playBook(UnknownBook(paperColor, inkColor, file.nameWithoutExtension)) ?: return
+        followed = scope.launch {
+            // It is opened as soon as there is a window
+            if (withTimeoutOrNull(FILE_MILLIS) { snapshotFlow { model.bookLoadingState.value.visible }.first { it } } == null) opening.remove(playing)
+            else follow(playing)
+        }
+    }
+
+    /** Lets the scene go when there is a page behind it. */
+    private suspend fun follow(playing: WindowOpening.Playing?) {
+        playing ?: return
+        try {
+            val end = snapshotFlow { model.bookLoadingState.value }.onEach {
+                // Before the engine reports there are only guesses, and those are higher than its first numbers
+                if (!it.indeterminate) playing.signals.loaded = maxOf(playing.signals.loaded, it.progress / 100f)
+            }.first { !it.visible || it.isComplete || it.isFailed }
+            // It can't be opened, or the reader was left again
+            if (end.isFailed || !end.isComplete && current == null) return opening.remove(playing)
+            withTimeoutOrNull(PAGE_MILLIS) { snapshotFlow { current?.page?.hasPage }.first { it != false } }
+            playing.signals.ready = true
+        } catch (e: CancellationException) {
+            opening.remove(playing)
+            throw e
+        }
+    }
+
+    private val paperColor get() = settings.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) or 0xFF000000.toInt()
+    private val inkColor get() = settings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()
 
     /** Files that were opened from anywhere, and where the library has these books; empty as long as that isn't known. */
     internal val filesFromOutside = HashMap<String, String>()
@@ -227,7 +292,6 @@ class DesktopReader(
         val entry by navController.currentBackStackEntryAsState()
         val isIncognito by main.incognitoMode.collectAsState()
         val isWindowInFront = LocalWindowInfo.current.isWindowFocused
-        val isSystemDark = LocalSystemIsDark.current ?: false
         val book = remember(route.filePath) {
             val beginning = beginning ?: pausedAloud?.takeIf { it.first == route.filePath }?.second ?: Beginning(null, -1)
             this.beginning = null
@@ -237,7 +301,6 @@ class DesktopReader(
         val settings = screens.settings
         LaunchedEffect(settings) { book.useSettings(settings) }
         LaunchedEffect(isWindowInFront) { book.setInFront(isWindowInFront) }
-        LaunchedEffect(isSystemDark) { book.isSystemDark = isSystemDark }
         LaunchedEffect(book) {
             while (true) {
                 delay(60_000 - System.currentTimeMillis() % 60_000)
@@ -268,13 +331,13 @@ class DesktopReader(
                 onOpenSettings = { navController.navigate(LibraryRoutes.Settings) },
                 onOpenAbout = { navController.navigate(LibraryRoutes.About) },
                 onOpenSearch = book::search,
-                onOpenBookInfo = { book.act(ReaderActionRegistry.BOOK_INFO) },
+                onOpenBookInfo = book::showDetails,
                 onOpenBookmarks = panels::showBookmarks,
                 onOpenRecentBooks = { navController.navigate(LibraryRoutes.History) },
                 onOpenLibrary = { screens.backOr(LibraryRoutes.Library) },
                 onOpenExit = { onExit() },
                 onNewBookmark = book::markPage,
-                onTtsPlay = { book.act(ReaderActionRegistry.TTS_PLAY) },
+                onTtsPlay = book.readAloud::start,
                 onTtsPlayPause = book.readAloud::playOrPause,
                 onTtsPrev = book.readAloud::previous,
                 onTtsNext = book.readAloud::next,
@@ -300,7 +363,6 @@ class DesktopReader(
                 onLoadPosition = panels::position,
                 onRequestGoState = { panels.page to panels.pageCount },
                 onRequestStyleSnapshot = { session.settingsOfBook() to (session.book?.language ?: textOf(Res.string.unknown)) },
-                onRequestTapZoneActionNames = book::zoneNames,
                 onSaveAllImages = panels::saveAllPictures,
                 onSavePicture = panels::savePicture,
                 onSelectTocPage = book::goToPage,
@@ -321,6 +383,8 @@ class DesktopReader(
                 onApplyStyleProps = ::applyTextSettings,
                 onLeft = { leave(book) },
                 onPagePlaced = { _, accentColor -> book.setAccentColor(accentColor) },
+                onPageFree = { book.isPageFree = it },
+                onSecondClick = book::onSecondClick,
                 onPauseReadingTimer = session.clock::pause,
                 onResumeReadingTimer = book::resume,
                 onBack = { screens.backOr(LibraryRoutes.Library) },
@@ -344,5 +408,11 @@ class DesktopReader(
     companion object {
         /** By which tests find the page. */
         const val PAGE = "page"
+
+        /** Of a cover that isn't on display, in pixels. */
+        private const val COVER_WIDTH = 660
+        private const val COVER_MILLIS = 250L
+        private const val FILE_MILLIS = 8000L
+        private const val PAGE_MILLIS = 3000L
     }
 }

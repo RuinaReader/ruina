@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -70,6 +71,7 @@ import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.playback.AudiobookPlayer
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
@@ -80,6 +82,7 @@ import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.Sidebar
 import org.eu.nl.syu.yareader.ui.components.SidebarState
+import org.eu.nl.syu.yareader.ui.components.overSidebar
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.screens.aboutGraph
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
@@ -104,21 +107,24 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     private val library by lazy { LibraryViewModel().also { models.put("library", it) } }
     val settings: StateFlow<SRProperties> get() = main.settings
 
-    val reader by lazy { DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library) }
+    val opening = WindowOpening(program)
+    val reader by lazy { DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library, opening, { covers }) }
     private var navController: NavController? = null
-    private val sidebar = SidebarState().apply {
+    val sidebar = SidebarState().apply {
         if (program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB) == "1")
             tab = program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()?.coerceIn(0, 2) ?: 0
     }
     private val settingsModel by lazy { DesktopSettings(program, engine, main, ::chooseLibraryFolder) }
     private val parts = DesktopSettings.Parts { settingsModel }
 
+    /** Nobody has started the program before. */
+    private val isFirstStart = PropNames.App.OPENING_ANIMATION !in program.settings
+
     init {
         // Before anybody reads the settings. Those for speech and the keys of a phone mean nothing here
-        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } + (PropNames.App.DICTIONARY to WordLookup.GOOGLE.id) +
-            // The pixels of a computer are large: without it letters are soft, and the gaps between them uneven
-            (PropNames.Engine.PROP_FONT_HINTING to "3")
+        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } + (PropNames.App.DICTIONARY to WordLookup.GOOGLE.id)
         program.settings.change(defaults.filterKeys { it !in program.settings })
+        ReadingDefaults.updateForComputers(program.settings)
         program.hasWindow = true
         program.closeReader = {
             runBlocking {
@@ -140,11 +146,22 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     override val isReaderJustClosed get() = reader.isJustClosed
 
     // Those come later
-    override val isCovered = false
-    override fun replayFirstStart() = Unit
+    override val isCovered get() = opening.isPlaying
+    override fun replayFirstStart() = opening.playFirstStart(isReplay = true)
 
     override fun openBook(book: BookInfo, bookmark: Bookmark?, chapter: Int) {
         navController?.let { reader.open(book, it, bookmark, chapter) }
+    }
+
+    /** @param files that the program was started with */
+    fun begin(files: List<File>) {
+        open(files)
+        when {
+            files.size == 1 -> reader.beginWith(files.single())
+            files.isNotEmpty() -> Unit
+            isFirstStart -> opening.playFirstStart()
+            else -> opening.playStory()
+        }
     }
 
     /** Files that the program was started with, or got from another start. */
@@ -210,8 +227,13 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 libraryGraph(screens, initialPage = { 0 })
                 importGraph(screens, program.imports, ComputerFolders(program.folders.home, { program.libraryFolder }, onOpen = { open(listOf(it)) }))
                 audiobookGraph(screens)
-                composable<ReaderRoute> { entry -> reader.Content(entry.toRoute<ReaderRoute>(), screens) }
-                aboutGraph(screens, parts.version, onReplayIntro = null)
+                composable<ReaderRoute> { entry ->
+                    // What it has of its own is what the sidebar has elsewhere
+                    Box(Modifier.fillMaxSize().overSidebar(sidebar).graphicsLayer { alpha = if (opening.isShelfInSight) 0f else 1f }) {
+                        CompositionLocalProvider(LocalSidebar provides null) { reader.Content(entry.toRoute<ReaderRoute>(), screens) }
+                    }
+                }
+                aboutGraph(screens, parts.version, onReplayIntro = ::replayFirstStart)
                 composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
                 composable(LibraryRoutes.HomeSettings) { HomeSettings(settingsModel, screens.hasStatusStrip, onBack = screens::leaveSettings) }
                 composable(LibraryRoutes.Devices) {
@@ -228,7 +250,15 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
         }
         LaunchedEffect(library) { library.requestLibraryRefresh() }
         val page = navController.currentBackStackEntryAsState().value?.destination
-        sidebar.isShown = isWideWindow && page?.hasRoute<ReaderRoute>() == false
+        val isReading = page?.hasRoute<ReaderRoute>() == true
+        sidebar.isShown = isWideWindow
+        if (!isReading) sidebar.isCovered = false
+        LaunchedEffect(isReading) {
+            if (!isReading) return@LaunchedEffect
+            // The pages below are seen until the book is there
+            delay(FADE_MILLIS)
+            sidebar.isCovered = true
+        }
         CompositionLocalProvider(LocalSidebar provides sidebar, LocalAppIcon provides AppIcon.of(settings.value.getProperty(PropNames.App.APP_ICON))) {
             AppRoot(
                 navController = navController,
@@ -243,6 +273,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 },
                 screens = graph
             )
+            opening.Content()
         }
         LaunchedEffect(settings.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY)) {
             while (true) {
@@ -299,5 +330,8 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     private companion object {
         val log = SRLog.create("window")
+
+        /** Longer than [AppRoot] takes from one page to the next. */
+        const val FADE_MILLIS = 1000L
     }
 }

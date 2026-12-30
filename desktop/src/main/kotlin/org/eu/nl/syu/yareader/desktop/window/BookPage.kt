@@ -35,10 +35,12 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import java.lang.foreign.MemorySegment
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import org.eu.nl.syu.yareader.animation.PaperTurn
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
@@ -51,18 +53,21 @@ import org.eu.nl.syu.yareader.reader.PageMotion
 import org.eu.nl.syu.yareader.reader.PageSurface
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.reader.ReaderSession
+import org.eu.nl.syu.yareader.settings.PageAnimationType
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Data
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.Pixmap
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
 
 /**
  * Shows the pages of a book in the window, each pixel as the engine has drawn it.
  *
- * @param isAnimated whether pages slide when they are turned
+ * @param animation how pages are turned
  */
-class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
+class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
     /** Has to be there before the page is shown. */
     lateinit var session: ReaderSession
 
@@ -73,7 +78,10 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
         }
     }
 
-    private class Turn(val from: Picture, val to: Picture, val direction: Int)
+    /** @param way how far it goes, in pixels. In a book without pages that is less at its ends */
+    private class Turn(val from: Picture, val to: Picture, val direction: Int, val way: Int, val kind: PageAnimationType, isSpread: Boolean) {
+        val paper = PaperTurn(to.image.width, isSpread)
+    }
 
     /** The memory of pages that aren't needed any more: that of a large window is too much to be thrown away with each page. */
     private val spare = ArrayDeque<BufferTarget>()
@@ -110,6 +118,10 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
         private set
 
     private var shown by mutableStateOf<Picture?>(null)
+
+    /** There is a page to be seen. */
+    val hasPage: Boolean get() = shown != null
+
     private var turn by mutableStateOf<Turn?>(null)
     private var turnedBy by mutableStateOf(0)
 
@@ -129,12 +141,7 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
     }
 
     /** On the thread of the engine, so that nobody draws into the pixels in the meantime. */
-    private fun pictureOf(page: PageImage): Picture? {
-        val target = page.pixels as BufferTarget
-        val info = ImageInfo(target.width, target.height, ColorType.RGBA_8888, ColorAlphaType.OPAQUE)
-        val address = MemorySegment.ofBuffer(target.pixels.duplicate().rewind()).address()
-        return Pixmap.make(info, address, target.width * BufferTarget.BYTES).use { pixels -> Picture(Image.makeFromPixmap(pixels)) }
-    }
+    private fun pictureOf(page: PageImage) = Picture(imageOf(page.pixels as BufferTarget))
 
     private fun replace(picture: Picture) {
         shown?.close()
@@ -170,7 +177,8 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun turn(direction: Int, isInHurry: Boolean): Boolean {
         val command = if (direction > 0) ReaderCommand.DCMD_PAGEDOWN else ReaderCommand.DCMD_PAGEUP
-        val prepared = if (isInHurry || !isAnimated()) null else prepare(direction)
+        val kind = animation()
+        val prepared = if (isInHurry || kind == PageAnimationType.None) null else prepare(direction, kind)
         if (prepared == null) {
             session.run(command, 1)
             return false
@@ -179,8 +187,8 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
         turn = prepared
         replace(prepared.to)
         try {
-            val motion = PageMotion(width)
-            motion.start(isForward = true, speed = width / TURN_MILLIS)
+            val motion = PageMotion(prepared.way)
+            motion.start(isForward = true, speed = prepared.way / if (prepared.kind == PageAnimationType.Paper) PAPER_MILLIS else TURN_MILLIS)
             var last = withFrameNanos { it }
             while (!motion.isDone && isTurning && turns.isEmpty) {
                 val now = withFrameNanos { it }
@@ -189,7 +197,9 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
                 turnedBy = motion.position
             }
             // If something else has moved the page in the meantime, that counts
-            if (isTurning) session.run(command, 1)
+            if (isTurning) {
+                if (session.images.isPageMode) session.run(command, 1) else session.run(ReaderCommand.DCMD_SCROLL_BY, direction * prepared.way)
+            }
         } finally {
             turn = null
             prepared.from.close()
@@ -199,16 +209,22 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
         return !turns.isEmpty
     }
 
-    /** @return null if there is nothing that could slide, so the page has to be drawn at once */
-    private suspend fun prepare(direction: Int): Turn? = BackgroundThread.await {
+    /** @return null if there is nothing that could move, so the page has to be drawn at once */
+    private suspend fun prepare(direction: Int, kind: PageAnimationType): Turn? = BackgroundThread.await {
         val images = session.images
         if (!session.isOpen || images.width != width || images.height != height) return@await null
-        val from = images.prepare(0)?.takeIf { images.isPageMode } ?: return@await null
-        val to = images.prepare(direction)?.takeIf { it !== from && it.isCompatible(from) && it.position != from.position } ?: return@await null
-        val fromPicture = pictureOf(from) ?: return@await null
-        val toPicture = pictureOf(to) ?: return@await null
+        val from = images.prepare(0) ?: return@await null
+        val isPageMode = from.position.pageMode != 0
+        val to = images.prepare(if (isPageMode) direction else direction * height)?.takeIf { it !== from && it.isCompatible(from) && it.position != from.position } ?: return@await null
+        val way = when {
+            !isPageMode -> abs(to.position.y - from.position.y).coerceAtMost(height)
+            kind == PageAnimationType.VertSlide -> height
+            else -> width
+        }
+        val fromPicture = pictureOf(from)
+        val toPicture = pictureOf(to)
         synchronized(lock) { isTurning = true }
-        Turn(fromPicture, toPicture, direction)
+        Turn(fromPicture, toPicture, direction, way, if (isPageMode) kind else PageAnimationType.VertSlide, isSpread = from.position.pageMode == 2)
     }
 
     /**
@@ -243,8 +259,17 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
                 shown?.let { draw(it, 0) }
             } else {
                 val side = if (turning.direction > 0) 1 else -1
-                draw(turning.from, -side * turnedBy)
-                draw(turning.to, side * (this.size.width.toInt() - turnedBy))
+                when (turning.kind) {
+                    PageAnimationType.Paper -> drawPaper(turning)
+                    PageAnimationType.VertSlide -> {
+                        draw(turning.from, 0, -side * turnedBy)
+                        draw(turning.to, 0, side * (turning.way - turnedBy))
+                    }
+                    else -> {
+                        draw(turning.from, -side * turnedBy)
+                        draw(turning.to, side * (turning.way - turnedBy))
+                    }
+                }
             }
         }
     }
@@ -253,21 +278,56 @@ class BookPage(private val isAnimated: () -> Boolean) : PageSurface {
     private var isCleared = false
 
     /** Never scaled. While the window gets another size, the page stays in the middle. */
-    private fun DrawScope.draw(picture: Picture, left: Int) {
+    private fun DrawScope.draw(picture: Picture, left: Int, top: Int = 0) {
         val image = picture.image
         if (image.isClosed) return
         val x = ((size.width - image.width) / 2).roundToInt() + left
-        val y = ((size.height - image.height) / 2).roundToInt()
+        val y = ((size.height - image.height) / 2).roundToInt() + top
         drawIntoCanvas { it.nativeCanvas.drawImage(image, x.toFloat(), y.toFloat()) }
     }
 
-    private companion object {
-        const val TURN_MILLIS = 220f
-        const val REST_MILLIS = 250L
-        const val HURRY_MILLIS = 200L
-        const val MOST_SPARE = 2
+    private fun DrawScope.drawPaper(turning: Turn) {
+        val isForward = turning.direction > 0
+        val turned = (if (isForward) turning.from else turning.to).image
+        val below = (if (isForward) turning.to else turning.from).image
+        if (turned.isClosed || below.isClosed) return
+        val x = ((size.width - turned.width) / 2).roundToInt().toFloat()
+        val y = ((size.height - turned.height) / 2).roundToInt().toFloat()
+        val height = turned.height.toFloat()
+        val canvas = drawContext.canvas.nativeCanvas
+        Paint().use { shade ->
+            turning.paper.draw(object : PaperTurn.Sheets {
+                override fun part(isTurned: Boolean, left: Int, right: Int, toLeft: Int, toRight: Int) {
+                    val from = Rect.makeLTRB(left.toFloat(), 0f, right.toFloat(), height)
+                    canvas.drawImageRect(if (isTurned) turned else below, from, Rect.makeLTRB(x + toLeft, y, x + toRight, y + height))
+                }
+
+                override fun shade(left: Int, right: Int, alpha: Int, isLight: Boolean) {
+                    shade.color = (alpha shl 24) or if (isLight) 0xFFFFFF else 0
+                    canvas.drawRect(Rect.makeLTRB(x + left, y, x + right, y + height), shade)
+                }
+            }, edge = if (isForward) turned.width - turnedBy else turnedBy)
+        }
+    }
+
+    companion object {
+        private const val TURN_MILLIS = 220f
+        private const val PAPER_MILLIS = 360f
+        private const val REST_MILLIS = 250L
+        private const val HURRY_MILLIS = 200L
+        private const val MOST_SPARE = 2
 
         /** Who holds a key down longer than the engine can follow doesn't want it to go on afterwards. */
-        const val MOST_TURNS = 3
+        private const val MOST_TURNS = 3
+
+        /** A copy: the engine draws the next page into the same memory, and an image made of a Pixmap would show that. */
+        internal fun imageOf(target: BufferTarget): Image {
+            val pixels = MemorySegment.ofBuffer(target.pixels.duplicate().rewind())
+            return Data.makeUninitialized(pixels.byteSize().toInt()).use { data ->
+                MemorySegment.ofAddress(data.writableData()).reinterpret(pixels.byteSize()).copyFrom(pixels)
+                val info = ImageInfo(target.width, target.height, ColorType.RGBA_8888, ColorAlphaType.OPAQUE)
+                Image.makeRaster(info, data, target.width * BufferTarget.BYTES)
+            }
+        }
     }
 }

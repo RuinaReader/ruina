@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.AlertDialog
@@ -419,7 +420,12 @@ private fun SeriesIconSheet(
     val isWide = isWideWindow
     // The size of the shelf, so that the covers are there already
     val widthPx = with(LocalDensity.current) { LibraryUiDefaults.shelfCoverWidth(isWide).roundToPx() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // A wheel would drag the sheet down
+        sheetGesturesEnabled = !hasMouse
+    ) {
         Text(
             text = stringResource(Res.string.series_icon_title),
             modifier = Modifier.padding(horizontal = 24.dp),
@@ -496,7 +502,12 @@ fun AddToSeriesSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // A wheel would drag the sheet down
+        sheetGesturesEnabled = !hasMouse
+    ) {
         Text(
             text = stringResource(Res.string.series_add_books),
             modifier = Modifier.padding(horizontal = 24.dp),

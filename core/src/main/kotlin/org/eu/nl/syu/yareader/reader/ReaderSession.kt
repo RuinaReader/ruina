@@ -615,13 +615,29 @@ class ReaderSession(
 
     private var isScrolled = false
 
+    /** How far the book was moved when it began to scroll. On the thread of the engine. */
+    private var shift = 0
+
     /** Scrolls the book for a while, whatever is set: what is selected, or read aloud, can go on below the page. */
     fun setScrolled(value: Boolean) {
         BackgroundThread.ensureGUI()
         if (isScrolled == value) return
         isScrolled = value
         BackgroundThread.postBackground {
-            document.setForceScrollViewMode(value)
+            // A page has a status bar and a scrolled book has none, but what is selected stays below the finger
+            fun heightOfSelection() = selection.current?.takeIf { it.isNotEmpty }?.startHandleDocPos?.let { (x, y) -> document.docToWindowPoint(x, y)?.y }
+            if (value) {
+                val before = heightOfSelection()
+                document.setForceScrollViewMode(true)
+                val after = heightOfSelection()
+                shift = if (before != null && after != null) after - before else 0
+                if (shift != 0) document.processCommand(ReaderCommand.DCMD_SCROLL_BY, shift)
+            } else {
+                // Otherwise it would be the page before
+                if (shift != 0) document.processCommand(ReaderCommand.DCMD_SCROLL_BY, -shift)
+                shift = 0
+                document.setForceScrollViewMode(false)
+            }
             images.invalidate()
             draw { if (value) selection.current?.takeIf { it.isNotEmpty }?.let(::makeVisible) }
         }

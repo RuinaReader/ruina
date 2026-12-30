@@ -25,8 +25,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
@@ -35,7 +33,12 @@ import android.os.HandlerThread
 import android.view.PixelCopy
 import android.view.SurfaceView
 import androidx.annotation.WorkerThread
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,25 +72,23 @@ internal class LastBookSnapshot private constructor(
     override val glowColor = facts.optInt(GLOW, 0xFF2A4384.toInt())
     override val clothColor = facts.optInt(CLOTH, 0xFF14234A.toInt())
     override val ribbonColor = facts.optInt(RIBBON, 0xFFC9483E.toInt())
-    override val origin: RectF? = null
+    override val origin: Rect? = null
     override val isLaunch = true
     val quote: String = facts.optString(QUOTE)
 
     @WorkerThread
-    override fun loadCover(): Bitmap? = if (facts.optString(COVER_OF) == path) decode(COVER_FILE) else null
+    override fun loadCover(): ImageBitmap? = if (facts.optString(COVER_OF) == path) decode(COVER_FILE)?.asImageBitmap() else null
 
     @WorkerThread
-    override fun loadEndpaper(): Bitmap? = if (facts.optString(COVER_OF) == path) decode(ENDPAPER_FILE) else null
+    override fun loadEndpaper(): ImageBitmap? = if (facts.optString(COVER_OF) == path) decode(ENDPAPER_FILE)?.asImageBitmap() else null
 
     /** @return null if the screen has another size now: the text would sit elsewhere. */
     @WorkerThread
-    override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? {
+    override fun loadPage(screenWidth: Int, screenHeight: Int): Pair<ImageBitmap, Rect>? {
         if (facts.optInt(SCREEN_WIDTH) != screenWidth || facts.optInt(SCREEN_HEIGHT) != screenHeight) return null
-        val left = facts.optInt(LEFT)
-        val top = facts.optInt(TOP)
         val page = decode(PAGE_FILE) ?: return null
-        place.set(left.toFloat(), top.toFloat(), (left + page.width).toFloat(), (top + page.height).toFloat())
-        return page
+        val place = Rect(Offset(facts.optInt(LEFT).toFloat(), facts.optInt(TOP).toFloat()), Size(page.width.toFloat(), page.height.toFloat()))
+        return page.asImageBitmap() to place
     }
 
     private fun decode(name: String): Bitmap? {
@@ -330,7 +331,7 @@ internal class LastBookSnapshot private constructor(
             val cover = createBitmap(COVER_WIDTH, COVER_HEIGHT)
             val canvas = Canvas(cover)
             canvas.drawBitmap(
-                look.cover.asAndroidBitmap(), null, Rect(0, 0, COVER_WIDTH, COVER_HEIGHT), Paint(Paint.FILTER_BITMAP_FLAG)
+                look.cover.asAndroidBitmap(), null, android.graphics.Rect(0, 0, COVER_WIDTH, COVER_HEIGHT), Paint(Paint.FILTER_BITMAP_FLAG)
             )
             drawHinge(canvas)
             write(folder, COVER_FILE, cover, Bitmap.CompressFormat.JPEG)

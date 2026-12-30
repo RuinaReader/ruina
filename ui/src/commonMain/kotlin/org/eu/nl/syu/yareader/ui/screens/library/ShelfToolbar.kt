@@ -20,7 +20,6 @@ package org.eu.nl.syu.yareader.ui.screens.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,12 +35,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -103,13 +108,15 @@ internal fun ShelfToolbar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SearchField(sidebar, query, onSearch, onSearchFocused, Modifier.weight(1f, fill = false).widthIn(max = 380.dp))
-        SortButton(sorting, onSort)
-        BadgedBox(badge = { if (filterCount > 0) Badge { Text(filterCount.toString()) } }) {
-            QuietButton(stringResource(Res.string.filters), Icons.Outlined.Sliders, onShowFilters)
+        // What is about the books that are shown
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SearchField(sidebar, query, onSearch, onSearchFocused, Modifier.weight(1f, fill = false).widthIn(max = 380.dp))
+            SortButton(sorting, onSort)
+            BadgedBox(badge = { if (filterCount > 0) Badge { Text(filterCount.toString()) } }) {
+                QuietButton(stringResource(Res.string.filters), Icons.Outlined.Sliders, onShowFilters)
+            }
+            RefreshButton(onRefresh)
         }
-        Spacer(Modifier.weight(.01f))
-        IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, contentDescription = stringResource(Res.string.library_refresh)) }
         AddButton(onImport, onBrowse)
     }
 }
@@ -167,6 +174,21 @@ private fun QuietButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshButton(onRefresh: () -> Unit) {
+    val label = stringResource(Res.string.library_refresh)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text("$label (F5)") } },
+        state = rememberTooltipState()
+    ) {
+        IconButton(onClick = onRefresh) {
+            Icon(Icons.Outlined.Refresh, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

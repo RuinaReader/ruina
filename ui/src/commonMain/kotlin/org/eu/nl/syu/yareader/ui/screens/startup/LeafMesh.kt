@@ -18,14 +18,14 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import org.eu.nl.syu.yareader.image.drawMesh
 
 /**
  * One leaf of a book (or its cover) turning around the spine, seen in perspective.
@@ -53,9 +53,9 @@ internal class LeafMesh {
      */
     fun draw(
         canvas: Canvas,
-        front: Bitmap,
-        back: Bitmap,
-        page: RectF,
+        front: ImageBitmap,
+        back: ImageBitmap,
+        page: Rect,
         turn: Float,
         lag: Float,
         twist: Float,
@@ -66,10 +66,10 @@ internal class LeafMesh {
     ) {
         val base = turn.coerceIn(0f, 1f) * PI.toFloat()
         val lift = sin(base)
-        val strip = page.width() / COLUMNS
+        val strip = page.width / COLUMNS
         for (row in 0..ROWS) {
             val v = row / ROWS.toFloat()
-            val y = page.top + page.height() * v
+            val y = page.top + page.height * v
             val rowBase = base + twist * lift * (.5f - v)
             var x = 0f
             var z = 0f
@@ -95,7 +95,7 @@ internal class LeafMesh {
         if (fold < COLUMNS) drawSide(canvas, back, fold, COLUMNS, true, paint)
     }
 
-    private fun drawSide(canvas: Canvas, bitmap: Bitmap, from: Int, to: Int, back: Boolean, paint: Paint) {
+    private fun drawSide(canvas: Canvas, picture: ImageBitmap, from: Int, to: Int, back: Boolean, paint: Paint) {
         for (row in 0..ROWS) {
             for (column in 0..COLUMNS) {
                 // The back is read from its free edge towards the spine.
@@ -107,10 +107,10 @@ internal class LeafMesh {
                 vertices[i * 2 + 1] = ys[s]
                 val light = if (back) 1f - .36f * sin(angles[shown]) else 1f - .3f * sin(angles[shown])
                 val grey = (255 * light).toInt().coerceIn(0, 255)
-                shades[i] = Color.rgb(grey, grey, grey)
+                shades[i] = 0xFF000000.toInt() or (grey * 0x10101)
             }
         }
-        canvas.drawBitmapMesh(bitmap, COLUMNS, ROWS, vertices, 0, shades, 0, paint)
+        canvas.drawMesh(picture, COLUMNS, ROWS, vertices, shades, paint)
     }
 
     private companion object {

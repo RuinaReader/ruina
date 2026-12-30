@@ -95,9 +95,32 @@ object ReadingDefaults {
             saved.change(spaces to null)
     }
 
-    /** Until December 2026, "Fast rendering" and "Full features" were stored in the settings as the values below them. */
+    /**
+     * Until December 2026, "Fast rendering" and "Full features" were stored in the settings as the values below them.
+     * Who had chosen the full features, with ligatures such as "ff", gets them now. Only once: later the values are right.
+     */
     fun updateShaping(saved: KeyValueStore) {
+        if (SettingsPrefs.PREF_KEY_SHAPING_UPDATED in saved) return
         val shaping = PropNames.Engine.PROP_FONT_SHAPING
-        if (saved.all[shaping]?.toString() == "0") saved.change(shaping to null)
+        val changes = hashMapOf<String, String?>(SettingsPrefs.PREF_KEY_SHAPING_UPDATED to "1")
+        when (saved.all[shaping]?.toString()) {
+            "0" -> changes[shaping] = null
+            "1" -> changes[shaping] = "2"
+        }
+        saved.change(changes)
+    }
+
+    /**
+     * For the large pixels of a computer: the letters get all of their features, and are placed where they belong and not
+     * at whole pixels. The hinting that everybody had at first makes the gaps between them uneven, so it is replaced, once.
+     */
+    fun updateForComputers(saved: KeyValueStore) {
+        val changes = hashMapOf<String, String?>()
+        if (PropNames.Engine.PROP_FONT_SHAPING !in saved) changes[PropNames.Engine.PROP_FONT_SHAPING] = "2"
+        if (SettingsPrefs.PREF_KEY_HINTING_UPDATED !in saved) {
+            changes[SettingsPrefs.PREF_KEY_HINTING_UPDATED] = "1"
+            if (saved.all[PropNames.Engine.PROP_FONT_HINTING]?.toString() in listOf(null, "2")) changes[PropNames.Engine.PROP_FONT_HINTING] = "3"
+        }
+        if (changes.isNotEmpty()) saved.change(changes)
     }
 }

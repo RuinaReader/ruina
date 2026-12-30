@@ -40,7 +40,7 @@ import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
  * the screens by hand, also in a session without a screen (`kwin_wayland --virtual --xwayland`). Run it with the class
  * path of the tests, and with HOME somewhere else than your own library.
  *
- * tap <text or x,y> · twice · hold · right · drag <x,y> <x,y> · type <text> · key <name, as in CTRL+F> · scroll <lines> · list · size <w>x<h> · maximize ·
+ * tap <text or x,y> · twice · hold · right · drag <x,y> <x,y> · type <text> · key <name, as in CTRL+F> · scroll <lines> [x,y] · list · size <w>x<h> · maximize ·
  * answer <paths, with : between them>, for all file dialogs from now on · close
  */
 fun main(arguments: Array<String>) {
@@ -170,12 +170,13 @@ private class LookCommand(line: String) {
     }
 
     private fun scroll(window: Window): String {
-        val at = Point(window.width / 2, window.height / 2)
+        val (lines, place) = value.split(' ').let { it[0].toInt() to it.getOrNull(1) }
+        val at = place?.split(',')?.map(String::toInt)?.let { (x, y) -> Point(x, y) } ?: Point(window.width / 2, window.height / 2)
         onWindow {
             val component = target(window, at)
             val local = SwingUtilities.convertPoint(window, at, component)
             component.dispatchEvent(
-                MouseWheelEvent(component, MouseEvent.MOUSE_WHEEL, now(), 0, local.x, local.y, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, value.toInt())
+                MouseWheelEvent(component, MouseEvent.MOUSE_WHEEL, now(), 0, local.x, local.y, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, lines)
             )
         }
         return "scrolled"

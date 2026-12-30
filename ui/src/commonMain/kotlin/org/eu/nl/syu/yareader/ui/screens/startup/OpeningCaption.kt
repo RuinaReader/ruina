@@ -18,47 +18,44 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
-import android.text.TextUtils
-import androidx.core.graphics.ColorUtils
-import androidx.core.graphics.withTranslation
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.exp
+import kotlin.math.min
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.reader.SLOW_AFTER
 import org.eu.nl.syu.yareader.ui.screens.reader.VERY_SLOW_AFTER
 import org.eu.nl.syu.yareader.ui.textOf
-import org.eu.nl.syu.yareader.ui.theme.literataTypeface
-import kotlin.math.exp
-import kotlin.math.min
 
 /** What stands below a book that takes long to load: its title and how far it is. */
-internal class OpeningCaption(private val context: Context, private val book: ClosedBook, private val subject: OpeningBook) {
+internal class OpeningCaption(private val book: ClosedBook, private val subject: OpeningBook) {
     /** The room it needs below the book. */
     val height = book.dp(138f)
 
     private val light = mixColor(subject.deskColor, 0xFFFFFFFF.toInt(), .9f)
     private val quiet = mixColor(subject.deskColor, 0xFFFFFFFF.toInt(), .62f)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint()
     private val ribbon = visibleOn(subject.deskColor, subject.ribbonColor)
     private var shown = 0f
     private var known = 0f
     private var knownSince = 0f
 
     @Volatile
-    private var title: StaticLayout? = null
+    private var title: TextLayoutResult? = null
     /** What to say to those who have to wait, and after how many ms. Each takes the place of the one before. */
     @Volatile
-    private var notes: List<Pair<Float, StaticLayout>> = emptyList()
+    private var notes: List<Pair<Float, TextLayoutResult>> = emptyList()
 
     fun prepare() {
         val width = min(book.width - book.dp(48f), book.dp(480f)).toInt()
         // The size of text that was chosen for the phone applies here too, within the room there is
-        val scale = context.resources.configuration.fontScale.coerceIn(.85f, 1.3f)
+        val scale = book.fontScale.coerceIn(.85f, 1.3f)
         title = layOut(subject.title, true, 20f * scale, light, width, 1)
         notes = listOf(
             NOTE_AFTER to subject.note,
@@ -67,15 +64,9 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         ).mapNotNull { (after, text) -> layOut(text, false, 14f * scale, quiet, width, 2)?.let { after to it } }
     }
 
-    @Suppress("DEPRECATION")
-    private fun layOut(text: String, isBold: Boolean, size: Float, color: Int, width: Int, lines: Int): StaticLayout? {
+    private fun layOut(text: String, isBold: Boolean, size: Float, color: Int, width: Int, lines: Int): TextLayoutResult? {
         if (text.isBlank()) return null
-        val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
-        ink.typeface = literataTypeface(context, isBold)
-        ink.textSize = book.dp(size)
-        ink.color = color
-        val short = TextUtils.ellipsize(text, ink, width * lines * .94f, TextUtils.TruncateAt.END)
-        return StaticLayout(short, ink, width, Layout.Alignment.ALIGN_CENTER, 1.1f, 0f, false)
+        return AppServices.current.printedText.layout(text, Color(color), book.dp(size), width, lines, if (isBold) FontWeight.SemiBold else FontWeight.Normal)
     }
 
     /**
@@ -96,17 +87,17 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         var y = bookBottom + book.dp(24f)
         title?.let {
             draw(canvas, it, y, visible)
-            y += it.height + book.dp(14f)
+            y += it.size.height + book.dp(14f)
         }
 
         val width = min(book.width * .5f, book.dp(220f))
         val left = book.centerX - width / 2f
         val thickness = book.dp(3f)
-        line.color = light
-        line.alpha = (255 * .18f * visible).toInt()
+        line.color = Color(light)
+        line.alpha = .18f * visible
         canvas.drawRoundRect(left, y, left + width, y + thickness, thickness, thickness, line)
-        line.color = ribbon
-        line.alpha = (255 * visible).toInt()
+        line.color = Color(ribbon)
+        line.alpha = visible
         canvas.drawRoundRect(left, y, left + width * shown.coerceIn(.02f, 1f), y + thickness, thickness, thickness, line)
         y += thickness + book.dp(16f)
         notes.forEachIndexed { i, (after, text) ->
@@ -117,17 +108,24 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         }
     }
 
-    private fun draw(canvas: Canvas, text: StaticLayout, top: Float, alpha: Float) {
+    private fun draw(canvas: Canvas, text: TextLayoutResult, top: Float, alpha: Float) {
         if (alpha <= 0f) return
-        text.paint.alpha = (255 * alpha).toInt()
-        canvas.withTranslation(book.centerX - text.width / 2f, top) { text.draw(this) }
+        canvas.saved {
+            translate(book.centerX - text.size.width / 2f, top)
+            text.multiParagraph.paint(this, text.layoutInput.style.color.copy(alpha = alpha))
+        }
     }
 
     /** The same colour, lighter if it can't be told from the ground. */
     private fun visibleOn(ground: Int, color: Int): Int {
         var visible = color
-        while (ColorUtils.calculateContrast(visible, ground) < 4.0) visible = mixColor(visible, 0xFFFFFFFF.toInt(), .15f)
+        while (contrast(visible, ground) < 4f) visible = mixColor(visible, 0xFFFFFFFF.toInt(), .15f)
         return visible
+    }
+
+    private fun contrast(one: Int, other: Int): Float {
+        val (dark, light) = listOf(Color(one).luminance(), Color(other).luminance()).sorted()
+        return (light + .05f) / (dark + .05f)
     }
 
     companion object {

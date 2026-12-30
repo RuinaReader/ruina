@@ -63,7 +63,7 @@ fun main(arguments: Array<String>) {
     val library = LibraryWindow(program, checkNotNull(ReaderEngineObjectsAccessor.leaseEngineObjects().engine))
     // The window has given the settings their defaults
     program.logBook.apply(program.settings)
-    library.open(toOpen)
+    library.begin(toOpen)
     program.imports.watch()
     MainWindow(program, library, WindowMemory(JsonFileStore.open(File(program.folders.state, "window.json")))).show()
     program.end()

@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.image
 
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
@@ -137,6 +138,24 @@ actual fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: Float
     Paint().use { paint ->
         paint.shader = picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
         drawContext.canvas.nativeCanvas.drawVertices(VertexMode.TRIANGLES, corners, null, places, order, BlendMode.SRC_OVER, paint)
+    }
+}
+
+internal actual fun Canvas.drawMesh(picture: ImageBitmap, columns: Int, rows: Int, places: FloatArray, shades: IntArray, paint: androidx.compose.ui.graphics.Paint) {
+    val order = ShortArray(columns * rows * 6)
+    var i = 0
+    for (row in 0 until rows) for (column in 0 until columns) {
+        val corner = row * (columns + 1) + column
+        for (knot in intArrayOf(0, 1, columns + 1, 1, columns + 2, columns + 1)) order[i++] = (corner + knot).toShort()
+    }
+    val parts = FloatArray(places.size) { k ->
+        val knot = k / 2
+        if (k % 2 == 0) picture.width * (knot % (columns + 1)) / columns.toFloat() else picture.height * (knot / (columns + 1)) / rows.toFloat()
+    }
+    Paint().use { ink ->
+        ink.setAlphaf(paint.alpha)
+        ink.shader = picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
+        nativeCanvas.drawVertices(VertexMode.TRIANGLES, places, shades, parts, order, BlendMode.MODULATE, ink)
     }
 }
 

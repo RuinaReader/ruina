@@ -20,8 +20,6 @@ package org.eu.nl.syu.yareader.ui.platform
 
 import android.app.Activity
 import android.os.Build
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
@@ -29,35 +27,13 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 
 actual fun fullWindowDialog(dismissOnClickOutside: Boolean) =
     DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = dismissOnClickOutside, decorFitsSystemWindows = false)
 
 @Composable
-actual fun KeepFullscreen(isFullscreen: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, isFullscreen) {
-        val window = (view.parent as? DialogWindowProvider)?.window
-        if (isFullscreen && window != null) {
-            WindowCompat.getInsetsController(window, view).apply {
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.statusBars())
-            }
-        }
-        onDispose { }
-    }
-}
-
-@Composable
 actual fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit) = Unit
-
-@OptIn(ExperimentalMaterial3Api::class)
-actual fun sheetProperties(hasLightBars: Boolean) =
-    ModalBottomSheetProperties(isAppearanceLightStatusBars = hasLightBars, isAppearanceLightNavigationBars = hasLightBars)
 
 /** While a book is open, the system bars have the colour of its page. */
 internal var isPageBehindBars = false

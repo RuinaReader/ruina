@@ -101,10 +101,18 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
                     icon = remember(image) { IconPainter(icon, image) },
                     onPreviewKeyEvent = { event -> onKey(event, ::exitApplication) }
                 ) {
+                    RememberSidebar()
                     Frame(state) { CompositionLocalProvider(LocalAppIcon provides icon) { library.Content() } }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun RememberSidebar() = LaunchedEffect(Unit) {
+        val sidebar = library.sidebar
+        memory.sidebar?.let { sidebar.width = it.dp }
+        snapshotFlow { sidebar.width }.drop(1).collect { memory.sidebar = it.value.roundToInt() }
     }
 
     @Composable
@@ -170,6 +178,7 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
 
     private fun onKey(event: KeyEvent, close: () -> Unit): Boolean {
         val isPressed = event.type == KeyEventType.KeyDown
+        if (isPressed) library.opening.hurry()
         when {
             event.key == Key.F11 -> if (isPressed) library.reader.toggleFullScreen()
             event.key == Key.Q && event.isCtrlPressed -> if (isPressed) close()

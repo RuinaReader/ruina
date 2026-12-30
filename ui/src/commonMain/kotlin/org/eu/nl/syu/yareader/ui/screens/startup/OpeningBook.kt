@@ -18,37 +18,28 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.graphics.Bitmap
-import android.graphics.RectF
-import androidx.annotation.ColorInt
-import androidx.annotation.WorkerThread
-import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
 
 /** The book that [LastBookScene] opens. */
-internal interface OpeningBook {
-    @get:ColorInt
+interface OpeningBook {
     val paperColor: Int
 
-    @get:ColorInt
     val inkColor: Int
 
-    @get:ColorInt
     val deskColor: Int
 
-    @get:ColorInt
     val glowColor: Int
 
-    @get:ColorInt
     val clothColor: Int
 
-    @get:ColorInt
     val ribbonColor: Int
 
     /** Where its cover is on the screen; null if it isn't there: it appears in the middle. */
-    val origin: RectF?
+    val origin: Rect?
 
     /** The closed book of the launch window is on screen already, and this one takes its place. */
     val isLaunch: Boolean
@@ -62,21 +53,18 @@ internal interface OpeningBook {
     val note: String
         get() = ""
 
-    @WorkerThread
-    fun loadCover(): Bitmap?
+    fun loadCover(): ImageBitmap?
 
-    @WorkerThread
-    fun loadEndpaper(): Bitmap?
+    fun loadEndpaper(): ImageBitmap?
 
-    /** A picture of the page it opens at, if there is one, and the [place] of it on the screen. */
-    @WorkerThread
-    fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap?
+    /** A picture of the page it opens at, if there is one, and its place on the screen. */
+    fun loadPage(screenWidth: Int, screenHeight: Int): Pair<ImageBitmap, Rect>?
 }
 
 /** A book that was chosen in the app. */
-internal class TappedBook(
+class TappedBook(
     private val look: BookLook,
-    override val origin: RectF?,
+    override val origin: Rect?,
     override val paperColor: Int,
     override val inkColor: Int,
     override val title: String,
@@ -88,21 +76,21 @@ internal class TappedBook(
     override val clothColor = colors.ground(.55f, .2f)
     override val ribbonColor = colors.accent
 
-    override fun loadCover(): Bitmap = look.cover.asAndroidBitmap()
-    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(colors.marble, colors.seed, 480, 684).asAndroidBitmap()
-    override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? = null
+    override fun loadCover(): ImageBitmap = look.cover
+    override fun loadEndpaper(): ImageBitmap = MarbledPaper.paint(colors.marble, colors.seed, 480, 684)
+    override fun loadPage(screenWidth: Int, screenHeight: Int): Pair<ImageBitmap, Rect>? = null
 }
 
 /** In plain cloth, because it has not been looked into yet. */
-internal class UnknownBook(override val paperColor: Int, override val inkColor: Int, override val title: String) : OpeningBook {
+class UnknownBook(override val paperColor: Int, override val inkColor: Int, override val title: String) : OpeningBook {
     override val deskColor = 0xFF0A1127.toInt()
     override val glowColor = 0xFF2A4384.toInt()
     override val clothColor = 0xFF14234A.toInt()
     override val ribbonColor = 0xFFF0C26B.toInt()
-    override val origin: RectF? = null
+    override val origin: Rect? = null
     override val isLaunch = true
 
-    override fun loadCover(): Bitmap? = null
-    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(BookColors.HOUSE.marble, BookColors.HOUSE.seed, 480, 684).asAndroidBitmap()
-    override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? = null
+    override fun loadCover(): ImageBitmap? = null
+    override fun loadEndpaper(): ImageBitmap = MarbledPaper.paint(BookColors.HOUSE.marble, BookColors.HOUSE.seed, 480, 684)
+    override fun loadPage(screenWidth: Int, screenHeight: Int): Pair<ImageBitmap, Rect>? = null
 }

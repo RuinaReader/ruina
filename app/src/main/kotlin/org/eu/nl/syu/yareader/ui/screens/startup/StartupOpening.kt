@@ -20,10 +20,13 @@ package org.eu.nl.syu.yareader.ui.screens.startup
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.view.ViewGroup
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.view.doOnPreDraw
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -62,15 +65,19 @@ internal class StartupOpening private constructor(
             context = activity,
             signals = signals,
             createScene = { book ->
+                val pictures = openingPictures(activity)
                 when {
-                    subject != null -> LastBookScene(activity, book, signals, subject)
-                    isFirstStart -> FirstStartScene(activity, book, signals)
-                    else -> StoryScene(activity, book, signals)
+                    subject != null -> LastBookScene(pictures, book, signals, subject)
+                    isFirstStart -> FirstStartScene(
+                        pictures, book, signals, bannerFile = readBannerFile(),
+                        // Since Android 12 the system shows the icon at the start, and not the closed book
+                        beginsWithClosedBook = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                    )
+                    else -> StoryScene(pictures, book, signals)
                 }
             },
             launchPicture = when {
                 subject?.isLaunch == false -> null
-                // Since Android 12 the system shows the icon at the start, and not the closed book
                 isFirstStart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> R.color.startup_desk
                 else -> R.drawable.startup_window
             },
@@ -88,6 +95,9 @@ internal class StartupOpening private constructor(
         opening.doOnPreDraw { opening.post(::showContentOnce) }
         opening.postDelayed(::showContentOnce, FIRST_FRAME_TIMEOUT)
     }
+
+    private fun readBannerFile(): String =
+        activity.assets.open("composeResources/org.eu.nl.syu.yareader.ui.resources/files/${AppIcon.DEFAULT.bannerFile}").use { it.readBytes().decodeToString() }
 
     private fun showContentOnce() {
         val show = showContent ?: return
@@ -164,4 +174,15 @@ internal class StartupOpening private constructor(
             } && animationsEnabled(activity)
         }
     }
+}
+
+internal fun closedBook(context: Context, width: Int, height: Int) = ClosedBook(
+    context.resources.displayMetrics.density, context.resources.getDimension(R.dimen.startup_book_width),
+    context.resources.getDimension(R.dimen.startup_book_height), width, height, context.resources.configuration.fontScale
+)
+
+private fun openingPictures(context: Context): OpeningPictures {
+    val options = BitmapFactory.Options().apply { inScaled = false }
+    fun picture(id: Int) = BitmapFactory.decodeResource(context.resources, id, options).asImageBitmap()
+    return OpeningPictures(picture(R.drawable.startup_cover), picture(R.drawable.startup_shadow)) { picture(R.drawable.startup_endpaper) }
 }

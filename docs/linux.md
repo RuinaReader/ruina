@@ -40,6 +40,15 @@ At the start, choose the folder for your library. Ruina keeps the books in `file
 | Ctrl+C | copy the selected text |
 | Ctrl++ , Ctrl+− , Ctrl+0 | larger, smaller, usual size |
 
+| With the mouse in a book | |
+| --- | --- |
+| Click at the right or left | next or previous page |
+| Click in the middle | menu |
+| Right or middle click | menu, anywhere |
+| Drag, or hold on a word | select text |
+| Hold on a picture | look at it |
+| Wheel | turn pages |
+
 | Everywhere | |
 | --- | --- |
 | Esc or Alt+← | back |
@@ -49,6 +58,8 @@ At the start, choose the folder for your library. Ruina keeps the books in `file
 | Ctrl+F | search your books |
 | F5 | look for changes from your other devices |
 | Space, ← , → | in an audiobook: play or pause, back, forward |
+
+The sidebar is as wide as you like: drag its edge.
 
 ## Where everything is
 

@@ -17,13 +17,21 @@
  */
 package org.eu.nl.syu.yareader.ui.platform
 
+import android.view.PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
 
 actual val hasMouse = false
+
+actual fun Modifier.wheelToTheSide(state: ScrollableState): Modifier = this
+
+actual val sidewaysPointer: PointerIcon = PointerIcon(TYPE_HORIZONTAL_DOUBLE_ARROW)
 
 @Composable
 actual fun BoxScope.PageScrollbar(state: ScrollState) = Unit

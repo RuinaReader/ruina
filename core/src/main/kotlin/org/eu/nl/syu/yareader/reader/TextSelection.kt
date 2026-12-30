@@ -47,7 +47,7 @@ class TextSelection internal constructor(private val session: ReaderSession) {
     @Volatile
     var isBeginning = false
 
-    /** When the end of the selection comes near the edge of the page, the book scrolls, so that it can go on there. */
+    /** When the user draws an end of the selection to the edge of the page, the book scrolls, so that it can go on there. */
     var isScrolling = true
 
     val isThere: Boolean get() = current?.isNotEmpty == true
@@ -86,6 +86,7 @@ class TextSelection internal constructor(private val session: ReaderSession) {
     fun update(isWholeWords: Boolean, isFinal: Boolean) {
         val id = ++lastUpdate
         val textBefore = current?.text.orEmpty()
+        val placesBefore = current?.takeIf { it.isNotEmpty }?.run { startHandleDocPos.copy() to endHandleDocPos.copy() }
         val (startX, startY) = from
         val (endX, endY) = to
         session.onEngine({
@@ -103,11 +104,14 @@ class TextSelection internal constructor(private val session: ReaderSession) {
                 to.y = selected.endHandleWndPos.y - HANDLE_GAP
             }
             listener?.onChanged(selected, hasNewText = selected != null && selected.text != textBefore, isFinal)
-            if (selected != null && isScrolling) {
+            // Not for a word that is only chosen there: the page would jump, and back again afterwards
+            if (selected != null && isScrolling && !isFinal && placesBefore != null) {
                 val height = session.images.height
                 val edge = height / EDGE_PART
                 // The rest of the text may be on the next page
-                if (selected.startHandleWndPos.y < edge || selected.endHandleWndPos.y > height - edge) session.setScrolled(true)
+                val isAtTop = selected.startHandleWndPos.y < edge && selected.startHandleDocPos.y < placesBefore.first.y
+                val isAtBottom = selected.endHandleWndPos.y > height - edge && selected.endHandleDocPos.y > placesBefore.second.y
+                if (isAtTop || isAtBottom) session.setScrolled(true)
             }
             if (isFinal && selected?.text.isNullOrEmpty()) clear()
         }

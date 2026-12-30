@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,7 @@ import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.book.ChapterMark
 import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,7 +83,7 @@ internal fun ReaderMenuScreen(
     onOpenBook: () -> Unit,
     onRecentBooks: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onShowTapZones: () -> Unit,
+    onShowTapZones: (() -> Unit)?,
     onSaveAllImages: () -> Unit,
     onExit: () -> Unit,
     onExtensionAction: (ExtensionActionButton) -> Unit
@@ -100,7 +102,7 @@ internal fun ReaderMenuScreen(
             ReaderMenuAction(stringResource(Res.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
             ReaderMenuAction(stringResource(Res.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
             ReaderMenuAction(stringResource(Res.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
-            ReaderMenuAction(stringResource(Res.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones),
+            ReaderMenuAction(stringResource(Res.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones ?: {}).takeIf { onShowTapZones != null },
             ReaderMenuAction(stringResource(incognito.action), incognito.icon) { incognito.toggle() }.takeIf { incognito.hasEye }
         ),
         listOf(
@@ -116,33 +118,37 @@ internal fun ReaderMenuScreen(
         }
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)
-    ) {
-        if (pageCount > 0) {
-            PageScrubber(page = page, pageCount = pageCount, chapters = chapters.asMarks(), onGoToPage = onGoToPage)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp).height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+    val scroll = rememberScrollState()
+    Box {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)
         ) {
-            main.forEach { MainAction(it, Modifier.weight(1f).fillMaxHeight()) }
-        }
-        others.forEachIndexed { index, group ->
-            if (index > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            group.chunked(2).forEach { pair ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    pair.forEach { OtherAction(it, Modifier.weight(1f)) }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+            if (pageCount > 0) {
+                PageScrubber(page = page, pageCount = pageCount, chapters = chapters.asMarks(), onGoToPage = onGoToPage)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                main.forEach { MainAction(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
+            others.forEachIndexed { index, group ->
+                if (index > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                group.chunked(2).forEach { pair ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        pair.forEach { OtherAction(it, Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
+        PageScrollbar(scroll)
     }
 }
 

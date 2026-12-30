@@ -18,7 +18,9 @@
 
 package org.eu.nl.syu.yareader.image
 
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import org.eu.nl.syu.yareader.engine.PixelAllocator
 import org.eu.nl.syu.yareader.engine.PixelTarget
@@ -67,6 +69,14 @@ expect fun ImageBitmap.release()
  * @param corners x and y of the upper corners of all parts, from the left, and then of the lower ones.
  */
 expect fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: FloatArray)
+
+/**
+ * Draws a picture on a net of [columns] and [rows], with a shade for each of its knots.
+ *
+ * @param places x and y of the knots, row by row.
+ * @param shades the colours that the picture is multiplied with there.
+ */
+internal expect fun Canvas.drawMesh(picture: ImageBitmap, columns: Int, rows: Int, places: FloatArray, shades: IntArray, paint: Paint)
 
 /** In bytes. */
 internal expect val ImageBitmap.memorySize: Int

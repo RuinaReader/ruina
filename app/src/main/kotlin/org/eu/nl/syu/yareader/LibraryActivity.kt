@@ -33,7 +33,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -1163,6 +1162,8 @@ open class LibraryActivity : AppCompatActivity() {
                     onRequestTapZoneActionNames = {
                         mRouteReaderView?.getTapZoneActionNames() ?: emptyList()
                     },
+                    // The keys go back to the page
+                    onPageFree = { isFree -> if (isFree) mRouteReaderView?.requestFocus() },
                     onPauseReadingTimer = {
                         mRouteReaderView?.pauseReadingTimer()
                     },
@@ -2019,7 +2020,7 @@ open class LibraryActivity : AppCompatActivity() {
             if (readerViewModel.bookLoadingState.value.let { !it.visible || it.isComplete || it.isFailed }) return@launch
             val tapped = TappedBook(
                 look = look,
-                origin = shown?.second?.let { RectF(it.left, it.top, it.right, it.bottom) },
+                origin = shown?.second,
                 paperColor = readerPaperColor(),
                 inkColor = readerInkColor(),
                 title = bookInfo.title?.ifBlank { null } ?: bookInfo.fileInfo.fileName.orEmpty(),

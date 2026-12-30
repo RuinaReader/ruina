@@ -18,8 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.platform
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
@@ -49,17 +47,6 @@ expect fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit)
 
 /** For a dialog that takes the whole window, and also what is behind the bars of the system. */
 expect fun fullWindowDialog(dismissOnClickOutside: Boolean = true): DialogProperties
-
-/**
- * To be put into a sheet or dialog. On Android each of them has a window of its own, which brings the status bar of the
- * system back: in fullscreen that would lie on top of the status bar that the page has.
- */
-@Composable
-expect fun KeepFullscreen(isFullscreen: Boolean)
-
-/** For the sheets in front of a page: the bars of the system keep showing what suits the page. */
-@OptIn(ExperimentalMaterial3Api::class)
-expect fun sheetProperties(hasLightBars: Boolean): ModalBottomSheetProperties
 
 /** The colour of the bars of the system while this is shown, and the one that they get when it is not shown any more. */
 @Composable

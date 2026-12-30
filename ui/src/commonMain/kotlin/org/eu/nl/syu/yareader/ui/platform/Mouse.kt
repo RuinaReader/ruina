@@ -18,13 +18,28 @@
 package org.eu.nl.syu.yareader.ui.platform
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 
 /** The program is mainly used with a mouse, and not with fingers. */
 expect val hasMouse: Boolean
+
+/** The right button, or the wheel pressed down: both open the menu of the reader. */
+val PointerButtons.isForMenu: Boolean get() = isSecondaryPressed || isTertiaryPressed
+
+/** For a row that goes on to the side: a wheel over it moves it, as long as there is more. To be put before the scrolling. */
+expect fun Modifier.wheelToTheSide(state: ScrollableState): Modifier
+
+/** The pointer over an edge that can be moved to the sides. */
+expect val sidewaysPointer: PointerIcon
 
 /** Where one is dragged with the mouse, at the right side. Fingers move the page itself. */
 @Composable

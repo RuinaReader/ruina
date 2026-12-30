@@ -18,28 +18,24 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
-import org.eu.nl.syu.yareader.R
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RadialGradientShader
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.PI
+import org.eu.nl.syu.yareader.image.finish
 
 /** What the app tells the running animation. Written on the main thread, read on the render thread. */
-internal class OpeningSignals {
+class OpeningSignals {
     /** Number of loading steps that are done, 0..[STEPS]. */
     @Volatile
     var step = 0
@@ -80,7 +76,7 @@ internal class OpeningSignals {
 }
 
 /** A book opening. Everything except [prepare] runs on the render thread. */
-internal interface OpeningScene {
+interface OpeningScene {
     /** Slow work, on a background thread. The scene must cope with frames drawn before it is done. */
     fun prepare()
 
@@ -88,11 +84,12 @@ internal interface OpeningScene {
     fun draw(canvas: Canvas, now: Float): Boolean
 }
 
-/** Where the closed book lies: the same place as in the startup_window drawable. */
-internal class ClosedBook(context: Context, val width: Int, val height: Int) {
-    val density = context.resources.displayMetrics.density
-    val bookWidth = context.resources.getDimension(R.dimen.startup_book_width)
-    val bookHeight = context.resources.getDimension(R.dimen.startup_book_height)
+/**
+ * @property width of the screen, in pixels.
+ * @property bookWidth of the closed book.
+ * @property fontScale the size of text that was chosen for the device.
+ */
+class ClosedBook(val density: Float, val bookWidth: Float, val bookHeight: Float, val width: Int, val height: Int, val fontScale: Float = 1f) {
     val centerX = width / 2f
     val centerY = height / 2f
 
@@ -102,82 +99,86 @@ internal class ClosedBook(context: Context, val width: Int, val height: Int) {
     fun dp(value: Float) = value * density
 }
 
-/** Drawing that both scenes share. */
-internal class BookBrush(context: Context, private val book: ClosedBook) {
-    val cover: Bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.startup_cover, UNSCALED)
-    private val shadow: Bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.startup_shadow, UNSCALED)
-    val deskColor = ContextCompat.getColor(context, R.color.startup_desk)
-    val boardColor = ContextCompat.getColor(context, R.color.startup_board)
-    val paperEdgeColor = ContextCompat.getColor(context, R.color.startup_paper_edge)
+/** The pictures of the book of the launch window. */
+class OpeningPictures(val cover: ImageBitmap, val shadow: ImageBitmap, val loadEndpaper: () -> ImageBitmap?)
 
-    val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    val punch = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+/** Drawing that both scenes share. */
+internal class BookBrush(pictures: OpeningPictures, private val book: ClosedBook) {
+    val cover = pictures.cover
+    private val shadow = pictures.shadow
+    val deskColor = DESK
+    val boardColor = 0xFF14234A.toInt()
+    val paperEdgeColor = 0xFFD9D2BE.toInt()
+
+    val picturePaint = Paint().apply { filterQuality = FilterQuality.Medium }
+    val fill = Paint()
+    val punch = Paint().apply { blendMode = BlendMode.Clear }
     val leaf = LeafMesh()
-    private val rect = RectF()
     private val glowPaint = Paint()
     private var glowColor = 0
 
     /** Black at the left edge, nothing at the right one. */
-    private val fade = createBitmap(64, 1).also { bitmap ->
+    private val fade = ImageBitmap(64, 1).also { picture ->
         val paint = Paint()
-        paint.shader = LinearGradient(0f, 0f, 64f, 0f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        Canvas(bitmap).drawRect(0f, 0f, 64f, 1f, paint)
-    }
+        paint.shader = LinearGradientShader(Offset.Zero, Offset(64f, 0f), listOf(Color.Black, Color.Transparent))
+        Canvas(picture).drawRect(0f, 0f, 64f, 1f, paint)
+    }.finish()
 
     val eye = max(book.bookHeight * 3.1f, 1f)
 
+    /** All of the screen in one colour. */
+    fun flood(canvas: Canvas, color: Int) = box(canvas, 0f, 0f, book.width.toFloat(), book.height.toFloat(), color)
+
     /** Lamp light on the desk, brighter as the book opens. */
     fun desk(canvas: Canvas, color: Int, light: Int, glow: Float) {
-        canvas.drawColor(color)
+        flood(canvas, color)
         if (glow <= 0f) return
         if (glowPaint.shader == null || glowColor != light) {
             glowColor = light
-            glowPaint.shader = RadialGradient(
-                book.centerX, book.centerY, max(book.width, book.height) * .62f,
-                light, light and 0x00FFFFFF, Shader.TileMode.CLAMP
+            glowPaint.shader = RadialGradientShader(
+                Offset(book.centerX, book.centerY), max(book.width, book.height) * .62f, listOf(Color(light), Color(light and 0x00FFFFFF))
             )
         }
-        glowPaint.alpha = (255 * glow).toInt().coerceIn(0, 255)
+        glowPaint.alpha = glow.coerceIn(0f, 1f)
         canvas.drawRect(0f, 0f, book.width.toFloat(), book.height.toFloat(), glowPaint)
     }
 
-    /** The shadow bitmap is a blurred rectangle with a margin around it. */
+    /** The shadow is a blurred rectangle with a margin around it. */
     fun shadow(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, alpha: Float = 1f) {
         val mx = (right - left) * SHADOW_MARGIN_X
         val my = (bottom - top) * SHADOW_MARGIN_Y
-        rect.set(left - mx, top - my, right + mx, bottom + my)
-        bitmapPaint.alpha = (255 * alpha).toInt().coerceIn(0, 255)
-        canvas.drawBitmap(shadow, null, rect, bitmapPaint)
-        bitmapPaint.alpha = 255
+        picture(canvas, shadow, left - mx, top - my, right + mx, bottom + my, alpha)
     }
 
     fun box(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, color: Int) {
-        fill.color = color
+        fill.color = Color(color)
         canvas.drawRect(left, top, right, bottom, fill)
     }
 
-    fun bitmap(canvas: Canvas, bitmap: Bitmap, target: RectF, alpha: Float = 1f) {
-        bitmapPaint.alpha = (255 * alpha).toInt().coerceIn(0, 255)
-        canvas.drawBitmap(bitmap, null, target, bitmapPaint)
-        bitmapPaint.alpha = 255
+    fun picture(canvas: Canvas, picture: ImageBitmap, target: Rect, alpha: Float = 1f) =
+        picture(canvas, picture, target.left, target.top, target.right, target.bottom, alpha)
+
+    /** Compose can only put pictures at whole pixels by itself. */
+    private fun picture(canvas: Canvas, picture: ImageBitmap, left: Float, top: Float, right: Float, bottom: Float, alpha: Float) {
+        picturePaint.alpha = alpha.coerceIn(0f, 1f)
+        canvas.saved {
+            translate(left, top)
+            scale((right - left) / picture.width, (bottom - top) / picture.height)
+            drawImage(picture, Offset.Zero, picturePaint)
+        }
+        picturePaint.alpha = 1f
     }
 
     /** Darkness that starts at [from] and is gone at [to], on either side of it. */
     fun shade(canvas: Canvas, from: Float, to: Float, top: Float, bottom: Float, alpha: Float) {
-        if (alpha <= 0f) return
-        bitmapPaint.alpha = (255 * alpha).toInt().coerceIn(0, 255)
-        if (to >= from) {
-            rect.set(from, top, to, bottom)
-            canvas.drawBitmap(fade, null, rect, bitmapPaint)
-        } else {
-            canvas.save()
-            canvas.scale(-1f, 1f, from, 0f)
-            rect.set(from, top, from + (from - to), bottom)
-            canvas.drawBitmap(fade, null, rect, bitmapPaint)
-            canvas.restore()
+        if (alpha <= 0f || from == to) return
+        picturePaint.alpha = alpha.coerceIn(0f, 1f)
+        canvas.saved {
+            translate(from, top)
+            scale((to - from) / fade.width, bottom - top)
+            drawImage(fade, Offset.Zero, picturePaint)
         }
-        bitmapPaint.alpha = 255
+        picturePaint.alpha = 1f
     }
 
     /** The edges of the pages that still lie to the right (or already to the left) of [x]. */
@@ -185,21 +186,35 @@ internal class BookBrush(context: Context, private val book: ClosedBook) {
         if (thickness <= 0f) return
         val end = if (left) x - thickness else x + thickness
         box(canvas, min(x, end), top, max(x, end), bottom, paperEdgeColor)
-        fill.color = 0x33453A20
         val step = book.dp(1.6f)
         var line = step
         while (line < thickness) {
             val lineX = if (left) x - line else x + line
-            canvas.drawRect(lineX, top, lineX + book.dp(.5f), bottom, fill)
+            box(canvas, lineX, top, lineX + book.dp(.5f), bottom, 0x33453A20)
             line += step
         }
     }
 
     companion object {
+        const val DESK = 0xFF0A1127.toInt()
         private const val SHADOW_MARGIN_X = 30f / 120f
         private const val SHADOW_MARGIN_Y = 30f / 192f
-        private val UNSCALED = BitmapFactory.Options().apply { inScaled = false }
     }
+}
+
+/** Puts back everything about the canvas afterwards. */
+internal inline fun Canvas.saved(block: Canvas.() -> Unit) {
+    save()
+    block()
+    restore()
+}
+
+/** Everything that is drawn in it can be seen through. */
+internal inline fun Canvas.faded(book: ClosedBook, alpha: Float, block: Canvas.() -> Unit) {
+    if (alpha >= 1f) return block()
+    saveLayer(Rect(0f, 0f, book.width.toFloat(), book.height.toFloat()), Paint().apply { this.alpha = alpha.coerceIn(0f, 1f) })
+    block()
+    restore()
 }
 
 internal fun progress(now: Float, start: Float, duration: Float): Float =

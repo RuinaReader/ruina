@@ -18,12 +18,15 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.StrokeCap
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -37,51 +40,50 @@ import kotlin.math.sin
  * bitmap ([paintLandscape]); the walker is drawn over it for every frame ([drawWalker]).
  */
 internal class StoryPlates {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+    private val paint = Paint()
+    private val line = Paint().apply {
+        style = PaintingStyle.Stroke
+        strokeCap = StrokeCap.Round
     }
     private val path = Path()
     private val glow = Paint().apply {
-        shader = RadialGradient(
-            0f, 0f, LANTERN_REACH,
-            intArrayOf(0xBFFFC85F.toInt(), 0x3DFFBE5A, 0x00FFBE5A), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP
+        shader = RadialGradientShader(
+            Offset.Zero, LANTERN_REACH, listOf(Color(0xBFFFC85F), Color(0x3DFFBE5A), Color(0x00FFBE5A)), listOf(0f, .35f, 1f)
         )
     }
     private val doorGlow = Paint().apply {
-        shader = RadialGradient(0f, 0f, 120f, 0x80FFD078.toInt(), 0x00FFD078, Shader.TileMode.CLAMP)
+        shader = RadialGradientShader(Offset.Zero, 120f, listOf(Color(0x80FFD078), Color(0x00FFD078)))
     }
 
     /** @param walked how far the walker is, 0..1. The view moves along. */
     fun paintLandscape(canvas: Canvas, walked: Float) {
         val camera = walked * WALK_LENGTH
         SKY.forEachIndexed { i, color ->
-            paint.color = color
+            paint.color = Color(color)
             hill { x -> if (i == 0) 0f else 30f + i * 52f + sin(x / 60f + i * 2 + walked * 1.5f) * 9f }
             canvas.drawPath(path, paint)
         }
-        paint.color = 0xFFE8E6DA.toInt()
+        paint.color = Color(0xFFE8E6DA.toInt())
         for (i in 0 until STARS) {
             if (i / STARS.toFloat() >= .25f + walked) break
-            canvas.drawCircle(noise(i, 12.9898) * WIDTH, noise(i, 78.233) * 195f, if (i % 7 == 0) 1.7f else .9f, paint)
+            canvas.drawCircle(Offset(noise(i, 12.9898) * WIDTH, noise(i, 78.233) * 195f), if (i % 7 == 0) 1.7f else .9f, paint)
         }
         val moonY = 205f - walked * 125f
-        paint.color = 0x21F0E8CD
-        canvas.drawCircle(92f, moonY, 50f, paint)
-        paint.color = 0xFFF0E8CD.toInt()
-        canvas.drawCircle(92f, moonY, 34f, paint)
-        paint.color = 0xFFDDD3B4.toInt()
-        canvas.drawCircle(82f, moonY - 9f, 6f, paint)
-        canvas.drawCircle(101f, moonY + 8f, 8f, paint)
-        canvas.drawCircle(98f, moonY - 15f, 3.4f, paint)
+        paint.color = Color(0x21F0E8CD)
+        canvas.drawCircle(Offset(92f, moonY), 50f, paint)
+        paint.color = Color(0xFFF0E8CD.toInt())
+        canvas.drawCircle(Offset(92f, moonY), 34f, paint)
+        paint.color = Color(0xFFDDD3B4.toInt())
+        canvas.drawCircle(Offset(82f, moonY - 9f), 6f, paint)
+        canvas.drawCircle(Offset(101f, moonY + 8f), 8f, paint)
+        canvas.drawCircle(Offset(98f, moonY - 15f), 3.4f, paint)
 
         ridge(canvas, camera, .22f, 268f, 20f, 0xFF1F3E63.toInt(), 0f)
         ridge(canvas, camera, .5f, 296f, 15f, 0xFF15294B.toInt(), .62f)
         ridge(canvas, camera, 1f, GROUND, GROUND_WAVE, INK, 0f)
         val houseX = 820f - camera
         if (houseX < 420f) paintHouse(canvas, houseX)
-        paint.color = INK
+        paint.color = Color(INK)
         for (n in floor(camera / 9f).toInt()..ceil((camera + WIDTH) / 9f).toInt()) {
             val x = n * 9f - camera
             val height = (abs(sin(n * 12.9)) * 4375.5 % 1.0).toFloat()
@@ -101,37 +103,37 @@ internal class StoryPlates {
         val bob = abs(step) * 1.6f
         canvas.save()
         canvas.translate(x + 19f, y - 22f)
-        canvas.drawCircle(0f, 0f, LANTERN_REACH, glow)
+        canvas.drawCircle(Offset(0f, 0f), LANTERN_REACH, glow)
         canvas.restore()
 
-        line.color = 0xFF081126.toInt()
+        line.color = Color(0xFF081126.toInt())
         line.strokeWidth = 3.4f
-        canvas.drawLine(x, y - 16f - bob, x + step * 7f, y, line)
-        canvas.drawLine(x, y - 16f - bob, x - step * 7f, y, line)
+        canvas.drawLine(Offset(x, y - 16f - bob), Offset(x + step * 7f, y), line)
+        canvas.drawLine(Offset(x, y - 16f - bob), Offset(x - step * 7f, y), line)
 
-        paint.color = COAT
+        paint.color = Color(COAT)
         path.rewind()
         path.moveTo(x - 1f, y - 43f - bob)
-        path.quadTo(x - 13f, y - 24f, x - 12f - step, y - 9f - bob)
+        path.quadraticTo(x - 13f, y - 24f, x - 12f - step, y - 9f - bob)
         path.lineTo(x + 9f - step, y - 9f - bob)
-        path.quadTo(x + 8f, y - 30f, x + 3f, y - 43f - bob)
+        path.quadraticTo(x + 8f, y - 30f, x + 3f, y - 43f - bob)
         canvas.drawPath(path, paint)
-        paint.color = 0xFFF0D9BC.toInt()
-        canvas.drawCircle(x + 1.5f, y - 46f - bob, 5.4f, paint)
-        paint.color = COAT
+        paint.color = Color(0xFFF0D9BC.toInt())
+        canvas.drawCircle(Offset(x + 1.5f, y - 46f - bob), 5.4f, paint)
+        paint.color = Color(COAT)
         path.rewind()
         path.moveTo(x + 6f, y - 50f - bob)
-        path.quadTo(x - 1f, y - 63f - bob, x - 9f, y - 58f - bob)
-        path.quadTo(x - 5f, y - 50f - bob, x - 5f, y - 43f - bob)
+        path.quadraticTo(x - 1f, y - 63f - bob, x - 9f, y - 58f - bob)
+        path.quadraticTo(x - 5f, y - 50f - bob, x - 5f, y - 43f - bob)
         canvas.drawPath(path, paint)
 
-        line.color = COAT
+        line.color = Color(COAT)
         line.strokeWidth = 3f
-        canvas.drawLine(x + 2f, y - 34f - bob, x + 17f, y - 31f - bob, line)
-        line.color = 0xFF081126.toInt()
+        canvas.drawLine(Offset(x + 2f, y - 34f - bob), Offset(x + 17f, y - 31f - bob), line)
+        line.color = Color(0xFF081126.toInt())
         line.strokeWidth = 1.2f
-        canvas.drawLine(x + 18f, y - 32f - bob, x + 19f, y - 27f, line)
-        paint.color = 0xFFFFE09A.toInt()
+        canvas.drawLine(Offset(x + 18f, y - 32f - bob), Offset(x + 19f, y - 27f), line)
+        paint.color = Color(0xFFFFE09A.toInt())
         canvas.drawRect(x + 15.5f, y - 27f, x + 22.5f, y - 18f, paint)
         canvas.drawRect(x + 15.5f, y - 27f, x + 22.5f, y - 18f, line)
     }
@@ -140,34 +142,34 @@ internal class StoryPlates {
     fun drawDoorLight(canvas: Canvas, open: Float) {
         if (open <= 0f) return
         canvas.save()
-        canvas.translate(DOOR.centerX(), DOOR.top + 30f)
-        doorGlow.alpha = (255 * open).toInt().coerceIn(0, 255)
-        canvas.drawCircle(0f, 0f, 120f, doorGlow)
+        canvas.translate(DOOR.center.x, DOOR.top + 30f)
+        doorGlow.alpha = open.coerceIn(0f, 1f)
+        canvas.drawCircle(Offset(0f, 0f), 120f, doorGlow)
         canvas.restore()
-        paint.color = DOOR_LIGHT
-        canvas.drawRect(DOOR.left, DOOR.top, DOOR.left + DOOR.width() * open, DOOR.bottom, paint)
+        paint.color = Color(DOOR_LIGHT)
+        canvas.drawRect(DOOR.left, DOOR.top, DOOR.left + DOOR.width * open, DOOR.bottom, paint)
     }
 
     private fun paintHouse(canvas: Canvas, houseX: Float) {
         val x = houseX + 6f
         val y = 292f
-        paint.color = INK
+        paint.color = Color(INK)
         canvas.drawRect(x - 46f, y - 4f, x + 64f, y + 56f, paint)
-        paint.color = 0xFFC9483E.toInt()
+        paint.color = Color(0xFFC9483E.toInt())
         canvas.drawRect(x - 34f, y - 52f, x + 50f, y + 4f, paint)
         // The roof is an open book lying face down.
-        paint.color = 0xFFF0E8CD.toInt()
+        paint.color = Color(0xFFF0E8CD.toInt())
         shape(x, y, 8f, -98f, -46f, -50f, -38f, -46f, 8f, -86f, 54f, -46f, 62f, -50f)
         canvas.drawPath(path, paint)
-        paint.color = INK
+        paint.color = Color(INK)
         shape(x, y, 8f, -105f, -52f, -51f, -46f, -48f, 8f, -97f, 62f, -48f, 68f, -51f)
         canvas.drawPath(path, paint)
-        paint.color = 0xFFF5B347.toInt()
+        paint.color = Color(0xFFF5B347.toInt())
         canvas.drawRect(x + 22f, y - 36f, x + 40f, y - 18f, paint)
-        paint.color = 0xFFC9483E.toInt()
+        paint.color = Color(0xFFC9483E.toInt())
         canvas.drawRect(x + 30f, y - 36f, x + 32f, y - 18f, paint)
         canvas.drawRect(x + 22f, y - 28f, x + 40f, y - 26f, paint)
-        paint.color = 0xFF7E2430.toInt()
+        paint.color = Color(0xFF7E2430.toInt())
         val shift = houseX - HOUSE_AT_THE_END
         canvas.drawRect(DOOR.left + shift, DOOR.top, DOOR.right + shift, DOOR.bottom, paint)
     }
@@ -175,7 +177,7 @@ internal class StoryPlates {
     private fun ridge(canvas: Canvas, camera: Float, speed: Float, base: Float, wave: Float, color: Int, trees: Float) {
         val shift = camera * speed
         val height = { x: Float -> base + sin((x + shift) / 74f) * wave + sin((x + shift) / 31f + 2f) * wave * .35f }
-        paint.color = color
+        paint.color = Color(color)
         hill(height)
         canvas.drawPath(path, paint)
         if (trees <= 0f) return
@@ -224,7 +226,7 @@ internal class StoryPlates {
     companion object {
         const val WIDTH = 300f
         const val HEIGHT = 428f
-        val DOOR = RectF(196f, 252f, 218f, 292f)
+        val DOOR = Rect(196f, 252f, 218f, 292f)
         const val DOOR_LIGHT = 0xFFFFE2A0.toInt()
 
         private const val WALK_LENGTH = 620f

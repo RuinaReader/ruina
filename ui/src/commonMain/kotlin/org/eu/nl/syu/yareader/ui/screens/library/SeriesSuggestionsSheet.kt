@@ -59,6 +59,7 @@ import org.eu.nl.syu.yareader.library.SeriesSuggestion
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -101,7 +102,12 @@ fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManager: BookCo
 
     LaunchedEffect(suggestions.isEmpty()) { if (suggestions.isEmpty()) onDismiss() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // A wheel would drag the sheet down
+        sheetGesturesEnabled = !hasMouse
+    ) {
         Text(
             text = stringResource(Res.string.series_found_title),
             modifier = Modifier.padding(horizontal = 24.dp),

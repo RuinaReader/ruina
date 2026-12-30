@@ -31,74 +31,87 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.ui.platform.isForMenu
 
 /** What somebody does with the mouse on a page. */
 interface PageMouse {
-    fun onClick(at: Offset)
+    /** Any button is down. */
+    fun onPress()
+
+    /**
+     * Before it is known whether a second click follows.
+     *
+     * @return true if everything is done, and whatever follows is a click of its own
+     */
+    fun onClick(at: Offset): Boolean
     fun onDoubleClick(at: Offset)
+
+    /** The button is held down without moving the mouse. */
+    fun onHold(at: Offset)
 
     /** @param isDone the button is up again */
     fun onDrag(from: Offset, to: Offset, isDone: Boolean)
-    fun onMenu()
-
     /** @param lines below 0 to go up. Parts of lines come from touch pads */
     fun onWheel(lines: Float)
 }
 
 /** Reads the mouse until it is cancelled. */
 suspend fun PointerInputScope.follow(mouse: PageMouse) = coroutineScope {
-    var click: Job? = null
+    var hold: Job? = null
     var lastClick: Pair<Long, Offset>? = null
     val slop = SLOP.toPx()
     awaitPointerEventScope {
         var from: Offset? = null
         var isDragged = false
         var isSecond = false
+        var isHeld = false
         while (true) {
             val event = awaitPointerEvent()
             val change = event.changes.first()
             val at = change.position
             when (event.type) {
-                PointerEventType.Press -> if (event.buttons.isSecondaryPressed) {
+                PointerEventType.Press -> if (event.buttons.isForMenu) {
+                    // The menu opens, which is not for the page to do
                     from = null
-                    click?.cancel()
-                    mouse.onMenu()
+                    hold?.cancel()
+                    lastClick = null
                 } else if (event.buttons.isPrimaryPressed) {
+                    mouse.onPress()
                     from = at
                     isDragged = false
+                    isHeld = false
+                    hold?.cancel()
+                    hold = launch {
+                        delay(HOLD_MILLIS)
+                        isHeld = true
+                        mouse.onHold(at)
+                    }
                     isSecond = lastClick?.let { (time, place) -> change.uptimeMillis - time < DOUBLE_CLICK_MILLIS && (at - place).getDistance() <= slop * 2 } == true
-                    if (isSecond) click?.cancel()
                 }
                 PointerEventType.Move -> {
                     val start = from
                     if (start != null && (isDragged || (at - start).getDistance() > slop)) {
                         isDragged = true
+                        hold?.cancel()
                         mouse.onDrag(start, at, isDone = false)
                     }
                 }
                 PointerEventType.Release -> {
                     val start = from
                     from = null
+                    hold?.cancel()
                     if (start != null && isDragged) mouse.onDrag(start, at, isDone = true)
-                    else if (start != null) {
+                    else if (start != null && !isHeld) {
                         if (isSecond) {
                             lastClick = null
                             mouse.onDoubleClick(at)
-                        } else {
-                            lastClick = change.uptimeMillis to at
-                            // The first click of two would turn the page with the word that is meant
-                            click = launch {
-                                delay(DOUBLE_CLICK_MILLIS)
-                                mouse.onClick(at)
-                            }
-                        }
+                        } else lastClick = if (mouse.onClick(at)) null else change.uptimeMillis to at
                     }
                 }
                 PointerEventType.Scroll -> mouse.onWheel(change.scrollDelta.y.takeIf { it != 0f } ?: change.scrollDelta.x)
@@ -110,6 +123,7 @@ suspend fun PointerInputScope.follow(mouse: PageMouse) = coroutineScope {
 
 private val SLOP = 4.dp
 private const val DOUBLE_CLICK_MILLIS = 230L
+private const val HOLD_MILLIS = 450L
 
 /** Makes whole pages of what a wheel or a touch pad says. */
 class WheelPages(private val now: () -> Long = System::currentTimeMillis) {

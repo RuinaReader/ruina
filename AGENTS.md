@@ -72,8 +72,13 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 
 ### Page Animation
 
-- Realistic page flip animations in reader view
-- Custom animation system for e-reader experience
+- `PaperTurn` of `:core` knows how a sheet of paper lies while it is turned. `NaturalPageFlipAnimation` draws it on Android, `BookPage` on Linux
+- Linux has all page animations of Android. How long they take is in `BookPage`
+
+### Opening scenes
+
+- `ui/screens/startup` of `:ui` has the scenes: the book of the start, `FirstStartScene`, the book that is opened from the shelf. They only draw a moment of time, on a canvas
+- What plays them is `StartupOpening` on Android and `WindowOpening` on Linux. Any key or click ends them early
 
 ### Extensions
 
@@ -224,6 +229,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - They get everything from `AppScreens`, and ask the window through `AppWindow` (`openBook`, `applySettings`). Read `AppScreens.settings` inside of a screen, never while the graph is built
 - `ReaderScreen` of `:ui` is everything around the page of a book; the page itself is its slot `page`. On Android `LibraryActivity` (`ReaderPage`) fills it with `ReaderView`
 - On Linux `DesktopReader` fills it: `OpenBook` is one book in the window with its mouse and keys (`PageInput.kt`), `BookPage` shows its pages. The book is closed as soon as another screen is shown, and opened again on the way back
+- What is around the page opens in a `PanelSheet` of our own, because the sheet of Material takes a tenth of a second to appear. With a mouse, the menu and its submenu *Text* are a `MenuPopup` at the pointer
 - What the panels of the reader want to know or change is in `ReaderPanels`, for both systems
 - On Linux `LibraryWindow` holds the screens. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
 - The size of the interface on Linux is the scale of the screen (`ScreenScale`, Java doesn't know it) times the setting `INTERFACE_SCALE`, as `LocalDensity`. So measure with `isWideWindow` or `LocalDensity`, never with `containerDpSize`
@@ -240,7 +246,9 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `ReaderView` of `:app` shows the pages on Android and has the gestures, keys and the voice. What it wants of the window is in `ReaderHost`: navigation, messages, device
 - `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
 - `ReaderSessionTest` runs with the real engine on both systems
-- Links, pictures and bookmarks in the text answer to a long press. On Linux links and bookmarks to a click, pictures to a double click
+- Links, pictures and bookmarks in the text answer to a long press. On Linux links and bookmarks to a click, pictures to holding
+- Tap zones are only for fingers. With a mouse the left and right third turn pages, a click between them and the right or middle button anywhere open the menu
+- On Linux a click that turns pages or opens a panel acts when the button is let go, and doesn't wait for a second one. Text is selected by dragging or holding, and by a double click where a click doesn't turn pages
 - A picture in front of the page is `OpenPicture` in `ReaderViewModel`, shown by `PictureView`. The page keeps the keys and passes them on
 - A file that Linux opens from anywhere is looked for in the library by its contents, and copied if it isn't there: `isFromOutside` of `ReaderSession.load`
 - Emoji with outlines and gradients (COLR version 1) are drawn by `lvcolrv1.cpp` of the engine. `EmojiTest` compares them with pictures of a browser

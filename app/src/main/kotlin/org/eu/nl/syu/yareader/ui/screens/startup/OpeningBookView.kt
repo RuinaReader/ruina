@@ -34,6 +34,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.Canvas
 import org.eu.nl.syu.yareader.core.SRLog
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
@@ -128,7 +129,7 @@ internal class OpeningBookView(
         renderer.post {
             if (lock.withLock { over }) return@post
             if (scene == null) {
-                prepareScene(ClosedBook(context, width, height))
+                prepareScene(closedBook(context, width, height))
             } else if (!lock.withLock { waiting.also { waiting = false } }) {
                 return@post
             }
@@ -186,7 +187,7 @@ internal class OpeningBookView(
         firstFrameDrawn = true
         val running = try {
             canvas.drawColor(0, PorterDuff.Mode.CLEAR)
-            scene.draw(canvas, (at - startedAt).toFloat())
+            scene.draw(Canvas(canvas), (at - startedAt).toFloat())
         } catch (e: Exception) {
             log.error("can't draw the opening book", e)
             false

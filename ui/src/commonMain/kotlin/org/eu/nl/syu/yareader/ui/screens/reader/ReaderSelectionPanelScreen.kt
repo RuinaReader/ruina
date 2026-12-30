@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
+import org.eu.nl.syu.yareader.ui.platform.wheelToTheSide
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -104,7 +105,8 @@ fun ReaderSelectionPanelScreen(
                 BoxWithConstraints {
                     // Below the others. If there are more, a part of the next one shows that the row goes on
                     val width = if (extensionActions.size <= 3) maxWidth / 3 else maxWidth / 3.4f
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    val scroll = rememberScrollState()
+                    Row(modifier = Modifier.wheelToTheSide(scroll).horizontalScroll(scroll)) {
                         for (button in extensionActions) {
                             SelectionTool(Icons.Outlined.Extension, button.title, Modifier.width(width), maxLines = 2) {
                                 onExtensionAction(button)

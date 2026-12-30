@@ -18,40 +18,36 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Shader
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.withSave
-import androidx.core.graphics.withTranslation
-import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.textsOf
-import org.eu.nl.syu.yareader.ui.theme.literataTypeface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.text.TextPainter
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.image.finish
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textsOf
 
 /**
  * The app opens as a picture book. Every finished loading step turns a page, and at the end
  * the door of the last picture opens into the library.
  */
-internal class StoryScene(
-    private val context: Context,
+class StoryScene(
+    private val pictures: OpeningPictures,
     private val book: ClosedBook,
     private val signals: OpeningSignals
 ) : OpeningScene {
-    private val brush = BookBrush(context, book)
+    private val brush = BookBrush(pictures, book)
     private val plates = StoryPlates()
 
     /** The size of one page when the book lies open; both pages have to fit on a phone. */
@@ -59,22 +55,21 @@ internal class StoryScene(
     private val openHeight = openWidth * book.bookHeight / book.bookWidth
     private val margin = book.dp(4f)
 
-    private val fronts = arrayOfNulls<Bitmap>(LEAVES)
-    private val backs = arrayOfNulls<Bitmap>(LEAVES)
+    private val fronts = arrayOfNulls<ImageBitmap>(LEAVES)
+    private val backs = arrayOfNulls<ImageBitmap>(LEAVES)
     @Volatile
-    private var lastPlate: Bitmap? = null
+    private var lastPlate: ImageBitmap? = null
     @Volatile
-    private var endpaper: Bitmap? = null
+    private var endpaper: ImageBitmap? = null
     @Volatile
     private var painted = 0
 
     private val starts = FloatArray(LEAVES) { NOT_YET }
     private val lengths = FloatArray(LEAVES)
     private var exitStart = NOT_YET
-    private val page = RectF()
-    private val lid = RectF()
-    private val part = RectF()
-    private val door = RectF()
+    private var page = Rect.Zero
+    private var lid = Rect.Zero
+    private var door = Rect.Zero
     private var cutStart = NOT_YET
 
     override fun prepare() {
@@ -82,7 +77,7 @@ internal class StoryScene(
         val height = (openHeight - margin * 2).toInt().coerceAtLeast(1)
         val lines = textsOf(Res.array.startup_story)
         val painter = StoryPlates()
-        endpaper = BitmapFactory.decodeResource(context.resources, R.drawable.startup_endpaper)
+        endpaper = pictures.loadEndpaper()
         // In reading order, so that the first pages can already turn while the rest is painted.
         for (i in 0 until LEAVES) {
             fronts[i] = if (i == 0) paintText(lines[0], width, height, true) else paintPlate(painter, i - 1, width, height)
@@ -93,34 +88,31 @@ internal class StoryScene(
         painted = LEAVES + 1
     }
 
-    private fun paintPlate(painter: StoryPlates, index: Int, width: Int, height: Int): Bitmap {
-        val bitmap = createBitmap(width, height)
-        val canvas = Canvas(bitmap)
+    private fun paintPlate(painter: StoryPlates, index: Int, width: Int, height: Int): ImageBitmap {
+        val picture = ImageBitmap(width, height)
+        val canvas = Canvas(picture)
         canvas.scale(width / StoryPlates.WIDTH, height / StoryPlates.HEIGHT)
         painter.paintLandscape(canvas, index / (LEAVES - 1f))
-        return bitmap
+        return picture.finish()
     }
 
-    private fun paintText(text: String, width: Int, height: Int, right: Boolean): Bitmap {
-        val bitmap = createBitmap(width, height)
-        val canvas = Canvas(bitmap)
+    private fun paintText(text: String, width: Int, height: Int, right: Boolean): ImageBitmap {
+        val picture = ImageBitmap(width, height)
+        val canvas = Canvas(picture)
         val paper = Paint()
-        paper.shader = LinearGradient(
-            if (right) 0f else width.toFloat(), 0f, if (right) width.toFloat() else 0f, 0f,
-            intArrayOf(0xFFD8D2C0.toInt(), 0xFFF1ECDD.toInt(), 0xFFECE6D5.toInt()), floatArrayOf(0f, .16f, 1f),
-            Shader.TileMode.CLAMP
+        paper.shader = LinearGradientShader(
+            Offset(if (right) 0f else width.toFloat(), 0f), Offset(if (right) width.toFloat() else 0f, 0f),
+            listOf(Color(0xFFD8D2C0), Color(0xFFF1ECDD), Color(0xFFECE6D5)), listOf(0f, .16f, 1f)
         )
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
-        val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
-        ink.color = 0xFF1C2F60.toInt()
-        ink.textSize = width * .083f
-        ink.typeface = literataTypeface(context)
-        @Suppress("DEPRECATION")
-        val layout = StaticLayout(
-            text, ink, (width * .74f).toInt(), Layout.Alignment.ALIGN_CENTER, 1.18f, 0f, false
+        val lines = AppServices.current.printedText.layout(
+            text, Color(0xFF1C2F60), width * .083f, (width * .74f).toInt(), lines = 20, weight = FontWeight.Normal, line = 1.75.em
         )
-        canvas.withTranslation(width * .13f, (height - layout.height) * .47f) { layout.draw(this) }
-        return bitmap
+        canvas.saved {
+            translate(width * .13f, (height - lines.size.height) * .47f)
+            TextPainter.paint(this, lines)
+        }
+        return picture.finish()
     }
 
     override fun draw(canvas: Canvas, now: Float): Boolean {
@@ -143,38 +135,36 @@ internal class StoryScene(
         val spine = mix(book.centerX - book.bookWidth / 2f, book.centerX, lidTurn)
         val top = book.centerY - pageHeight / 2f
         val inset = margin * lidTurn
-        lid.set(spine, top, spine + pageWidth, top + pageHeight)
-        page.set(spine, top + inset, spine + pageWidth - inset, top + pageHeight - inset)
+        lid = Rect(spine, top, spine + pageWidth, top + pageHeight)
+        page = Rect(spine, top + inset, spine + pageWidth - inset, top + pageHeight - inset)
 
-        if (cut > 0f) canvas.saveLayerAlpha(0f, 0f, book.width.toFloat(), book.height.toFloat(), (255 * (1f - cut)).toInt())
         if (exit <= 0f || cut > 0f) {
-            drawBook(canvas, now, lidTurn, pageWidth)
-            if (cut > 0f) canvas.restore()
+            canvas.faded(book, 1f - cut) { drawBook(this, now, lidTurn, pageWidth) }
             return true
         }
 
         // Through the door: everything grows around it until there is only the door left.
-        val unitX = page.width() / StoryPlates.WIDTH
-        val unitY = page.height() / StoryPlates.HEIGHT
-        door.set(
+        val unitX = page.width / StoryPlates.WIDTH
+        val unitY = page.height / StoryPlates.HEIGHT
+        door = Rect(
             page.left + StoryPlates.DOOR.left * unitX, page.top + StoryPlates.DOOR.top * unitY,
             page.left + StoryPlates.DOOR.right * unitX, page.top + StoryPlates.DOOR.bottom * unitY
         )
-        val most = max(book.width / door.width(), book.height / door.height()) * 1.08f
+        val most = max(book.width / door.width, book.height / door.height) * 1.08f
         val move = easeInOut(exit)
         val scale = exp(ln(most) * move)
-        canvas.withSave {
-            translate(mix(door.centerX(), book.centerX, move), mix(door.centerY(), book.centerY, move))
+        canvas.saved {
+            translate(mix(door.center.x, book.centerX, move), mix(door.center.y, book.centerY, move))
             scale(scale, scale)
-            translate(-door.centerX(), -door.centerY())
+            translate(-door.center.x, -door.center.y)
             drawBook(this, now, lidTurn, pageWidth)
             drawRect(door, brush.punch)
             val light = 1f - progress(exit, .18f, .5f)
             if (light > 0f) {
-                brush.fill.color = StoryPlates.DOOR_LIGHT
-                brush.fill.alpha = (255 * light).toInt()
+                brush.fill.color = Color(StoryPlates.DOOR_LIGHT)
+                brush.fill.alpha = light
                 drawRect(door, brush.fill)
-                brush.fill.alpha = 255
+                brush.fill.alpha = 1f
             }
         }
         return true
@@ -190,7 +180,7 @@ internal class StoryScene(
             if (loaded && painted >= i + 2 && now >= previous + gap) {
                 starts[i] = now
                 lengths[i] = if (hurry) 235f else 460f
-                if (i > 0) fronts[i]?.let { leaveWalkerOn(it, i - 1, now) }
+                if (i > 0) fronts[i] = fronts[i]?.let { withWalker(it, i - 1, now) }
             }
             return
         }
@@ -233,7 +223,7 @@ internal class StoryScene(
             // Reading painted first makes what was stored before it visible to this thread
             val right = if (started < LEAVES) (if (painted > started) fronts[started] else null) else lastPlate
             if (right != null) {
-                brush.bitmap(canvas, right, page)
+                brush.picture(canvas, right, page)
                 val plate = started - 1
                 if (plate >= 0) drawWalker(canvas, plate, now)
             } else {
@@ -241,11 +231,11 @@ internal class StoryScene(
             }
         }
         if (turned > 0) {
-            part.set(page.left - page.width(), page.top, page.left, page.bottom)
+            val part = Rect(page.left - page.width, page.top, page.left, page.bottom)
             brush.pageEdges(canvas, part.left, part.top, part.bottom, leafEdge * turned, true)
-            backs[turned - 1]?.let { brush.bitmap(canvas, it, part) }
+            backs[turned - 1]?.let { brush.picture(canvas, it, part) }
         }
-        val gutter = page.width() * .11f
+        val gutter = page.width * .11f
         if (lidTurn > .02f) brush.shade(canvas, page.left, page.left + gutter, page.top, page.bottom, .42f)
         if (turned > 0) brush.shade(canvas, page.left, page.left - gutter, page.top, page.bottom, .3f)
 
@@ -258,7 +248,7 @@ internal class StoryScene(
     private fun drawLid(canvas: Canvas, turn: Float) {
         val inside = endpaper ?: brush.cover
         brush.leaf.draw(
-            canvas, brush.cover, inside, lid, turn, 0f, 0f, brush.eye, book.centerX, book.centerY, brush.bitmapPaint
+            canvas, brush.cover, inside, lid, turn, 0f, 0f, brush.eye, book.centerX, book.centerY, brush.picturePaint
         )
     }
 
@@ -271,28 +261,31 @@ internal class StoryScene(
         val lift = 1f - abs(turn - .5f) * 2f
         // Its shadow on the page it leaves and on the one it will cover
         val edge = brush.leaf.edgeX
-        if (turn < .5f) brush.shade(canvas, page.left, max(edge, page.left) + page.width() * .12f, page.top, page.bottom, .4f * lift)
-        else brush.shade(canvas, page.left, page.left - page.width() * (.5f + turn * .5f), page.top, page.bottom, .3f * lift)
+        if (turn < .5f) brush.shade(canvas, page.left, max(edge, page.left) + page.width * .12f, page.top, page.bottom, .4f * lift)
+        else brush.shade(canvas, page.left, page.left - page.width * (.5f + turn * .5f), page.top, page.bottom, .3f * lift)
         brush.leaf.draw(
-            canvas, front, back, page, turn, 1.15f, .16f, brush.eye, book.centerX, book.centerY, brush.bitmapPaint
+            canvas, front, back, page, turn, 1.15f, .16f, brush.eye, book.centerX, book.centerY, brush.picturePaint
         )
     }
 
     private fun drawWalker(canvas: Canvas, plate: Int, now: Float) {
-        canvas.withSave {
+        canvas.saved {
             clipRect(page)
             translate(page.left, page.top)
-            scale(page.width() / StoryPlates.WIDTH, page.height() / StoryPlates.HEIGHT)
+            scale(page.width / StoryPlates.WIDTH, page.height / StoryPlates.HEIGHT)
             if (plate == LEAVES - 1 && exitStart != NOT_YET) plates.drawDoorLight(this, progress(now, exitStart, 150f))
             paintWalker(this, plate, now)
         }
     }
 
     /** A page that is about to turn takes the walker with it. */
-    private fun leaveWalkerOn(bitmap: Bitmap, plate: Int, now: Float) {
-        val canvas = Canvas(bitmap)
-        canvas.scale(bitmap.width / StoryPlates.WIDTH, bitmap.height / StoryPlates.HEIGHT)
+    private fun withWalker(landscape: ImageBitmap, plate: Int, now: Float): ImageBitmap {
+        val picture = ImageBitmap(landscape.width, landscape.height)
+        val canvas = Canvas(picture)
+        canvas.drawImage(landscape, Offset.Zero, Paint())
+        canvas.scale(picture.width / StoryPlates.WIDTH, picture.height / StoryPlates.HEIGHT)
         paintWalker(canvas, plate, now)
+        return picture.finish()
     }
 
     private fun paintWalker(canvas: Canvas, plate: Int, now: Float) {

@@ -33,6 +33,14 @@ kotlin {
     }
 }
 
+tasks.processResources {
+    // The book of the opening scenes, which Android also needs before its first screen
+    from(rootProject.file("app/src/main/res/drawable-nodpi")) {
+        include("startup_*.webp")
+        into("startup")
+    }
+}
+
 application {
     mainClass = "org.eu.nl.syu.yareader.desktop.MainKt"
     // For the libraries of SQLite and the engine, and for the end of the program

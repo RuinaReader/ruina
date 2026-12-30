@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.ui.platform
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -30,11 +31,53 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import java.awt.Cursor
+import kotlin.math.abs
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 actual val hasMouse = true
+
+actual fun Modifier.wheelToTheSide(state: ScrollableState): Modifier = pointerInput(state) {
+    var rest = 0f
+    coroutineScope {
+        val steps = Channel<Unit>(Channel.CONFLATED)
+        launch {
+            for (step in steps) while (abs(rest) >= .5f) {
+                withFrameNanos { }
+                val part = rest * WHEEL_SHARE
+                rest = if (abs(part) < .5f || state.dispatchRawDelta(part) == 0f) 0f else rest - part
+            }
+        }
+        awaitPointerEventScope {
+            while (true) {
+                // Before the page that this row is on
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val turned = event.changes.firstOrNull()?.scrollDelta?.takeIf { event.type == PointerEventType.Scroll && it.x == 0f } ?: continue
+                if (turned.y > 0 && !state.canScrollForward || turned.y < 0 && !state.canScrollBackward || turned.y == 0f) continue
+                event.changes.forEach { it.consume() }
+                rest += turned.y * WHEEL_LINE.toPx()
+                steps.trySend(Unit)
+            }
+        }
+    }
+}
+
+actual val sidewaysPointer: PointerIcon = PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))
+
+private val WHEEL_LINE = 72.dp
+
+/** Of the way that is left, with each picture of the screen. */
+private const val WHEEL_SHARE = .3f
 
 @Composable
 actual fun BoxScope.PageScrollbar(state: ScrollState) = Bar(rememberScrollbarAdapter(state))

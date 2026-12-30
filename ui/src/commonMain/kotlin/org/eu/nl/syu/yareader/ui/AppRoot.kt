@@ -26,6 +26,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -53,11 +55,15 @@ import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.MessageDialogHost
 import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
 import org.eu.nl.syu.yareader.ui.platform.hasMouse
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.RuinaTheme
 
 private val SLIDE = tween<IntOffset>(durationMillis = 220)
 private val FADE = tween<Float>(durationMillis = 120)
+
+/** The shelf stays in sight until the book is in front of it. */
+private val BELOW_A_BOOK = tween<Float>(durationMillis = 1, delayMillis = 700)
 
 /**
  * What is around all screens: the colours, the strip at the top, the way from one screen to the next, and dialogs.
@@ -105,24 +111,24 @@ fun AppRoot(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = { if (statusItems.isNotEmpty()) AppStatusBar(statusItems, modifier = Modifier.fillMaxWidth()) }
         ) { padding ->
-            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
-            beside()
-            Box(modifier = Modifier.weight(1f)) {
-                NavHost(
-                    navController = navController,
-                    startDestination = startDestination,
-                    modifier = Modifier.fillMaxSize(),
-                    // A whole window that slides away is a lot of movement on a large screen
-                    enterTransition = { if (hasMouse) fadeIn(FADE) else slideInHorizontally(SLIDE) { width -> width } },
-                    exitTransition = { if (hasMouse) fadeOut(FADE) else slideOutHorizontally(SLIDE) { width -> -width } },
-                    popEnterTransition = { if (hasMouse) fadeIn(FADE) else slideInHorizontally(SLIDE) { width -> -width } },
-                    popExitTransition = { if (hasMouse) fadeOut(FADE) else slideOutHorizontally(SLIDE) { width -> width } },
-                    sizeTransform = { null },
-                    builder = screens
-                )
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    beside()
+                    NavHost(
+                        navController = navController,
+                        startDestination = startDestination,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        // A whole window that slides away is a lot of movement on a large screen
+                        enterTransition = { if (hasMouse) fadeIn(FADE) else slideInHorizontally(SLIDE) { width -> width } },
+                        exitTransition = { if (hasMouse) fadeOut(if (targetState.destination.hasRoute<ReaderRoute>()) BELOW_A_BOOK else FADE) else slideOutHorizontally(SLIDE) { width -> -width } },
+                        popEnterTransition = { if (hasMouse) fadeIn(FADE) else slideInHorizontally(SLIDE) { width -> -width } },
+                        popExitTransition = { if (hasMouse) fadeOut(FADE) else slideOutHorizontally(SLIDE) { width -> width } },
+                        sizeTransform = { null },
+                        builder = screens
+                    )
+                }
                 MessageDialogHost()
                 overlays()
-            }
             }
         }
     } }

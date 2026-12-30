@@ -22,6 +22,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Paint
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -94,5 +95,8 @@ private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
 
 actual fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: FloatArray) =
     drawContext.canvas.nativeCanvas.drawBitmapMesh(picture.asAndroidBitmap(), columns, 1, corners, 0, null, 0, smooth)
+
+internal actual fun Canvas.drawMesh(picture: ImageBitmap, columns: Int, rows: Int, places: FloatArray, shades: IntArray, paint: androidx.compose.ui.graphics.Paint) =
+    nativeCanvas.drawBitmapMesh(picture.asAndroidBitmap(), columns, rows, places, 0, shades, 0, paint.asFrameworkPaint())
 
 internal actual val ImageBitmap.memorySize: Int get() = asAndroidBitmap().byteCount

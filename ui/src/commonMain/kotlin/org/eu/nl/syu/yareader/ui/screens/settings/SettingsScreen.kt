@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import java.util.Locale
+import org.eu.nl.syu.yareader.ui.platform.wheelToTheSide
 import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.AppServices
@@ -364,7 +365,8 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         Res.string.fullscreen_mode, Res.string.reader_fullscreen_allow_cutout_overlap, Res.string.screen_orientation, Res.string.leave_screen_on_for_up_to,
         Res.string.action_on_startup, Res.string.interface_language, Res.string.toolbar_position, Res.string.night_mode, Res.string.double_tap_mode, Res.string.long_tap_mode,
         Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen, Res.string.selection_action,
-        Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_long_tap, Res.string.debug_rescan_audiobooks
+        Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_single_tap, Res.string.touch_screen_actions_long_tap,
+        Res.string.show_tap_zones_on_open, Res.string.tap_zones_keep_until_tapped, Res.string.debug_rescan_audiobooks
     ).map { stringResource(it) }
 
     return listOf(
@@ -432,7 +434,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.selection_action), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.dictionary), if (parts.has(SettingsSubScreen.Dictionary)) SettingsSubScreen.Dictionary else SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(Res.string.touch_screen_actions_double_tap)),
-        entry(stringResource(if (hasMouse) Res.string.click_actions else Res.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(if (hasMouse) Res.string.click_actions else Res.string.touch_screen_actions_single_tap)),
+        entry(stringResource(Res.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(Res.string.touch_screen_actions_single_tap)),
         entry(stringResource(Res.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(Res.string.touch_screen_actions_long_tap)),
         entry(stringResource(Res.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.tap_zones_keep_until_tapped), stringResource(Res.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
@@ -676,14 +678,12 @@ private fun AppearanceSettings(
                 onClick = { onNavigate(SettingsSubScreen.Icon) }
             )
 
-            if (!hasMouse) {
-                ListPreference(
-                    title = stringResource(Res.string.opening_animation),
-                    currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
-                    entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
-                    onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
-                )
-            }
+            ListPreference(
+                title = stringResource(Res.string.opening_animation),
+                currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
+                entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
+            )
             Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.bookmark_width), style = MaterialTheme.typography.titleMedium)
                 val widths = SettingsManager.BookmarkWidth.entries
@@ -852,34 +852,35 @@ private fun ControlsSettings(
                     onClick = { onNavigate(SettingsSubScreen.Dictionary) }
                 )
             }
-            ChapterSection(stringResource(Res.string.settings_section_zones))
-            if (!hasMouse && properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)) {
-                ClickablePreference(
-                    title = stringResource(Res.string.touch_screen_actions_double_tap),
-                    onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE)) }
-                )
-            }
-            ClickablePreference(
-                title = stringResource(if (hasMouse) Res.string.click_actions else Res.string.touch_screen_actions_single_tap),
-                onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL)) }
-            )
+            // With a mouse there is only left, right and the menu
             if (!hasMouse) {
+                ChapterSection(stringResource(Res.string.settings_section_zones))
+                if (properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)) {
+                    ClickablePreference(
+                        title = stringResource(Res.string.touch_screen_actions_double_tap),
+                        onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE)) }
+                    )
+                }
+                ClickablePreference(
+                    title = stringResource(Res.string.touch_screen_actions_single_tap),
+                    onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL)) }
+                )
                 ClickablePreference(
                     title = stringResource(Res.string.touch_screen_actions_long_tap),
                     onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG)) }
                 )
+                SwitchPreference(
+                    title = stringResource(Res.string.show_tap_zones_on_open),
+                    checked = properties.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false),
+                    onCheckedChange = { viewModel.setSetting(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, if (it) "1" else "0") }
+                )
+                SwitchPreference(
+                    title = stringResource(Res.string.tap_zones_keep_until_tapped),
+                    summary = stringResource(Res.string.tap_zones_keep_until_tapped_summary),
+                    checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
+                    onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
+                )
             }
-            SwitchPreference(
-                title = stringResource(Res.string.show_tap_zones_on_open),
-                checked = properties.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, if (it) "1" else "0") }
-            )
-            SwitchPreference(
-                title = stringResource(Res.string.tap_zones_keep_until_tapped),
-                summary = stringResource(Res.string.tap_zones_keep_until_tapped_summary),
-                checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
-            )
             if (parts.has(SettingsSubScreen.KeyActions)) {
                 ChapterSection(stringResource(Res.string.settings_section_menu))
                 ClickablePreference(
@@ -1007,8 +1008,7 @@ private fun RenderingSettings(
                 ListPreference(
                     title = stringResource(Res.string.page_flip_animation),
                     currentValue = properties.getProperty(PropNames.App.PAGE_ANIM_TYPE),
-                    // The others are only drawn on phones
-                    entries = (if (hasMouse) SettingChoices.pageAnimation.take(2) else SettingChoices.pageAnimation).names(),
+                    entries = SettingChoices.pageAnimation.names(),
                     onValueChange = { viewModel.setSetting(PropNames.App.PAGE_ANIM_TYPE, it) }
                 )
             }
@@ -1102,10 +1102,12 @@ private fun ThemeSeedColorPicker(
             text = stringResource(Res.string.theme_seed_color),
             style = MaterialTheme.typography.titleMedium
         )
+        val scroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .wheelToTheSide(scroll)
+                .horizontalScroll(scroll),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1295,11 +1297,11 @@ private fun TapActionsSettings(
     onBack: () -> Unit
 ) {
     val title = when (type) {
-        SettingsManager.PressOrTapType.NORMAL -> if (hasMouse) Res.string.click_actions else Res.string.tap_zones_single
+        SettingsManager.PressOrTapType.NORMAL -> Res.string.tap_zones_single
         SettingsManager.PressOrTapType.LONG -> Res.string.tap_zones_long
         SettingsManager.PressOrTapType.DOUBLE -> Res.string.tap_zones_double
     }
-    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(if (hasMouse) Res.string.click_zones_hint else Res.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(Res.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
         if (type == SettingsManager.PressOrTapType.NORMAL) item {
             TapPresets(viewModel, Modifier.padding(horizontal = CHAPTER_MARGIN).padding(top = 12.dp))
         }

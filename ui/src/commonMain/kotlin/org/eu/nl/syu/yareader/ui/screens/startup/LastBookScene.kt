@@ -18,22 +18,20 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.RectF
-import android.view.animation.PathInterpolator
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.withClip
-import org.eu.nl.syu.yareader.ui.components.book.mixColor
-import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import org.eu.nl.syu.yareader.image.finish
+import org.eu.nl.syu.yareader.ui.components.book.mixColor
+import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
 
 /**
  * A book opens: the cover swings aside, some pages fall, and the page that is read grows until it
@@ -44,31 +42,31 @@ import kotlin.math.sin
  * long before the engine has opened the book. Without one the book stays open on the desk, and its
  * pages keep turning until the reader has something to show. A big book can take a minute the first time.
  */
-internal class LastBookScene(
-    context: Context,
+class LastBookScene(
+    private val pictures: OpeningPictures,
     private val book: ClosedBook,
     private val signals: OpeningSignals,
     private val subject: OpeningBook
 ) : OpeningScene {
-    private val brush = BookBrush(context, book)
-    private val caption = OpeningCaption(context, book, subject)
+    private val brush = BookBrush(pictures, book)
+    private val caption = OpeningCaption(book, subject)
 
     @Volatile
-    private var jacket: Bitmap? = null
+    private var jacket: ImageBitmap? = null
     @Volatile
-    private var endpaper: Bitmap? = null
+    private var endpaper: ImageBitmap? = null
     @Volatile
-    private var lastPage: Bitmap? = null
+    private var lastPage: ImageBitmap? = null
     @Volatile
     private var prepared = false
     @Volatile
     private var pageKnown = false
     @Volatile
-    private var leaf: Bitmap? = null
+    private var leaf: ImageBitmap? = null
 
     private val paper = subject.paperColor
     private val desk = subject.deskColor
-    private val pageOnScreen = RectF()
+    private var pageOnScreen = Rect.Zero
     private val pageWidth = book.width.toFloat()
 
     private var jacketSince = NOT_YET
@@ -80,12 +78,11 @@ internal class LastBookScene(
     private var ribbonLength = 0f
     private var tugSince = NOT_YET
     private val origin = subject.origin
-    private val closed = RectF()
-    private val resting = RectF()
-    private val sheet = RectF()
-    private val part = RectF()
+    private var closed = Rect.Zero
+    private var resting = Rect.Zero
+    private var sheet = Rect.Zero
     private val ribbonTail = Path()
-    private val grow = PathInterpolator(.5f, 0f, .15f, 1f)
+    private val grow = CubicBezierEasing(.5f, 0f, .15f, 1f)
 
     override fun prepare() {
         leaf = paintLeaf()
@@ -93,19 +90,23 @@ internal class LastBookScene(
         endpaper = subject.loadEndpaper()
         caption.prepare()
         prepared = true
-        lastPage = subject.loadPage(book.width, book.height, pageOnScreen)
+        subject.loadPage(book.width, book.height)?.let { (picture, place) ->
+            pageOnScreen = place
+            lastPage = picture
+        }
         pageKnown = true
     }
 
     /** A page of grey lines: it falls too fast to be read. */
-    private fun paintLeaf(): Bitmap {
+    private fun paintLeaf(): ImageBitmap {
         val width = (book.bookWidth * .7f).toInt()
         val height = (book.bookHeight * .7f).toInt()
-        val bitmap = createBitmap(width, height)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(paper)
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG)
-        ink.color = mixColor(paper, subject.inkColor, .42f)
+        val picture = ImageBitmap(width, height)
+        val canvas = Canvas(picture)
+        val ink = Paint()
+        ink.color = Color(paper)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ink)
+        ink.color = Color(mixColor(paper, subject.inkColor, .42f))
         val step = height / 30f
         val inset = width * .13f
         for (i in 3 until 28) {
@@ -114,19 +115,14 @@ internal class LastBookScene(
             val left = if (i % 6 == 3) inset * 1.5f else inset
             canvas.drawRect(left, i * step, right, i * step + step * .34f, ink)
         }
-        return bitmap
+        return picture.finish()
     }
 
     override fun draw(canvas: Canvas, now: Float): Boolean {
         advance(now)
         val fade = if (fadeSince == NOT_YET) 0f else progress(now, fadeSince, FADE_LENGTH)
         if (fade >= 1f) return false
-        if (fade > 0f) {
-            canvas.drawColor(0, PorterDuff.Mode.CLEAR)
-            canvas.saveLayerAlpha(0f, 0f, book.width.toFloat(), book.height.toFloat(), (255 * (1f - fade)).toInt())
-        }
-        drawBook(canvas, now)
-        if (fade > 0f) canvas.restore()
+        canvas.faded(book, 1f - fade) { drawBook(this, now) }
         return true
     }
 
@@ -158,7 +154,7 @@ internal class LastBookScene(
 
     private fun drawBook(canvas: Canvas, now: Float) {
         val turn = if (openSince == NOT_YET) 0f else easeInOut(progress(now, openSince, LID_LENGTH))
-        val size = if (growSince == NOT_YET) 0f else grow.getInterpolation(progress(now, growSince, GROW_LENGTH))
+        val size = if (growSince == NOT_YET) 0f else grow.transform(progress(now, growSince, GROW_LENGTH))
         val dressed = if (jacketSince == NOT_YET) 0f else progress(now, jacketSince, 180f)
         // While it waits for the reader, an open book has its spine in the middle.
         val spread = if (size > 0f) 1f - size else 1f
@@ -167,12 +163,12 @@ internal class LastBookScene(
 
         placeClosedBook(now)
         placeRestingBook()
-        val lyingLeft = mix(closed.left + open * closed.width() * .28f, resting.left, rest)
-        val width = mix(mix(closed.width(), resting.width(), rest), pageWidth, size)
-        val height = mix(mix(closed.height(), resting.height(), rest), book.height.toFloat(), size)
+        val lyingLeft = mix(closed.left + open * closed.width * .28f, resting.left, rest)
+        val width = mix(mix(closed.width, resting.width, rest), pageWidth, size)
+        val height = mix(mix(closed.height, resting.height, rest), book.height.toFloat(), size)
         val left = mix(lyingLeft, 0f, size)
         val top = mix(mix(closed.top, resting.top, rest), 0f, size)
-        sheet.set(left, top, left + width, top + height)
+        sheet = Rect(left, top, left + width, top + height)
 
         if (size < 1f) {
             if (subject.isLaunch) {
@@ -180,7 +176,7 @@ internal class LastBookScene(
             } else {
                 // The shelf goes dark
                 val night = progress(now, 0f, 200f)
-                canvas.drawColor((desk and 0x00FFFFFF) or ((255 * night).toInt() shl 24))
+                brush.flood(canvas, (desk and 0x00FFFFFF) or ((255 * night).toInt() shl 24))
                 if (night >= 1f) brush.desk(canvas, desk, subject.glowColor, .55f * turn)
             }
             brush.shadow(canvas, sheet.left - (if (turn > .5f) width * (turn - .5f) * 2f else 0f), sheet.top, sheet.right, sheet.bottom, 1f - size)
@@ -202,7 +198,7 @@ internal class LastBookScene(
 
     /** Picked up from its shelf, a book comes to the middle while it opens. */
     private fun placeClosedBook(now: Float) {
-        closed.set(
+        closed = Rect(
             book.centerX - book.bookWidth / 2f, book.centerY - book.bookHeight / 2f,
             book.centerX + book.bookWidth / 2f, book.centerY + book.bookHeight / 2f
         )
@@ -211,10 +207,13 @@ internal class LastBookScene(
         if (origin == null) {
             // It comes up from the desk
             val away = (1f - moved) * .12f
-            closed.inset(closed.width() * away, closed.height() * away)
+            closed = Rect(
+                closed.left + closed.width * away, closed.top + closed.height * away,
+                closed.right - closed.width * away, closed.bottom - closed.height * away
+            )
             return
         }
-        closed.set(
+        closed = Rect(
             mix(origin.left, closed.left, moved), mix(origin.top, closed.top, moved),
             mix(origin.right, closed.right, moved), mix(origin.bottom, closed.bottom, moved)
         )
@@ -225,7 +224,7 @@ internal class LastBookScene(
         val room = book.height - caption.height - book.dp(32f)
         val height = min(min(book.bookWidth, book.width * .44f) * book.bookHeight / book.bookWidth, room)
         val top = min(book.centerY - height / 2f, book.dp(16f) + (room - height) * .5f)
-        resting.set(book.centerX, top, book.centerX + height * book.bookWidth / book.bookHeight, top + height)
+        resting = Rect(book.centerX, top, book.centerX + height * book.bookWidth / book.bookHeight, top + height)
     }
 
     private fun drawPage(canvas: Canvas, now: Float, size: Float) {
@@ -233,16 +232,19 @@ internal class LastBookScene(
         val picture = lastPage
         if (picture != null) {
             // The picture was taken at full size: scale it to the width the page has now.
-            val scale = sheet.width() / pageWidth
-            part.set(
+            val scale = sheet.width / pageWidth
+            val part = Rect(
                 sheet.left + pageOnScreen.left * scale, sheet.top + pageOnScreen.top * scale,
                 sheet.left + pageOnScreen.right * scale, sheet.top + pageOnScreen.bottom * scale
             )
-            canvas.withClip(sheet) { brush.bitmap(this, picture, part) }
+            canvas.saved {
+                clipRect(sheet)
+                brush.picture(this, picture, part)
+            }
         } else {
-            leaf?.let { brush.bitmap(canvas, it, sheet, 1f - size) }
+            leaf?.let { brush.picture(canvas, it, sheet, 1f - size) }
         }
-        brush.shade(canvas, sheet.left, sheet.left + sheet.width() * .1f, sheet.top, sheet.bottom, .38f * (1f - size))
+        brush.shade(canvas, sheet.left, sheet.left + sheet.width * .1f, sheet.top, sheet.bottom, .38f * (1f - size))
     }
 
     private fun drawFallingLeaves(canvas: Canvas, now: Float, size: Float) {
@@ -268,24 +270,24 @@ internal class LastBookScene(
         if (turn > 0f && turn < 1f) drawLeaf(canvas, picture, turn)
     }
 
-    private fun drawLeaf(canvas: Canvas, picture: Bitmap, turn: Float) {
+    private fun drawLeaf(canvas: Canvas, picture: ImageBitmap, turn: Float) {
         brush.leaf.draw(
-            canvas, picture, picture, sheet, turn, 1.1f, .14f, brush.eye * sheet.height() / book.bookHeight,
-            book.centerX, sheet.centerY(), brush.bitmapPaint
+            canvas, picture, picture, sheet, turn, 1.1f, .14f, brush.eye * sheet.height / book.bookHeight,
+            book.centerX, sheet.center.y, brush.picturePaint
         )
     }
 
     private fun drawLid(canvas: Canvas, turn: Float, dressed: Float) {
         val inside = endpaper ?: brush.cover
-        val eye = brush.eye * sheet.height() / book.bookHeight
+        val eye = brush.eye * sheet.height / book.bookHeight
         val outside = jacket
         if (outside == null || dressed < 1f) {
-            brush.leaf.draw(canvas, brush.cover, inside, sheet, turn, 0f, 0f, eye, book.centerX, sheet.centerY(), brush.bitmapPaint)
+            brush.leaf.draw(canvas, brush.cover, inside, sheet, turn, 0f, 0f, eye, book.centerX, sheet.center.y, brush.picturePaint)
         }
         if (outside != null && dressed > 0f) {
-            brush.bitmapPaint.alpha = (255 * dressed).toInt()
-            brush.leaf.draw(canvas, outside, inside, sheet, turn, 0f, 0f, eye, book.centerX, sheet.centerY(), brush.bitmapPaint)
-            brush.bitmapPaint.alpha = 255
+            brush.picturePaint.alpha = dressed
+            brush.leaf.draw(canvas, outside, inside, sheet, turn, 0f, 0f, eye, book.centerX, sheet.center.y, brush.picturePaint)
+            brush.picturePaint.alpha = 1f
         }
     }
 

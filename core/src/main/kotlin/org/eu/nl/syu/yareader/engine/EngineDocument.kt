@@ -280,7 +280,7 @@ interface EngineDocument {
 
     fun clearSelection()
 
-    /** Where a point of the document is on the screen now. Null if no book is open. */
+    /** Where a point of the document is on the screen now. The end of a page still belongs to it. Null if no book is open. */
     fun docToWindowPoint(x: Int, y: Int): PagePoint?
 
     /**

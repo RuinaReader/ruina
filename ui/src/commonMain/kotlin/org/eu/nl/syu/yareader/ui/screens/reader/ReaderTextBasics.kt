@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -78,6 +80,7 @@ import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
+import org.eu.nl.syu.yareader.ui.platform.wheelToTheSide
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.StringResource
@@ -105,7 +108,8 @@ internal fun ReaderTextBasics(
     props: SRProperties,
     fontFaces: List<String>,
     onCommit: (SRProperties.() -> Unit) -> Unit,
-    onShowAll: () -> Unit
+    onShowAll: () -> Unit,
+    onBack: () -> Unit
 ) {
     Box(propagateMinConstraints = true) {
         val scroll = rememberScrollState()
@@ -113,9 +117,15 @@ internal fun ReaderTextBasics(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(scroll)
-                .padding(top = 20.dp, bottom = 12.dp),
+                .padding(top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Row(Modifier.padding(start = 12.dp, end = 24.dp).offset(y = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                }
+                Text(stringResource(Res.string.reader_text_settings), style = MaterialTheme.typography.titleMedium)
+            }
             PaperRow(props, onCommit)
             SizeRow(props, onCommit)
             if (fontFaces.isNotEmpty()) FontRow(props, fontFaces, onCommit)
@@ -156,8 +166,9 @@ private fun PaperRow(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
     val color = props.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) and 0xFFFFFF
     val isPlain = props.getProperty(PropNames.App.BACKGROUND_IMAGE, SettingsManager.BACKGROUND_NONE.id) ==
         SettingsManager.BACKGROUND_NONE.id
+    val scroll = rememberScrollState()
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().wheelToTheSide(scroll).horizontalScroll(scroll).padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Paper.entries.forEach { paper ->
@@ -255,8 +266,10 @@ private fun FontRow(props: SRProperties, fontFaces: List<String>, onCommit: (SRP
     val current = props.getProperty(PropNames.Engine.PROP_FONT_FACE, "")
     // The font that is in use and those of the app come first; the list of a device can be long
     val sorted = remember(fontFaces) { fontFaces.sortedBy { if (it == current) 0 else if (it in ReaderFonts.names) 1 else 2 } }
+    val row = rememberLazyListState()
     LazyRow(
-        state = rememberLazyListState(),
+        state = row,
+        modifier = Modifier.wheelToTheSide(row),
         contentPadding = PaddingValues(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -275,7 +288,7 @@ private fun FontRow(props: SRProperties, fontFaces: List<String>, onCommit: (SRP
 
 @Composable
 private fun MarginsChoice(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit, modifier: Modifier, isInLine: Boolean) {
-    val density = LocalDensity.current
+    val density = LocalPageDensity.current ?: LocalDensity.current
     val values = remember(density) { MARGINS_DP.map { ReadingDefaults.nearestMargin(with(density) { it.dp.roundToPx() }) } }
     val left = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10)
     val right = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10)

@@ -151,6 +151,8 @@ object SettingsPrefs {
     const val PREF_KEY_IGNORE_READING_TIME_WHEN_FINISHED = "app.ignore.reading.time.when.finished"
     const val PREF_KEY_AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
     const val PREF_KEY_BOOK_COLORS_OFFERED = "app.ui.theme.color.book.offered"
+    const val PREF_KEY_SHAPING_UPDATED = "app.font.shaping.updated"
+    const val PREF_KEY_HINTING_UPDATED = "app.font.hinting.updated"
     const val PREF_KEY_OVERVIEW_PALETTE_SWATCH = "app.overview.palette.swatch"
     const val PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS = "app.overview.palette.brightness"
     const val PREF_KEY_LIBRARY_REMEMBER_FILTER = "app.library.remember.filter"

@@ -80,6 +80,8 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.ui.SettingChoices
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
+import org.eu.nl.syu.yareader.ui.platform.wheelToTheSide
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 import org.jetbrains.compose.resources.StringResource
@@ -93,7 +95,8 @@ import androidx.compose.ui.graphics.toArgb
 fun ReaderStyleSheet(
     initialProps: SRProperties,
     bookLanguage: String,
-    onApplyProps: (SRProperties) -> Unit
+    onApplyProps: (SRProperties) -> Unit,
+    onBack: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var props by remember(initialProps) { mutableStateOf(SRProperties(initialProps)) }
@@ -109,7 +112,7 @@ fun ReaderStyleSheet(
     var showAll by rememberSaveable { mutableStateOf(false) }
     val fontFaces = rememberFontFaces()
     if (!showAll) {
-        ReaderTextBasics(props = props, fontFaces = fontFaces, onCommit = ::commit, onShowAll = { showAll = true })
+        ReaderTextBasics(props = props, fontFaces = fontFaces, onCommit = ::commit, onShowAll = { showAll = true }, onBack = onBack)
         return
     }
 
@@ -117,15 +120,17 @@ fun ReaderStyleSheet(
         Res.string.reader_tab_colors, Res.string.reader_tab_font, Res.string.reader_margins, Res.string.reader_tab_rendering,
         Res.string.reader_tab_header, Res.string.language, Res.string.reader_tab_document
     )
-    // Not so high that the page can't be seen
-    Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.45f)) {
+    val tabScroll = rememberScrollState()
+    // Not so high that the page can't be seen. In a window there is also something of it at the sides
+    Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(if (hasMouse) .66f else .5f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { showAll = false }, modifier = Modifier.padding(start = 8.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
             PrimaryScrollableTabRow(
                 selectedTabIndex = selectedTab,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).wheelToTheSide(tabScroll),
+                scrollState = tabScroll,
                 containerColor = ComposeColor.Transparent,
                 edgePadding = 4.dp,
                 divider = {}
@@ -799,13 +804,15 @@ private fun LabeledPalette(
     onSelect: (Int) -> Unit
 ) {
     var showColorPicker by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(text = label, style = MaterialTheme.typography.bodyLarge)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .wheelToTheSide(scroll)
+                .horizontalScroll(scroll),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

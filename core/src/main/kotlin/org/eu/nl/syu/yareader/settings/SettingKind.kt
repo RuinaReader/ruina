@@ -73,6 +73,7 @@ private val THIS_DEVICE = setOf(
     // A backup must not be able to bring a command
     App.DICTIONARY_COMMAND,
     SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED, SettingsPrefs.PREF_KEY_LOGGING_DEFAULT_LOWERED,
+    SettingsPrefs.PREF_KEY_SHAPING_UPDATED, SettingsPrefs.PREF_KEY_HINTING_UPDATED,
     SettingsPrefs.PREF_KEY_DEBUG_EXPORT_LOGS, SettingsPrefs.PREF_KEY_DEBUG_CLEAR_COVER_CACHE
 )
 
