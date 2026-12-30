@@ -493,7 +493,8 @@ class LibraryWindowTest {
         assumeMpv()
         assertEquals("nobody must hear this", "null", System.getProperty("ruina.audio.output"))
         program.mayMove = { false }
-        for ((name, seconds) in listOf("1 The Shore" to 3, "2 The Harbour" to 40, "10 The Sea" to 40)) {
+        // The first is long enough to be seen before the next one follows
+        for ((name, seconds) in listOf("1 The Shore" to 8, "2 The Harbour" to 40, "10 The Sea" to 40)) {
             File(books, "audio/The Voyage - Mara Lind/$name.wav").apply { parentFile.mkdirs() }.writeBytes(wav(seconds, loudness = 0))
         }
         File(books, "audio/The Voyage - Mara Lind/cover.png").writeBytes(picture(300, 300))
