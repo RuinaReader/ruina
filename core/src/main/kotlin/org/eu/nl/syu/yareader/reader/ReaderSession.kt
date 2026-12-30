@@ -53,6 +53,7 @@ import org.eu.nl.syu.yareader.engine.CacheUpdateResult
 import org.eu.nl.syu.yareader.engine.DocViewCallback
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineTask
+import org.eu.nl.syu.yareader.engine.PageInsets
 import org.eu.nl.syu.yareader.engine.PixelAllocator
 import org.eu.nl.syu.yareader.engine.PixelTarget
 import org.eu.nl.syu.yareader.engine.ReaderEngines
@@ -164,7 +165,7 @@ class ReaderSession(
             document.createDefaultDocument(texts.noBookTitle, texts.noBookText)
             document.setDecimalPointChar(decimalSeparator)
             isReady = true
-            images.resize(width, height)
+            setPageSize(width, height)
         }
         requested = width to height
     }
@@ -500,7 +501,7 @@ class ReaderSession(
             // Only the last size counts
             if (size != requested || size == images.width to images.height) return@onEngine
             val place = placeOfUser ?: document.getCurrentPageBookmark()?.startPos?.takeIf { isOpen }
-            images.resize(size.first, size.second)
+            setPageSize(size.first, size.second)
             place?.let(::moveTo)
             placeOfUser = place
         }) { draw(onDrawn) }
@@ -517,7 +518,25 @@ class ReaderSession(
         val size = surface.width to surface.height
         if (size.first < MIN_SIZE || size.second < MIN_SIZE || size == images.width to images.height) return
         requested = size
-        images.resize(size.first, size.second)
+        setPageSize(size.first, size.second)
+    }
+
+    /** On the thread of the engine. */
+    private fun setPageSize(width: Int, height: Int) {
+        images.resize(width, height)
+        keepClearOfCamera()
+    }
+
+    private var shape = ScreenShape.PLAIN
+    private var insets = PageInsets.NONE
+
+    /** The status bar goes around a camera by itself, but the text of a page has to begin below it. On the thread of the engine. */
+    private fun keepClearOfCamera() {
+        val isAllowed = settings.getBool(PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP, false)
+        val now = if (isAllowed) PageInsets.NONE else shape.insets(images.width, images.height)
+        if (now == insets) return
+        insets = now
+        document.applyPageInsets(now, allowPageHeaderOverlap = true)
     }
 
     /** The colour of the ribbon in the status bar, which marks the open page. */
@@ -525,7 +544,13 @@ class ReaderSession(
 
     /** @param isDrawn false if the page is about to get another size, and is drawn then */
     fun setScreenShape(shape: ScreenShape, isDrawn: Boolean) = BackgroundThread.executeBackground {
+        val place = placeOfUser ?: document.getCurrentPageBookmark()?.startPos?.takeIf { isOpen }
+        val before = insets
+        this.shape = shape
         document.setScreenShape(shape)
+        keepClearOfCamera()
+        if (insets != before) place?.let(::moveTo)
+        placeOfUser = place
         images.invalidate()
         if (isDrawn) draw()
     }
@@ -583,6 +608,7 @@ class ReaderSession(
             props.setProperty(serif, readingFont)
         }
         document.applySettings(props)
+        keepClearOfCamera()
         redraw()
     }
 

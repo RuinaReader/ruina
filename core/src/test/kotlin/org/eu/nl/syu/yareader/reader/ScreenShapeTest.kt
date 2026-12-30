@@ -18,7 +18,9 @@
 
 package org.eu.nl.syu.yareader.reader
 
+import org.eu.nl.syu.yareader.engine.PageInsets
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScreenShapeTest {
@@ -47,5 +49,15 @@ class ScreenShapeTest {
             belowTheTopBar.cornerValues()
         )
         assertArrayEquals(intArrayOf(515, -200, 566, -106), belowTheTopBar.cutoutValues())
+    }
+
+    @Test
+    fun textBeginsWhereTheCameraEnds() {
+        assertEquals(PageInsets(0, 94, 0, 0), phone.insets(1080, 2340))
+        assertEquals("the page is below it", PageInsets.NONE, phone.movedBy(0, 200).insets(1080, 2140))
+        fun turned(vararg edges: Int) = ScreenShape(phone.corners, listOf(ScreenShape.Cutout(edges[0], edges[1], edges[2], edges[3])))
+        assertEquals(PageInsets(94, 0, 0, 0), turned(0, 515, 94, 566).insets(2340, 1080))
+        assertEquals(PageInsets(0, 0, 94, 0), turned(2246, 515, 2340, 566).insets(2340, 1080))
+        assertEquals("upside down", PageInsets(0, 0, 0, 94), turned(515, 2246, 566, 2340).insets(1080, 2340))
     }
 }

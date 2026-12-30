@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -211,6 +213,7 @@ private fun BookmarkOverlay(
  * the user chooses goes out through the many functions.
  *
  * @param onLeft when it is no longer shown.
+ * @param isKeptBelowCamera the page as a whole. Without it the page itself has to leave room for a camera
  * @param onPagePlaced where the page begins in the window, and the colour of the ribbon in its status bar.
  * @param onBack does what the back key does.
  * @param onClose for the arrow in the bar.
@@ -222,6 +225,7 @@ fun ReaderScreen(
     route: ReaderRoute,
     readerViewModel: ReaderViewModel,
     isFullscreen: Boolean = false,
+    isKeptBelowCamera: Boolean = false,
     isBackHandlerEnabled: Boolean = true,
     library: LibraryAccess? = null,
     searchDocView: EngineDocument? = null,
@@ -811,7 +815,10 @@ fun ReaderScreen(
                 }
             }
         },
-        contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = run {
+            val bars = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets
+            if (isKeptBelowCamera) bars.union(WindowInsets.displayCutout) else bars
+        },
         topBar = {
             if (!isFullscreen) {
                 val incognito = LocalIncognito.current

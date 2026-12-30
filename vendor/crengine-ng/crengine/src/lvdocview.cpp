@@ -308,7 +308,8 @@ LVDocView::LVDocView(int bitsPerPixel, bool noDefaultDocument)
         , m_backgroundTiled(true)
         , m_stylesheetNeedsUpdate(true)
         , m_highlightBookmarks(1)
-        , m_pageMargins(DEFAULT_PAGE_MARGIN, DEFAULT_PAGE_MARGIN / 2 /*+ INFO_FONT_SIZE + 4 */, DEFAULT_PAGE_MARGIN, DEFAULT_PAGE_MARGIN / 2)
+        , m_pageMarginsOrigin(DEFAULT_PAGE_MARGIN, DEFAULT_PAGE_MARGIN / 2, DEFAULT_PAGE_MARGIN, DEFAULT_PAGE_MARGIN / 2)
+        , m_pageMargins(m_pageMarginsOrigin)
         , m_pageInsets()
         , m_allowPageHeaderOverlap(false)
         , m_pagesVisible(2)
@@ -583,35 +584,13 @@ void LVDocView::updatePageMargins() {
 /// sets page margins
 void LVDocView::setPageMargins(lvRect rc) {
     m_pageMarginsOrigin = rc;
-    int pageHeaderHeight = getPageHeaderHeight();
-    if (m_pageInsets.left > rc.left)
-        rc.left = m_pageInsets.left;
-    if (m_allowPageHeaderOverlap && PAGE_HEADER_POS_TOP == m_pageHeaderPos) {
-        if ((m_pageInsets.top - pageHeaderHeight) > rc.top)
-            rc.top = m_pageInsets.top - pageHeaderHeight;
-    } else {
-        if (m_pageInsets.top > rc.top)
-            rc.top = m_pageInsets.top;
-    }
-    if (m_pageInsets.right > rc.right)
-        rc.right = m_pageInsets.right;
-    if (m_allowPageHeaderOverlap && PAGE_HEADER_POS_BOTTOM == m_pageHeaderPos) {
-        if (m_pageInsets.bottom - pageHeaderHeight > rc.bottom)
-            rc.bottom = m_pageInsets.bottom - pageHeaderHeight;
-    } else {
-        if (m_pageInsets.bottom > rc.bottom)
-            rc.bottom = m_pageInsets.bottom;
-    }
-    if (m_pageMargins.left + m_pageMargins.right != rc.left + rc.right || m_pageMargins.top + m_pageMargins.bottom != rc.top + rc.bottom) {
-        m_pageMargins = rc;
-        updateLayout();
+    if (applyPageMargins())
         REQUEST_RENDER("setPageMargins")
-    } else {
+    else
         clearImageCache();
-        m_pageMargins = rc;
-    }
 }
 
+/// sets page insets
 void LVDocView::setPageInsets(lvInsets insets, bool allowPageHeaderOverlap) {
     int maxhinset = m_dx / 5;
     int maxvinset = m_dy / 5;
@@ -626,30 +605,19 @@ void LVDocView::setPageInsets(lvInsets insets, bool allowPageHeaderOverlap) {
     if (m_pageInsets != insets || m_allowPageHeaderOverlap != allowPageHeaderOverlap) {
         m_pageInsets = insets;
         m_allowPageHeaderOverlap = allowPageHeaderOverlap;
-        int pageHeaderHeight = getPageHeaderHeight();
-        lvRect rc = m_pageMarginsOrigin;
-        if (m_pageInsets.left > rc.left)
-            rc.left = m_pageInsets.left;
-        if (m_allowPageHeaderOverlap && PAGE_HEADER_POS_TOP == m_pageHeaderPos) {
-            if ((m_pageInsets.top - pageHeaderHeight) > rc.top)
-                rc.top = m_pageInsets.top - pageHeaderHeight;
-        } else {
-            if (m_pageInsets.top > rc.top)
-                rc.top = m_pageInsets.top;
-        }
-        if (m_pageInsets.right > rc.right)
-            rc.right = m_pageInsets.right;
-        if (m_allowPageHeaderOverlap && PAGE_HEADER_POS_BOTTOM == m_pageHeaderPos) {
-            if (m_pageInsets.bottom - pageHeaderHeight > rc.bottom)
-                rc.bottom = m_pageInsets.bottom - pageHeaderHeight;
-        } else {
-            if (m_pageInsets.bottom > rc.bottom)
-                rc.bottom = m_pageInsets.bottom;
-        }
-        m_pageMargins = rc;
-        updateLayout();
+        applyPageMargins();
         REQUEST_RENDER("setPageInsets")
     }
+}
+
+/// @return true if there is another amount of room for the text now
+bool LVDocView::applyPageMargins() {
+    const lvRect oldMargins = m_pageMargins;
+    const int oldWidth = m_pageRects[0].width();
+    updateLayout();
+    return oldMargins.left + oldMargins.right != m_pageMargins.left + m_pageMargins.right ||
+           oldMargins.top + oldMargins.bottom != m_pageMargins.top + m_pageMargins.bottom ||
+           oldWidth != m_pageRects[0].width();
 }
 
 void LVDocView::setScreenShape(const LVScreenShape& shape) {
@@ -3186,6 +3154,31 @@ bool LVDocView::drawImage(LVDrawBuf* buf, LVImageSourceRef img, int x, int y, in
 
 void LVDocView::updateLayout() {
     lvRect rc(0, 0, m_dx, m_dy);
+    // How far the insets go beyond the margins
+    int headerHeight = m_allowPageHeaderOverlap ? getPageHeaderHeight() : 0;
+    int moreTop = m_pageInsets.top - (PAGE_HEADER_POS_TOP == m_pageHeaderPos ? headerHeight : 0) - m_pageMarginsOrigin.top;
+    int moreBottom = m_pageInsets.bottom - (PAGE_HEADER_POS_BOTTOM == m_pageHeaderPos ? headerHeight : 0) - m_pageMarginsOrigin.bottom;
+    int moreLeft = m_pageInsets.left - m_pageMarginsOrigin.left;
+    int moreRight = m_pageInsets.right - m_pageMarginsOrigin.right;
+    m_pageMargins = m_pageMarginsOrigin;
+    if (moreTop > 0)
+        m_pageMargins.top += moreTop;
+    if (moreBottom > 0)
+        m_pageMargins.bottom += moreBottom;
+    if (getVisiblePageCount() == 2) {
+        // Both pages have the same margins, but only their outer edges are at that of the screen.
+        // The same at both sides, so that the fold stays in the middle of the screen.
+        int more = moreLeft > moreRight ? moreLeft : moreRight;
+        if (more > 0) {
+            rc.left += more;
+            rc.right -= more;
+        }
+    } else {
+        if (moreLeft > 0)
+            m_pageMargins.left += moreLeft;
+        if (moreRight > 0)
+            m_pageMargins.right += moreRight;
+    }
     m_pageRects[0] = rc;
     m_pageRects[1] = rc;
     if (getVisiblePageCount() == 2) {

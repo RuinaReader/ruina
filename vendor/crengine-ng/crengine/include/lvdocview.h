@@ -435,6 +435,8 @@ private:
     void makeToc();
     /// updates page layout
     void updateLayout();
+    /// makes room for margins and insets
+    bool applyPageMargins();
     /// if there is something to show above or below the pages
     bool hasPageHeader() const;
     /// loads the font of the page header

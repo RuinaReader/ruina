@@ -644,3 +644,55 @@ TEST(BookBackgroundTests, isTheReadersOwnWithoutOne) {
     EXPECT_EQ(0x101010u, buf.GetPixel(0, 0) & 0xFFFFFF);
     EXPECT_EQ(0x101010u, buf.GetPixel(300, 600) & 0xFFFFFF);
 }
+
+// Room for a camera at the edge of the screen
+
+TEST(PageInsetsTests, twoPagesStayAroundTheMiddle) {
+    lString8 html("<html><body>");
+    for (int i = 0; i < 60; i++)
+        html << "<p>Nobody in the village had seen the lamp go out before, not even in winter, and nobody "
+                "could say afterwards who had been the first to see it.</p>";
+    html << "</body></html>";
+    LVDocView view(32, false);
+    view.setStyleSheet(cs8("body, p { display: block; margin: 0 }"));
+    CRPropRef props = LVCreatePropsContainer();
+    props->setString(PROP_FONT_FACE, "FreeSerif");
+    props->setInt(PROP_FONT_SIZE, 24);
+    props->setInt(PROP_STATUS_LINE, 0);
+    view.propsApply(props);
+    view.setViewMode(DVM_PAGES, 2);
+    view.setPageMargins(lvRect(30, 30, 30, 30));
+    view.Resize(1200, 600);
+    ASSERT_TRUE(view.LoadDocument(LVCreateStringStream(html), U"page.html"));
+
+    LVColorDrawBuf buf(1200, 600, 32);
+    /// Where the lines of a page begin
+    auto left = [&](int from) {
+        for (int x = from; x < 1200; x++) {
+            for (int y = 0; y < 600; y++) {
+                if ((buf.GetPixel(x, y) & 0xFFFFFF) != (view.getBackgroundColor() & 0xFFFFFF))
+                    return x;
+            }
+        }
+        return 1200;
+    };
+    view.checkRender();
+    ASSERT_EQ(2, view.getVisiblePageCount());
+    view.Draw(buf, 0, 0, false, false);
+    EXPECT_NEAR(30, left(0), 3);
+    const int second = left(600);
+
+    view.setPageInsets(lvInsets(100, 0, 0, 0), true);
+    view.checkRender();
+    view.Draw(buf, 0, 0, false, false);
+    EXPECT_NEAR(100, left(0), 3);
+    EXPECT_NEAR(second, left(600), 3); // not moved to the right by it
+    EXPECT_EQ(1200, left(1101));
+
+    // A single page only leaves room where the camera is
+    view.setVisiblePageCount(1);
+    view.checkRender();
+    view.Draw(buf, 0, 0, false, false);
+    EXPECT_NEAR(100, left(0), 3);
+    EXPECT_LT(left(1105), 1200);
+}

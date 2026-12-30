@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.reader
 
+import org.eu.nl.syu.yareader.engine.PageInsets
+
 /**
  * Where the screen ends or is interrupted: at round corners, cameras and the like.
  * In pixels, seen from the upper left corner of the page.
@@ -39,6 +41,21 @@ data class ScreenShape(val corners: List<Corner>, val cutouts: List<Cutout>) {
         corners.map { it.copy(x = it.x - dx, y = it.y - dy) },
         cutouts.map { Cutout(it.left - dx, it.top - dy, it.right - dx, it.bottom - dy) }
     )
+
+    /** What a page of this size has to leave free at its edges, so that nothing on it is behind a camera. */
+    fun insets(width: Int, height: Int): PageInsets = cutouts
+        .filter { it.right > 0 && it.bottom > 0 && it.left < width && it.top < height }
+        .fold(PageInsets.NONE) { all, it ->
+            val fromRight = width - it.left
+            val fromBottom = height - it.top
+            // From the edge where the least is lost
+            when (minOf(it.bottom, fromBottom, it.right, fromRight)) {
+                it.bottom -> all.copy(top = maxOf(all.top, it.bottom))
+                fromBottom -> all.copy(bottom = maxOf(all.bottom, fromBottom))
+                it.right -> all.copy(left = maxOf(all.left, it.right))
+                else -> all.copy(right = maxOf(all.right, fromRight))
+            }
+        }
 
     companion object {
         val SQUARE = Corner(0, 0, 0)

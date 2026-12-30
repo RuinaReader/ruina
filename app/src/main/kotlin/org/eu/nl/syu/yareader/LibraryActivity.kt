@@ -1070,6 +1070,9 @@ open class LibraryActivity : AppCompatActivity() {
                     route = currentRoute,
                     readerViewModel = readerViewModel,
                     isFullscreen = composeFullscreen,
+                    // A page that is turned leaves room for it by itself, but a text that is scrolled goes up to the edge
+                    isKeptBelowCamera = effectiveSettings.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 0 &&
+                        !effectiveSettings.getBool(PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP, false),
                     isBackHandlerEnabled = currentBackStackEntry?.destination?.hasRoute<ReaderRoute>() == true,
                     library = mDBServiceAccessor,
                     searchDocView = mRouteReaderView?.engineDocument,
