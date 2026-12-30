@@ -43,6 +43,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.util.Random
+import java.util.concurrent.atomic.AtomicInteger
 
 class BookDeliveryTest {
     @get:Rule
@@ -59,6 +60,8 @@ class BookDeliveryTest {
         val arrived = ArrayList<String>()
         var progress: BookDelivery.Progress? = null
         val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+        val sent = AtomicInteger()
+        val received = AtomicInteger()
         val delivery = open()
 
         fun open() = BookDelivery(File(folder, "incoming"), storage, { mode }, { isMetered }, { arrived += it.fingerprint }, { progress = it }).also { look(it) }
@@ -97,7 +100,10 @@ class BookDeliveryTest {
             val talks = listOf(phone to one, tablet to two).map { (end, pipe) ->
                 launch {
                     try {
-                        PeerTalk(pipe, end.status, onReceived = {}, books = end.delivery).run(MutableSharedFlow(), end.changes)
+                        PeerTalk(
+                            pipe, end.status, onReceived = {}, books = end.delivery,
+                            onSent = { isBook -> if (isBook) end.sent.incrementAndGet() }, onBookReceived = { end.received.incrementAndGet() }
+                        ).run(MutableSharedFlow(), end.changes)
                     } catch (_: IOException) {
                         a.close()
                     }
@@ -119,6 +125,7 @@ class BookDeliveryTest {
         assertArrayEquals(small, tablet.file("Small.fb2").readBytes())
         assertArrayEquals(emma, phone.file("Emma.epub").readBytes())
         assertNull(tablet.progress)
+        assertEquals("each book is announced once, and to the right side", listOf(2, 1, 1, 2), listOf(phone.sent, phone.received, tablet.sent, tablet.received).map { it.get() })
         assertTrue("nothing stays behind", File(tablet.folder, "incoming").listFiles()!!.none { it.name.endsWith(".part") })
     }
 

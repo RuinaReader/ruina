@@ -68,7 +68,9 @@ class PeerTalk(
     private val files: SharedFiles,
     private val onReceived: suspend (List<SharedFile>) -> Unit,
     private val books: SharedBooks? = null,
-    private val onSent: () -> Unit = {},
+    /** A book or a status file has gone to the other device as a whole. */
+    private val onSent: (isBook: Boolean) -> Unit = {},
+    private val onBookReceived: () -> Unit = {},
     private val onSettled: suspend () -> Unit = {},
     /** Everything that the other device has now, also what it has got from this one. */
     private val onOffered: (List<SharedFile>) -> Unit = {}
@@ -130,7 +132,7 @@ class PeerTalk(
                 pipe.send(byteArrayOf(FILE) + SyncJson.encodeToString(SharedFile.serializer(), file).toByteArray())
                 for (start in content.indices step SealedPipe.MAX_DATA)
                     pipe.send(content.copyOfRange(start, minOf(content.size, start + SealedPipe.MAX_DATA)))
-                onSent()
+                onSent(false)
             }
             Task.TellBooks -> books?.let { sendList(BOOKS, it.offered(), SharedBook.serializer()) }
             is Task.AskBook -> pipe.send(byteArrayOf(ASK_BOOK) + task.fingerprint.toByteArray())
@@ -141,7 +143,7 @@ class PeerTalk(
                 val data = books.read(range.file, range.from, RANGE) ?: return describe(books, range.file.fingerprint)
                 for (start in data.indices step PART)
                     pipe.send(byteArrayOf(BOOK_PART) + headerOf(range.file, range.from + start) + data.copyOfRange(start, minOf(data.size, start + PART)))
-                if (range.from + data.size == range.file.size) onSent()
+                if (range.from + data.size == range.file.size) onSent(true)
             }
         }
     }
@@ -237,6 +239,7 @@ class PeerTalk(
                 return
             }
             if (!books.finish(book, file)) return fail(books)
+            onBookReceived()
             // The library doesn't know it yet, but it knows that it was taken
             drop()
             next(books)

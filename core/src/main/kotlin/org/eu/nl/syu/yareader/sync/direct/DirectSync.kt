@@ -124,6 +124,20 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private val _passages = MutableSharedFlow<Passage>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val passages: SharedFlow<Passage> = _passages.asSharedFlow()
 
+    /** When a book has last gone to a device, or come from it. */
+    private val bookPassages = ConcurrentHashMap<String, Long>()
+
+    /**
+     * After every book that arrives, the devices tell each other what they have now. While books are on their way, only
+     * those are shown: otherwise it looks as if they went back at once.
+     */
+    private fun show(passage: Passage, isBook: Boolean) {
+        val now = System.nanoTime() / 1_000_000
+        if (isBook) bookPassages[passage.device] = now
+        else if (bookPassages[passage.device]?.let { now - it < AFTER_BOOKS_MS } == true) return
+        _passages.tryEmit(passage)
+    }
+
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val bookChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -564,13 +578,14 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
                     pipe, files,
                     onReceived = { received ->
                         log.info("${received.size} files from ${peer.name}")
-                        _passages.tryEmit(Passage(peer.id, isToHere = true))
+                        show(Passage(peer.id, isToHere = true), isBook = false)
                         sync.request()
                         // For a third device
                         changes.tryEmit(Unit)
                     },
                     books = delivery ?: openDelivery(platform),
-                    onSent = { _passages.tryEmit(Passage(peer.id, isToHere = false)) },
+                    onSent = { isBook -> show(Passage(peer.id, isToHere = false), isBook) },
+                    onBookReceived = { show(Passage(peer.id, isToHere = true), isBook = true) },
                     onSettled = { met(peer.id) },
                     onOffered = { offered -> offered.firstOrNull { it.name == ownFile }?.let { reached[peer.id] = it.hash } }
                 ).run(changes, bookChanges)
@@ -665,6 +680,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         const val LETTERS_MS = 45_000L
         const val LETTERS_ATTEMPT_MS = 10_000L
         const val STAY_MS = 3 * 60_000L
+        const val AFTER_BOOKS_MS = 15_000L
         const val ANSWER_MS = 15_000L
         const val CARRIER_MS = 15_000L
         const val MEETING_POINT_MS = 6_000L
