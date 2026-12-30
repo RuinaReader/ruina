@@ -43,6 +43,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -176,6 +181,12 @@ internal fun MenuPopup(
                 }
                 .semantics { isTraversalGroup = true }
                 .focusRequester(focus)
+                // The keys that open it. Enter is for what is selected in it
+                .onKeyEvent {
+                    val isMenuKey = it.key == Key.M || it.key == Key.F10 || it.key == Key.Menu
+                    if (isMenuKey && it.type == KeyEventType.KeyDown) dismiss()
+                    isMenuKey
+                }
                 .focusProperties { onExit = { if (isOpen) cancelFocusChange() } }
                 .focusable()
                 .width(WIDTH),

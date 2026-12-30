@@ -171,7 +171,7 @@ enum class PageKey {
                 Key.DirectionUp -> UP
                 Key.MoveHome -> START
                 Key.MoveEnd -> END
-                Key.Enter, Key.NumPadEnter, Key.Menu, Key.F10 -> MENU
+                Key.Enter, Key.NumPadEnter, Key.M, Key.Menu, Key.F10 -> MENU
                 else -> null
             }
         }

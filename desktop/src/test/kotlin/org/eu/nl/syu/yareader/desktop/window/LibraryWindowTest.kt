@@ -431,7 +431,11 @@ class LibraryWindowTest {
         waitUntil("as before", 10_000) { book.session.state.value.pageCount == pages }
         awaitPage(book, "the same place") { it == 5 }
 
-        window.reader.model.requestMenuOpen()
+        press(Key.M)
+        await("Library")
+        onNode(page).performKeyInput { pressKey(Key.M) }
+        waitUntil("the same key closes it", 5_000) { onAllNodes(named("Library")).fetchSemanticsNodes().isEmpty() }
+        press(Key.M)
         tap("Library")
         waitUntil("the book is closed", 5_000) { window.reader.current == null }
         waitUntil("the place is known", 10_000) { runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single().lastPosition?.posText?.startsWith("5/") == true }

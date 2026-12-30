@@ -20,7 +20,13 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -886,12 +892,8 @@ fun ReaderScreen(
                                 Icon(incognito.icon, contentDescription = stringResource(incognito.action))
                             }
                         }
-                        IconButton(onClick = readerViewModel::requestMenuOpen) {
-                            Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.action_menu))
-                        }
-                        IconButton(onClick = onOpenSearch) {
-                            Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
-                        }
+                        BarButton(Icons.Filled.Menu, stringResource(Res.string.action_menu), "M", readerViewModel::requestMenuOpen)
+                        BarButton(Icons.Filled.Search, stringResource(Res.string.action_search), "Ctrl+F", onOpenSearch)
                     },
                     // The bar is a part of the paper
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -1100,6 +1102,19 @@ fun ReaderScreen(
             }
         }
     }
+}
+
+/** @param key does the same where there is a keyboard. It is shown when the mouse is on the button */
+@Composable
+private fun BarButton(icon: ImageVector, label: String, key: String, onClick: () -> Unit) {
+    val button = @Composable { IconButton(onClick = onClick) { Icon(icon, contentDescription = label) } }
+    if (!hasMouse) return button()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text("$label ($key)") } },
+        state = rememberTooltipState(),
+        content = button
+    )
 }
 
 @Composable
