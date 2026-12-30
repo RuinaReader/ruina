@@ -176,3 +176,12 @@ TEST(FormattingTests, noDashAtTheStartOfALine) {
                          EXPECT_NE(lines[i][0], 0x2014) << UnicodeToUtf8(lines[i - 1]).c_str() << " / " << UnicodeToUtf8(lines[i]).c_str();
                  });
 }
+
+TEST(FormattingTests, aLastLineIsAWholeWord) {
+    s_forLinesOf(U"She had been reading by the window all afternoon, and now the children were coming back from the garden.", 2,
+                 [](const lString32Collection& lines, bool narrow) {
+                     // In a short line the hole would be too big
+                     if (!narrow && lString32(lines[lines.length() - 1]).pos(U" ") < 0)
+                         EXPECT_NE(lString32(lines[lines.length() - 2]).lastChar(), '-') << UnicodeToUtf8(lines[lines.length() - 1]).c_str();
+                 });
+}

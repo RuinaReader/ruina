@@ -2136,6 +2136,8 @@ public:
     }
 
 #define MIN_WORD_LEN_TO_HYPHENATE 4
+// How much of a line, in percent, has to be empty before a word is hyphenated where it wouldn't look good
+#define HYPHENATION_THRESHOLD_SELDOM 15
 #define MAX_WORD_SIZE             64
 
     /// Like alignLine(), for a line of a font that places letters between pixels: words and spaces keep their
@@ -3827,6 +3829,17 @@ public:
                c == 0x0022 || c == 0x0027 || c == 0x0023; // Ascii " ' #
     }
 
+    /// Whether no letters come after this position of a paragraph
+    bool isLastWord(int end) {
+        for (int i = end; i < m_length; i++) {
+            if ((m_flags[i] & LCHAR_IS_OBJECT) || (lGetCharProps(m_text[i]) & (CH_PROP_ALPHA | CH_PROP_DIGIT)))
+                return false;
+            if (i - end > 8) // more than some punctuation
+                return false;
+        }
+        return true;
+    }
+
     /// Split paragraph into lines
     void processParagraph(int start, int end, bool isLastPara) {
         TR_VA("processParagraph(%d, %d)", start, end);
@@ -3880,6 +3893,7 @@ public:
         // order; the small shifts we might have on the final width vs the
         // width measured here will hopefully be compensated on the space chars.
 
+        int hyphens_in_a_row = 0; // at the ends of the lines above
         while (pos < m_length) { // each loop makes a line
             // x is this line indent. We use it like a x coordinates below, but
             // we'll use it on the right in addLine() if para is RTL.
@@ -4164,6 +4178,12 @@ public:
                         wordpos = wstart - 1;
                         continue;
                     }
+                    if (unusedPercent <= HYPHENATION_THRESHOLD_SELDOM && (hyphens_in_a_row >= 2 || isLastWord(wend))) {
+                        // The line isn't that empty: better no third hyphen in a row,
+                        // and no part of a word as the last line
+                        wordpos = wstart - 1;
+                        continue;
+                    }
                     if (wstart >= wordpos) {
                         // Shouldn't happen, but let's be sure we don't get stuck
                         wordpos = wordpos - MIN_WORD_LEN_TO_HYPHENATE;
@@ -4257,6 +4277,7 @@ public:
                 }
 #endif
             }
+            hyphens_in_a_row = lastHyphWrap >= 0 && wrapPos == lastHyphWrap ? hyphens_in_a_row + 1 : 0;
             // End (not included) of current line
             int endp = wrapPos + (lastMandatoryWrap < 0 ? 1 : 0);
 

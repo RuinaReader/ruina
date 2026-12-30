@@ -21,6 +21,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - `LVDocView::LoadDocument` can be told which file of an archive to open. Test: `tests_archive_entry.cpp`.
 - After a crash the engine calls the handler of the system correctly, so that Android writes a crash report.
 - In English text a line doesn't begin with a dash: it stays with the word before it (`textlang.cpp`). Upstream has this as a part of the line breaking below. Test: `noDashAtTheStartOfALine`.
+- If a line has little empty space without it, there is no third hyphen in a row, and the last line of a paragraph is not a part of a word (`lvtextfm.cpp`). Test: `aLastLineIsAWholeWord`.
 
 ### Left out on purpose
 
