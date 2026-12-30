@@ -61,7 +61,9 @@ class ExtensionOffer internal constructor(
      * The file settings of [installed] for which the user has chosen a file that is deleted when this is installed, because
      * it can reach servers that [installed] could not. See [ExtensionUpdate].
      */
-    val droppedFiles: List<ExtensionSetting.File> = emptyList()
+    val droppedFiles: List<ExtensionSetting.File> = emptyList(),
+    /** Whether [installed] has texts or a storage that are deleted for the same reason. */
+    val dropsData: Boolean = false
 )
 
 /** The user has chosen a file that is bigger than the extension wants it. */
@@ -72,6 +74,9 @@ data class ExtensionMessage(val extensionName: String, val title: String, val te
 
 /** What extensions need of the system. Called on the main queue. */
 interface ExtensionPlatform {
+    /** How connections to servers begin. */
+    val tls: TlsHandshake
+
     /** Where the scripts run. */
     val runners: ScriptRunner.Factory
 
@@ -474,7 +479,7 @@ class ExtensionManager(private val store: ExtensionStore, private val platform: 
                 } ?: return@withContext null
                 // It may have been turned off while its script was read
                 if (find(id)?.isEnabled != true) return@withContext null
-                RunningScript(SandboxedExtensionScript(extension.manifest, source, Host(id), platform.runners)).also { running[id] = it }
+                RunningScript(SandboxedExtensionScript(extension.manifest, source, Host(id), platform.runners, platform.tls)).also { running[id] = it }
             }
         }
         current.end?.cancel()

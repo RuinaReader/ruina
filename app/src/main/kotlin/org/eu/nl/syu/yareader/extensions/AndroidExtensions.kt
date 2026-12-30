@@ -27,6 +27,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.core.net.toUri
 import java.io.File
+import javax.net.ssl.HttpsURLConnection
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.PreferencesStore
@@ -53,6 +54,8 @@ internal class AndroidExtensionStore(private val context: Context) : ExtensionSt
 internal class AndroidExtensionPlatform(private val context: Context) : ExtensionPlatform {
     override val runners = ScriptRunner.Factory { id, listener -> WebViewScriptRunner(context, id, listener) }
 
+    /** Android's own verifier checks the name, unlike that of Java. */
+    override val tls = VerifiedHandshake(HttpsURLConnection.getDefaultHostnameVerifier())
     override val failureTitle get() = textOf(Res.string.extension_action_failed)
 
     override fun describe(error: ExtensionScriptException) =

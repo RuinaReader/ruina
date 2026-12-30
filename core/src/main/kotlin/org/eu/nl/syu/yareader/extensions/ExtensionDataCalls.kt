@@ -19,6 +19,8 @@
 package org.eu.nl.syu.yareader.extensions
 
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Semaphore
 import java.util.zip.ZipEntry
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.SerializationException
@@ -76,7 +78,7 @@ class ExtensionDataCalls(
             "rsaDecryptRaw" -> bytes(ExtensionToolkit.rsaDecryptRaw(decode(options.text("key")), decode(data)))
             "rsaEncrypt" -> bytes(ExtensionToolkit.rsaEncrypt(decode(options.text("key")), decode(data)))
             "rsaSign" -> bytes(ExtensionToolkit.rsaSign(decode(options.text("key")), decode(data), options.text("digest")))
-            "pkcs12" -> ExtensionToolkit.openPkcs12(decode(data), options.text("password"))?.let {
+            "pkcs12" -> ExtensionToolkit.openPkcs12(decode(data), options.text("password"), pkcs12Turns.getOrPut(manifest.id) { Semaphore(1) })?.let {
                 value(buildJsonObject {
                     put("privateKeyDer", encodeBytes(it.privateKey))
                     put("certificateDer", encodeBytes(it.certificate))
@@ -156,6 +158,9 @@ class ExtensionDataCalls(
         const val BYTES = '='
         const val VALUE = ":"
         const val ERROR = "!"
+
+        /** One for each extension, so that none holds up the others with a file that takes hours. */
+        private val pkcs12Turns = ConcurrentHashMap<String, Semaphore>()
     }
 }
 

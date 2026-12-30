@@ -62,7 +62,7 @@ interface ExtensionWork {
 class ExtensionTasks(
     private val manifest: ExtensionManifest,
     private val work: ExtensionWork,
-    private val http: ExtensionHttp = ExtensionHttp(),
+    private val http: ExtensionHttp,
     private val onFailure: (Throwable) -> Unit = {},
     private val deliver: (message: String) -> Unit
 ) {

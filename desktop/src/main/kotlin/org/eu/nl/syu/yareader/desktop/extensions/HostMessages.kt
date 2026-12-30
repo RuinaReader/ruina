@@ -72,6 +72,8 @@ internal class HostReader(input: InputStream) {
 internal class HostWriter(output: OutputStream) {
     private val output = DataOutputStream(BufferedOutputStream(output, 64 * 1024))
 
+    fun fits(message: HostMessage): Boolean = message.fields.sumOf { encode(it).remaining().toLong() } <= MAX_MESSAGE_SIZE
+
     /** @return false if it is too long for a message. Nothing has been sent then */
     fun write(message: HostMessage): Boolean {
         val fields = message.fields.map(::encode)

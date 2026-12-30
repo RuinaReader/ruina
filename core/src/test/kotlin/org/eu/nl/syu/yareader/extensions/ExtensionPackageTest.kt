@@ -213,6 +213,8 @@ class ExtensionPackageTest {
     fun aNameCanNotFillTheScreen() {
         assertRefused("longer than 60") { ExtensionManifest.parse(manifest().replace("Test", "x".repeat(61))) }
         assertRefused("one line") { ExtensionManifest.parse(manifest().replace("Test", "a\\nb")) }
+        assertRefused("one line") { ExtensionManifest.parse(manifest().replace("Test", "a\u2028b")) }
+        assertRefused("direction") { ExtensionManifest.parse(manifest().replace("Test", "a\u202Eb")) }
     }
 
     @Test

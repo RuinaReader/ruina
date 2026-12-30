@@ -118,7 +118,7 @@ internal class ExtensionTestServer(
         }
     }
 
-    val http = ExtensionHttp(lookUp = ::lookUp, createSocket = ::socket)
+    val http = ExtensionHttp(lookUp = ::lookUp, createSocket = ::socket, handshake = VerifiedHandshake { _, _ -> false })
 
     override fun close() {
         server.close()

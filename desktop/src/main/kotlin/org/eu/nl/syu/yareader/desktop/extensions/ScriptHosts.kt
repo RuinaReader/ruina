@@ -110,10 +110,16 @@ internal class HostScriptRunner(
 
     private fun send(onResult: (String?) -> Unit, message: (id: Int) -> HostMessage) {
         val id = ++lastId
-        results[id] = onResult
         waiting += {
-            sent++
-            if (!writer.write(message(id))) answer(id, null)
+            val next = message(id)
+            if (writer.fits(next)) {
+                // Not before it is its turn: a host that has been taken over could answer what it can't know yet
+                results[id] = onResult
+                sent++
+                writer.write(next)
+            } else {
+                main.post { if (!isEnded) onResult(null) }
+            }
         }
     }
 
@@ -130,6 +136,10 @@ internal class HostScriptRunner(
             while (!isEnded) waiting.take()()
         } catch (_: IOException) {
             // The host has ended, and the other thread knows why
+        } catch (e: Exception) {
+            log.error("$extensionId: can't write to the script host", e)
+            // The other thread tells that it has ended
+            process.destroyForcibly()
         }
     }
 
@@ -218,7 +228,7 @@ internal class HostScriptRunner(
         }
     }
 
-    private fun tellProblem(text: String) = main.post { if (!isEnded) listener.onProblem(text) }
+    private fun tellProblem(text: String) = text.take(MAX_PROBLEM_LENGTH).let { main.post { if (!isEnded) listener.onProblem(it) } }
 
     /** The fault lies with the system or the program, not with the script, which hasn't been sent yet. */
     private class UnsafeHostException(message: String) : Exception(message)
@@ -229,7 +239,8 @@ internal class HostScriptRunner(
         /** Killed by SIGSYS */
         const val FORBIDDEN_CALL = 128 + 31
         const val MAX_PROBLEMS = 100
+        const val MAX_PROBLEM_LENGTH = 8000
         val LANGUAGE = Regex("[A-Za-z0-9-]{1,100}")
-        val WALLS = mapOf("Seccomp" to "2", "NoNewPrivs" to "1") + listOf("CapInh", "CapPrm", "CapEff", "CapAmb").associateWith { "0000000000000000" }
+        val WALLS = mapOf("Seccomp" to "2", "NoNewPrivs" to "1", "Threads" to "1") + listOf("CapInh", "CapPrm", "CapEff", "CapAmb").associateWith { "0000000000000000" }
     }
 }

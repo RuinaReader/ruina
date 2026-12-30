@@ -58,10 +58,9 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
         val content = ExtensionPackage.parse(data)
         val current = installed(content.manifest.id)
         // What install() deletes. It decides again, from what is installed then.
-        val dropped = current?.takeIf { ExtensionUpdate.gainsNetworkReach(it.manifest, content.manifest) }
-            ?.let { extension -> extension.manifest.files.filter { it.key in extension.files } }
-            .orEmpty()
-        return ExtensionOffer(content.manifest, current?.manifest, content.files, dropped)
+        val losing = current?.takeIf { ExtensionUpdate.gainsNetworkReach(it.manifest, content.manifest) }
+        val dropped = losing?.let { extension -> extension.manifest.files.filter { it.key in extension.files } }.orEmpty()
+        return ExtensionOffer(content.manifest, current?.manifest, content.files, dropped, losing != null && hasData(losing))
     }
 
     fun loadAll(): List<InstalledExtension> {
@@ -98,9 +97,9 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
         manifest.main?.let { File(File(folder, manifest.id), it).readText().removePrefix("\uFEFF") }
 
     /**
-     * The old version stays until the new one is complete. The files chosen for the old one are deleted first if the new one
-     * can reach servers that the old one could not, or if there is no old one that can be read: nothing then says that the
-     * user gave them to code like this.
+     * The old version stays until the new one is complete. The files chosen for the old one, its texts and its storage are
+     * deleted first if the new one can reach servers that the old one could not, or if there is no old one that can be read:
+     * nothing then says that the user gave them to code like this.
      */
     fun install(offer: ExtensionOffer) {
         val id = offer.manifest.id
@@ -109,7 +108,10 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
         val place = File(folder, id)
         val installed = installedManifest(place)
         // Before anything else: if they can't be deleted, the new version isn't installed
-        if (installed == null || ExtensionUpdate.gainsNetworkReach(installed, offer.manifest)) removeFiles(id)
+        if (installed == null || ExtensionUpdate.gainsNetworkReach(installed, offer.manifest)) {
+            removeFiles(id)
+            removePrivate(id, installed)
+        }
         fresh.deleteRecursively()
         old.deleteRecursively()
         try {
@@ -191,14 +193,30 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
     fun saveFile(id: String, key: String, name: String, data: ByteArray) {
         val file = settingFile(id, key)
         val fresh = File(file.parentFile, NEW + key)
-        file.parentFile?.mkdirs()
+        // They may be private keys: closed to others before anything is in them
+        file.parentFile?.let { if (it.mkdirs()) closeToOthers(it) }
         try {
+            fresh.delete()
+            if (!fresh.createNewFile()) throw IOException("the file can't be made")
+            closeToOthers(fresh)
             fresh.writeBytes(data)
             if (!fresh.renameTo(file)) throw IOException("the file can't be put in its place")
         } finally {
             fresh.delete()
         }
         values(id).change(FILE_NAME + key to name)
+    }
+
+    /** Without the classes for that, which Android 6 doesn't have. */
+    private fun closeToOthers(file: File) {
+        file.setReadable(false, false)
+        file.setWritable(false, false)
+        file.setReadable(true, true)
+        file.setWritable(true, true)
+        if (file.isDirectory) {
+            file.setExecutable(false, false)
+            file.setExecutable(true, true)
+        }
     }
 
     fun removeFile(id: String, key: String) {
@@ -214,6 +232,19 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
         removeAll(id, FILE_NAME)
     }
 
+    /** A storage can have logins and keys, and a text a password. */
+    private fun hasData(extension: InstalledExtension): Boolean =
+        loadStorage(extension.manifest.id) != NO_STORAGE || extension.manifest.values.any { it is ExtensionSetting.Text && extension.values[it.key] != it.default }
+
+    /** The storage and all texts that the user has written; without [manifest] nothing says which those are. */
+    private fun removePrivate(id: String, manifest: ExtensionManifest?) {
+        val others = manifest?.values.orEmpty().filterNot { it is ExtensionSetting.Text }.map { VALUE + it.key }
+        val values = values(id)
+        if (!values.change(values.all.filterKeys { it == STORAGE || it.startsWith(VALUE) && it !in others }.mapValues { null })) {
+            throw IOException("the data of the old version can't be removed")
+        }
+    }
+
     /** @return null if there is no such file, or if it is too big since the extension was replaced. */
     fun readFile(id: String, setting: ExtensionSetting.File): ByteArray? {
         val file = settingFile(id, setting.key)
@@ -223,7 +254,7 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
     /** Ids and keys have been checked in the manifest: neither can leave the folder. */
     private fun settingFile(id: String, key: String) = File(File(settingFiles, id), key)
 
-    fun loadStorage(id: String): String = values(id).getString(STORAGE) ?: "{}"
+    fun loadStorage(id: String): String = values(id).getString(STORAGE) ?: NO_STORAGE
 
     fun saveStorage(id: String, json: String) = values(id).changeSoon(STORAGE to json)
 
@@ -249,6 +280,7 @@ abstract class ExtensionStore(private val folder: File, private val settingFiles
         const val FILE_NAME = "file."
         const val MAX_FILE_NAME_LENGTH = 200
         const val STORAGE = "storage"
+        const val NO_STORAGE = "{}"
         const val NEW = ".new-"
         const val OLD = ".old-"
         const val REMOVED = ".removed-"

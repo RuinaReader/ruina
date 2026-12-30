@@ -31,6 +31,8 @@ object ExtensionHosts {
     /** What an entry starts with that is for all names below another one, but not for that itself. */
     const val BELOW = "*."
 
+    private const val SCHEME_END = "://"
+
     private const val LABEL = "[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?"
 
     /** With a dot, as all names on the internet have one. */
@@ -64,18 +66,21 @@ object ExtensionHosts {
         }
     }
 
-    /** Whether [host] is somewhere in [data] in ASCII, and not only as a part of a longer name. */
+    /** Whether there is an address with [host] somewhere in [data], in ASCII. Its bare name is not enough: "1.0" is in every XML file. */
     internal fun isNamedIn(data: ByteArray, host: String): Boolean {
         // A single word or number says nothing, as it can be there for any reason
         if ('.' !in host && ':' !in host) return false
         for (start in 0..data.size - host.length) {
             if (host.indices.all { lowerCase(data[start + it]) == host[it].code } &&
-                (start == 0 || !isInName(data[start - 1])) &&
+                isAfterScheme(data, start) &&
                 (start + host.length == data.size || !isInName(data[start + host.length]))
             ) return true
         }
         return false
     }
+
+    private fun isAfterScheme(data: ByteArray, start: Int): Boolean =
+        start >= SCHEME_END.length && SCHEME_END.indices.all { data[start - SCHEME_END.length + it] == SCHEME_END[it].code.toByte() }
 
     private fun lowerCase(byte: Byte): Int = if (byte in 'A'.code..'Z'.code) byte + 32 else byte.toInt()
 

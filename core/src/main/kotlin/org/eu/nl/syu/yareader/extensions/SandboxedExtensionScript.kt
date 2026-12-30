@@ -56,7 +56,8 @@ class SandboxedExtensionScript(
     private val manifest: ExtensionManifest,
     private val source: String,
     private val host: ExtensionHost,
-    private val runners: ScriptRunner.Factory
+    private val runners: ScriptRunner.Factory,
+    private val tls: TlsHandshake
 ) : ExtensionScript {
     private val main = TaskQueues.main
     private val onMain = main.asDispatcher()
@@ -203,11 +204,13 @@ class SandboxedExtensionScript(
         private val tasks = ExtensionTasks(
             manifest,
             Work(),
+            ExtensionHttp(handshake = tls),
             onFailure = { log.warn("${manifest.id}: a request failed: ${it.toString().take(MAX_LOG_LENGTH)}") },
             deliver = ::settle
         )
         private val requests = Allowance(MAX_REQUESTS)
         private val settingChanges = Allowance(MAX_SETTING_CHANGES)
+        private val storageChanges = Allowance(MAX_STORAGE_CHANGES)
         private val logLines = Allowance(MAX_LOG_LINES)
         private val dataCalls = Allowance(MAX_DATA_CALLS)
         private val unsavedStorage = AtomicReference<String?>()
@@ -284,6 +287,7 @@ class SandboxedExtensionScript(
             if (kind == CallKind.ACTION) requests.refill()
             if (kind != CallKind.SPEECH) tasks.refill()
             settingChanges.refill()
+            storageChanges.refill()
             logLines.refill()
             dataCalls.refill()
             calls[id] = call
@@ -323,6 +327,9 @@ class SandboxedExtensionScript(
             override fun findTicket(id: String) = calls[id]?.takeIf { it.kind == CallKind.FULFILL }?.book
             override fun currentTicket() = calls.values.find { it.kind == CallKind.FULFILL }?.book
         }
+
+        /** Not between calls: a script that nobody waits for has nothing to calculate. */
+        private fun isInUse() = calls.isNotEmpty() || !loaded.isCompleted
 
         private fun isActionRunning() = calls.values.any { it.kind == CallKind.ACTION }
 
@@ -382,6 +389,7 @@ class SandboxedExtensionScript(
             override fun data(name: String, options: String, data: String): String = try {
                 when {
                     isStopped || runner.isLeaving -> ExtensionDataCalls.ERROR + CLOSED
+                    !isInUse() -> ExtensionDataCalls.ERROR + NOT_IN_USE
                     !dataCalls.take() -> ExtensionDataCalls.ERROR + "there are too many calls"
                     // A call that has ended isn't there any more, and neither is its book
                     else -> dataAnswers.answer(name, options, data) { calls[it]?.book }
@@ -398,6 +406,7 @@ class SandboxedExtensionScript(
             override fun start(name: String, options: String, data: String): String = try {
                 when {
                     isStopped || runner.isLeaving -> CLOSED
+                    !isInUse() -> NOT_IN_USE
                     !dataCalls.take() -> "there are too many calls"
                     else -> tasks.start(name, options, data)
                 }
@@ -446,6 +455,7 @@ class SandboxedExtensionScript(
 
             private fun save(json: String): String? {
                 if (json.length > MAX_STORAGE) return "there is too much in the storage"
+                if (!storageChanges.take()) return "there are too many changes of the storage"
                 val isObject = try {
                     Json.parseToJsonElement(json) is JsonObject
                 } catch (_: SerializationException) {
@@ -507,6 +517,7 @@ class SandboxedExtensionScript(
         val log: SRLog = SRLog.create("extension")
 
         const val CLOSED = "the extension has ended"
+        const val NOT_IN_USE = "this is only possible while the extension is being used"
 
         /** How long the runner and the script may take to start before they are given up. */
         const val LOAD_TIMEOUT = 10_000L
@@ -533,6 +544,7 @@ class SandboxedExtensionScript(
         const val MAX_REQUESTS = 20
         const val MAX_SETTING_CHANGES = 200
         const val MAX_LOG_LINES = 500
+        const val MAX_STORAGE_CHANGES = 1000
 
         /** Books of some kinds have many small parts, and each takes a few of these. */
         const val MAX_DATA_CALLS = 500_000

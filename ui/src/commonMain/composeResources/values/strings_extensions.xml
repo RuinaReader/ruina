@@ -76,7 +76,8 @@
     <string name="extension_replace_title">Replace %1$s?</string>
     <string name="extension_replace_button">Replace</string>
     <string name="extension_replaced_by">“%1$s” will replace it and keep its settings and stored data.</string>
-    <string name="extension_files_dropped">Files chosen for %1$s will be deleted because this version can reach servers the old one couldn't. Add them again only if you trust it with them.</string>
+    <string name="extension_files_dropped">Files chosen for %1$s will be deleted because this version can send data to places the old one couldn't. Add them again only if you trust it with them.</string>
+    <string name="extension_data_dropped">Text you entered and data the old version saved, such as logins, will be deleted because this version can send data to places the old one couldn't.</string>
     <string name="extension_error_too_new">This extension needs a newer version of Ruina.</string>
     <string name="extension_error_no_webview">Extensions need Android System WebView, which is missing or turned off.</string>
     <string name="extension_error_no_sandbox">Extensions can't run on this computer: the program that shuts them in doesn't start.</string>

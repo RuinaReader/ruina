@@ -33,7 +33,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import javax.net.ssl.HostnameVerifier
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
@@ -234,6 +233,23 @@ class ExtensionResponse(
 )
 
 /**
+ * Begins a connection and checks the certificate, also for whom it is: Java leaves that out if nobody asks for it. How to
+ * ask differs, as Android only has the way of newer Javas since version 7, and Java refuses everything in the old way.
+ */
+fun interface TlsHandshake {
+    /** @throws java.io.IOException if the server isn't [host] */
+    fun shake(socket: SSLSocket, host: String)
+}
+
+/** The old way. */
+class VerifiedHandshake(private val verifier: HostnameVerifier) : TlsHandshake {
+    override fun shake(socket: SSLSocket, host: String) {
+        socket.startHandshake()
+        if (!verifier.verify(host, socket.session)) throw SSLException("the certificate is for another server")
+    }
+}
+
+/**
  * Makes requests for extensions. Their addresses come out of files that nobody has checked, so this only goes to the
  * internet and never into the network of the user, whatever a name or a server says.
  *
@@ -244,7 +260,7 @@ class ExtensionHttp(
     private val lookUp: (host: String) -> List<InetAddress> = { InetAddress.getAllByName(it).asList() },
     private val createSocket: () -> Socket = { Socket(Proxy.NO_PROXY) },
     private val tls: () -> SSLSocketFactory = { SSLSocketFactory.getDefault() as SSLSocketFactory },
-    private val verifier: HostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
+    private val handshake: TlsHandshake
 ) {
     /** The connection of a request, so that it can be cut off from another thread. */
     private class Line {
@@ -374,9 +390,7 @@ class ExtensionHttp(
     private fun secure(socket: Socket, url: ExtensionUrl): Socket {
         val host = url.host.removeSurrounding("[", "]")
         val secured = tls().createSocket(socket, host, url.port, true) as SSLSocket
-        secured.startHandshake()
-        // The handshake only checks who has issued the certificate, not for whom
-        if (!verifier.verify(host, secured.session)) throw SSLException("the certificate is for another server")
+        handshake.shake(secured, host)
         return secured
     }
 

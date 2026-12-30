@@ -542,6 +542,7 @@ private fun ExtensionOfferPage(
                 OfferText(stringResource(Res.string.extension_files_dropped, files), isWarning = true)
             }
         }
+        if (offer.dropsData) item(key = "data") { OfferText(stringResource(Res.string.extension_data_dropped), isWarning = true) }
         item(key = "abilities_header") { ChapterSection(stringResource(Res.string.extension_abilities_heading)) }
         item(key = "abilities") {
             ExtensionAbilitiesList(manifest, installed, Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 4.dp))

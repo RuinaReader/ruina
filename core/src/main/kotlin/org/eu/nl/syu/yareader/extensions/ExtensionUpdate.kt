@@ -21,18 +21,19 @@ package org.eu.nl.syu.yareader.extensions
 /**
  * What changes when one version of an extension replaces another.
  *
- * Ids aren't signed, so anybody can make a file that replaces an extension. Its settings carry over, and so do the files
- * that the user has chosen, which may be a private key. They were given to code that couldn't send them to where the new
- * one can, so they don't carry over when the new version reaches more of the internet.
+ * Ids aren't signed, so anybody can make a file that replaces an extension. What the old one has carries over: files that
+ * the user has chosen, which may be a private key, texts that may be a password, and its storage. They were given to code
+ * that couldn't send them to where the new one can, so they don't carry over when the new version reaches more of the internet.
  */
 object ExtensionUpdate {
     /**
      * Whether [new] can send data anywhere that [old] could not: it has the permission "network" and [old] hadn't, or it
      * has an entry in "hosts" or "downloads" that the same list of [old] doesn't cover. The two lists are compared each on
-     * its own, as they are used for different things.
+     * its own, as they are used for different things. The address of a link can carry data too, and to any server.
      */
     fun gainsNetworkReach(old: ExtensionManifest, new: ExtensionManifest): Boolean =
         (ExtensionPermission.NETWORK in new.permissions && ExtensionPermission.NETWORK !in old.permissions) ||
+            (ExtensionPermission.LINKS in new.permissions && ExtensionPermission.LINKS !in old.permissions && ExtensionHosts.ANY !in old.hosts) ||
             widens(old.hosts, new.hosts) ||
             widens(old.downloads, new.downloads)
 

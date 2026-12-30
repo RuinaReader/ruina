@@ -65,7 +65,7 @@ A `file` setting opens the file picker of the system and keeps a copy of the fil
 
 The copy is left out of the backup of Android, because such a file may be a private key. On a new phone the user chooses the file again. Removing the extension, and setting it back to how it was, delete the copy.
 
-An update that gains new network reach deletes these copies and lists them in the install dialog. Because ids are unsigned, anyone can claim to be an update, so files chosen for one version are never handed to code with wider reach.
+An update that gains new network reach deletes these copies and lists them on the install page, together with text settings and `yareader.storage`. The permission `links` counts as reach too, because an address can carry data. Because ids are unsigned, anyone can claim to be an update, so what was given to one version is never handed to code with wider reach.
 
 ### Actions
 
@@ -236,7 +236,7 @@ only while an action or a `fulfill` hook is running, and reaches only the server
 | --- | --- |
 | `example.org` | That server. |
 | `*.example.org` | Anything below it, but not `example.org` itself. `*.com` is refused. |
-| `fromTicket` | Only while a ticket is being redeemed, and only a server that the ticket itself names. |
+| `fromTicket` | Only while a ticket is being redeemed, and only a server in an address (`https://…`) in the ticket itself. |
 | `*` | Any server. The user is warned in so many words. |
 
 During redemption, `fromTicket` allows any concurrent `fetch` from that extension—including actions—to reach the ticket's servers, because the app can't attribute requests inside a script. It doesn't apply to other extensions or after redemption ends. `ticket.download` is scoped to its own ticket.
@@ -254,7 +254,8 @@ is always refused. No cookies are kept and nothing identifies you or your device
 - Scripts have no access to files, other extensions, or `localStorage`, and can only use the network with `network` permission (limited to `hosts` and `downloads`). Ruina holds `INTERNET` only for extensions.
 - `toast`, `showText`, `copy`, `share` and `openLink` only work while an action is running, 20 times for each action, with up to 100 000 characters. A toast is cut at 500 characters and a title at 200. Links can have 4000 characters.
 - `manifest.json` can have 256 KB, the script 1 MB, and all files together 10 MB.
-- Settings can be changed 200 times in one call, and 500 lines can be logged.
+- Everything that works with bytes, such as `yareader.crypto`, is only possible while the script starts or something of it is running.
+- Settings can be changed 200 times in one call, the storage 1000 times, and 500 lines can be logged.
 - An action may take 30 seconds and a sentence 1.5 seconds, but no more than 2 seconds for all extensions together. A sentence that takes longer is read unchanged, and so is one that becomes longer than 4000 characters. After three failures in a row, an extension is left out until reading aloud starts anew.
 - Redeeming a ticket may take 300 seconds, a request 120 and connecting 30. A reply to `fetch` may be 8 MB, a downloaded book 256 MB, and a redirect chain 5 long, never from https to http. Four requests may run at once.
 - An action of an extension that may use the network has 120 seconds instead of 30.

@@ -25,10 +25,11 @@ import org.junit.Test
 class ExtensionUpdateTest {
 
     /** A manifest that reads aloud and, with [hosts], may use the network, and with [downloads] may redeem tickets. */
-    private fun manifest(hosts: List<String>? = null, downloads: List<String>? = null): ExtensionManifest {
+    private fun manifest(hosts: List<String>? = null, downloads: List<String>? = null, hasLinks: Boolean = false): ExtensionManifest {
         val parts = mutableListOf(""""api": 3""", """"id": "org.example.key"""", """"name": "Key"""", """"version": "1"""", """"main": "main.js"""")
         val permissions = mutableListOf("\"books\"")
         val hooks = mutableListOf("\"decrypt\"")
+        if (hasLinks) permissions += "\"links\""
         if (hosts != null) {
             permissions += "\"network\""
             parts += """"hosts": [${hosts.joinToString { "\"$it\"" }}]"""
@@ -43,6 +44,15 @@ class ExtensionUpdateTest {
         parts += """"decrypts": ["adobeAdept"]"""
         parts += """"settings": [{"type": "file", "key": "key", "title": "Key"}]"""
         return ExtensionManifest.parse(parts.joinToString(", ", "{", "}"))
+    }
+
+    @Test
+    fun aLinkCanCarryDataToAnyServer() {
+        assertTrue(gains(manifest(), manifest(hasLinks = true)))
+        assertTrue(gains(manifest(listOf("a.org")), manifest(listOf("a.org"), hasLinks = true)))
+        assertFalse(gains(manifest(hasLinks = true), manifest(hasLinks = true)))
+        assertFalse(gains(manifest(hasLinks = true), manifest()))
+        assertFalse(gains(manifest(listOf("*")), manifest(listOf("*"), hasLinks = true)))
     }
 
     private fun gains(old: ExtensionManifest, new: ExtensionManifest) = ExtensionUpdate.gainsNetworkReach(old, new)

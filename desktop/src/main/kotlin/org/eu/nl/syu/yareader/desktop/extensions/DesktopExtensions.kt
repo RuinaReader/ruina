@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.desktop.extensions
 
 import java.io.File
 import java.nio.file.Files
+import javax.net.ssl.SSLSocket
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.desktop.platform.createPrivateFolder
@@ -28,6 +29,7 @@ import org.eu.nl.syu.yareader.extensions.ExtensionEngineMissingException
 import org.eu.nl.syu.yareader.extensions.ExtensionPlatform
 import org.eu.nl.syu.yareader.extensions.ExtensionScriptException
 import org.eu.nl.syu.yareader.extensions.ExtensionStore
+import org.eu.nl.syu.yareader.extensions.TlsHandshake
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
@@ -49,7 +51,16 @@ class DesktopExtensionStore private constructor(folders: XdgFolders, chosenFiles
     }
 }
 
+/** Java checks the name itself during the handshake if it is told to. Its verifier for the time after it says no to everything. */
+internal object NamedHandshake : TlsHandshake {
+    override fun shake(socket: SSLSocket, host: String) {
+        socket.sslParameters = socket.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+        socket.startHandshake()
+    }
+}
+
 class DesktopExtensionPlatform(override val runners: ScriptHosts, private val showMessage: (String) -> Unit) : ExtensionPlatform {
+    override val tls: TlsHandshake = NamedHandshake
     override val failureTitle get() = textOf(Res.string.extension_action_failed)
 
     override fun describe(error: ExtensionScriptException) =

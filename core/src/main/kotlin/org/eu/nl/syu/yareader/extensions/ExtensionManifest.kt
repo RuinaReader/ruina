@@ -223,6 +223,8 @@ data class ExtensionManifest(
         private val KEY = Regex("[A-Za-z][A-Za-z0-9_.-]{0,63}")
         private const val MAX_ID_LENGTH = 100
         private const val MAX_TEXT_LENGTH = 1000
+        private const val LINE_ENDS = "\u2028\u2029"
+        private const val TURNING = "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
 
         // Longer ones would push what the extension can do out of the dialog that asks the user
         private const val MAX_NAME_LENGTH = 60
@@ -416,7 +418,9 @@ data class ExtensionManifest(
         private fun String.checked(name: String, limit: Int): String = when {
             isBlank() -> fail("\"$name\" is empty")
             length > limit -> fail("\"$name\" is longer than $limit characters")
-            limit < MAX_TEXT_LENGTH && any { it.isISOControl() } -> fail("\"$name\" has to be one line")
+            limit < MAX_TEXT_LENGTH && any { it.isISOControl() || it in LINE_ENDS } -> fail("\"$name\" has to be one line")
+            // They could make it look as if another text stood there when somebody decides whether to install it
+            any { it in TURNING } -> fail("\"$name\" has characters that turn the direction of the text")
             else -> this
         }
 

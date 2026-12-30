@@ -24,6 +24,7 @@ import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -48,6 +49,7 @@ import org.eu.nl.syu.yareader.extensions.ExtensionScriptException
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -62,6 +64,7 @@ class ScriptHostsTest {
     private lateinit var manager: ExtensionManager
 
     private inner class Platform(override val runners: ScriptHosts) : ExtensionPlatform {
+        override val tls = NamedHandshake
         override val failureTitle = "failed"
         override fun describe(error: ExtensionScriptException) = if (error is ExtensionEngineMissingException) "no sandbox" else error.message.orEmpty()
         override fun showToast(text: String) = tell("toast $text")
@@ -149,6 +152,50 @@ class ScriptHostsTest {
         assertEquals(false to "markdown", extension.isEnabled to extension.values["format"])
         runBlocking { manager.remove(id) }
         assertEquals(emptyList<File>(), listOf(File(folders.data, "extensions"), File(folders.state, "extension-settings")).flatMap { it.listFiles().orEmpty().toList() })
+    }
+
+    /** Anybody can make a file that replaces an extension. */
+    @Test
+    fun anUpdateThatCanSendMoreStartsWithoutWhatWasEntrusted() {
+        val settings = """, "settings": [{"type": "text", "key": "login", "title": "Login"}, {"type": "switch", "key": "big", "title": "Big"}, {"type": "file", "key": "key", "title": "Key"}]"""
+        val script = "yareader.onAction('go', () => { yareader.storage.set('token', 'secret'); yareader.toast('done'); });"
+        val id = own(script, settings)
+        manager.setValue(id, "login", "me")
+        manager.setValue(id, "big", "1")
+        runBlocking {
+            manager.setFile(id, "key", object : ChosenFile {
+                override val name = "a.key"
+                override fun open() = ByteArrayInputStream(byteArrayOf(1))
+            })
+        }
+        val key = File(folders.state, "extension-files/$id/key")
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(key.toPath())))
+        run(id, "go")
+        await("it has run") { told.isNotEmpty() }
+        fun left() = File(folders.state, "extension-settings/$id.json").readText()
+
+        own(script, settings)
+        assertTrue(key.exists() && "secret" in left() && "\"me\"" in left())
+        own(script, "$settings, \"permissions\": [\"links\"]")
+        assertFalse(key.exists() || "secret" in left() || "\"me\"" in left())
+        assertEquals("1", manager.extensions.value!!.single().values["big"])
+    }
+
+    @Test
+    fun nothingIsCalculatedBetweenCalls() {
+        val script = """
+            const digest = () => { try { yareader.crypto.digest('sha1', new Uint8Array(1)); return 'yes'; } catch (e) { return e.message; } };
+            let later = '';
+            const atStart = digest();
+            yareader.onAction('go', () => { if (!later) setTimeout(() => { later = digest(); }, 50); yareader.toast([atStart, digest(), later].join()); });
+        """
+        val id = own(script, """, "permissions": ["books"], "hooks": ["decrypt"], "decrypts": ["adobeAdept"]""".replace("\"api\"", ""))
+        run(id, "go")
+        await("the first call has ended") { told.size == 1 }
+        Thread.sleep(300)
+        run(id, "go")
+        await("the second call has ended") { told.size == 2 }
+        assertEquals("toast yes,yes,this is only possible while the extension is being used", told.last())
     }
 
     @Test

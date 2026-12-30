@@ -78,9 +78,6 @@ object ExtensionToolkit {
     private const val NO_PKCS12 = "this is not a PKCS#12 file, or it is damaged"
     private const val PKCS12_TOO_SLOW = "the PKCS#12 file takes too long to open"
 
-    /** One that was given up may still be calculating, and there must not be more of them. */
-    private val pkcs12Turn = Semaphore(1)
-
     /** The version of a PKCS#8 key, and the id of RSA. */
     private val PKCS8_START = byteArrayOf(2, 1, 0, 0x30, 13, 6, 9, 0x2A, 0x86.toByte(), 0x48, 0x86.toByte(), 0xF7.toByte(), 13, 1, 1, 1, 5, 0)
 
@@ -208,18 +205,19 @@ object ExtensionToolkit {
     /**
      * Opens a file of PKCS#12.
      *
+     * @param turn one that was given up may still be calculating, and there must not be more of them
      * @return the first private key with its certificate, or null if the password is wrong.
      */
-    fun openPkcs12(data: ByteArray, password: String): KeyWithCertificate? {
+    fun openPkcs12(data: ByteArray, password: String, turn: Semaphore = Semaphore(1)): KeyWithCertificate? {
         if (data.size > MAX_PKCS12_BYTES) throw ExtensionDataException("the data can't have more than ${MAX_PKCS12_BYTES / 1024 / 1024} MB")
         // The file itself says how much work it is to open it, up to hours, so the wait has to have an end
-        if (!pkcs12Turn.tryAcquire(PKCS12_TIMEOUT, TimeUnit.MILLISECONDS)) throw ExtensionDataException(PKCS12_TOO_SLOW)
+        if (!turn.tryAcquire(PKCS12_TIMEOUT, TimeUnit.MILLISECONDS)) throw ExtensionDataException(PKCS12_TOO_SLOW)
         val task = FutureTask { readPkcs12(data, password.toCharArray()) }
         thread(name = "pkcs12", isDaemon = true, priority = Thread.MIN_PRIORITY) {
             try {
                 task.run()
             } finally {
-                pkcs12Turn.release()
+                turn.release()
             }
         }
         return try {

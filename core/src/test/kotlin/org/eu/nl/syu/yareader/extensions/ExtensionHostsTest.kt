@@ -41,21 +41,22 @@ class ExtensionHostsTest {
     @Test
     fun aTicketNamesAHostAsAWhole() {
         val named = listOf(
-            "adobe.com", "http://adobe.com/x", "<url>HTTPS://ADOBE.com</url>", "x=adobe.com:80", "\"adobe.com\"", "adobe.com\n",
+            "http://adobe.com/x", "<url>HTTPS://ADOBE.com</url>", "x=http://adobe.com:80", "\"http://adobe.com\"", "http://adobe.com\n",
             // A longer name before it doesn't hide it
-            "www.adobe.com adobe.com"
+            "http://www.adobe.com http://adobe.com"
         )
         for (ticket in named) assertTrue(ticket, allows("fromTicket", "adobe.com", ticket))
         val others = listOf(
             "", "adobe", "adobe.co", "evil-adobe.com.attacker.net", "adobe.com.attacker.net", "www.adobe.com", "evil-adobe.com", "my_adobe.com", "adobe.community",
             "adobe.com-x", "xadobe.com", "adobe.com2", "éadobe.com", "adobe.comé", "adobe com", "a d o b e . c o m"
-        )
+        ).flatMap { listOf(it, "http://$it") } + listOf("adobe.com", "by adobe.com", "://adobe.com.", "http://a.org/adobe.com", "http://a.org/?http//adobe.com")
         for (ticket in others) assertFalse(ticket, allows("fromTicket", "adobe.com", ticket))
         assertFalse(allows("fromTicket", "adobe.com", null))
         // In two bytes for each letter it isn't there in ASCII
         assertFalse(ExtensionHosts.isNamedIn("adobe.com".toByteArray(Charsets.UTF_16LE), "adobe.com"))
         assertTrue(allows("fromTicket", "93.184.216.34", "http://93.184.216.34/"))
         assertTrue(allows("fromTicket", "[2606:4700::1111]", "http://[2606:4700::1111]/"))
+        assertFalse(allows("fromTicket", "1.0", "<?xml version=\"1.0\"?>"))
         // Any word or number could be a host otherwise
         assertFalse(allows("fromTicket", "1572395042", "<id>1572395042</id>"))
         assertFalse(allows("fromTicket", "ai", "<a>ai</a>"))

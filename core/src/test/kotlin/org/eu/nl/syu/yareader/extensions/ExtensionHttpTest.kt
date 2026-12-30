@@ -22,7 +22,6 @@ import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.security.cert.X509Certificate
 import java.util.zip.GZIPOutputStream
-import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.runBlocking
@@ -148,7 +147,7 @@ class ExtensionHttpTest {
         var count = 0
         ExtensionTestServer { answer("hello") }.use { server ->
             // The second answer would lead into the home of the user
-            val http = ExtensionHttp({ listOf(InetAddress.getByName(if (count++ == 0) "93.184.216.34" else "192.168.1.1")) }, server::socket)
+            val http = ExtensionHttp({ listOf(InetAddress.getByName(if (count++ == 0) "93.184.216.34" else "192.168.1.1")) }, server::socket, handshake = { _, _ -> error("not secure") })
             assertEquals("hello", http.get("http://rebind.test/").body.decodeToString())
             assertEquals(1, count)
             assertEquals("93.184.216.34", server.targets.single().address.hostAddress)
@@ -280,10 +279,10 @@ class ExtensionHttpTest {
             val url = "https://shop.test/"
             // The certificate is one that nobody has signed
             assertRefused("no secure connection") { server.http.get(url) }
-            assertRefused("no secure connection") { ExtensionHttp(server::lookUp, server::socket, { careless }, HostnameVerifier { _, _ -> false }).get(url) }
+            assertRefused("no secure connection") { ExtensionHttp(server::lookUp, server::socket, { careless }, VerifiedHandshake { _, _ -> false }).get(url) }
             assertTrue(server.requests.isEmpty())
             var checked = ""
-            val http = ExtensionHttp(server::lookUp, server::socket, { careless }, HostnameVerifier { host, _ -> true.also { checked = host } })
+            val http = ExtensionHttp(server::lookUp, server::socket, { careless }, VerifiedHandshake { host, _ -> true.also { checked = host } })
             assertEquals("hello", http.get(url).body.decodeToString())
             assertEquals("shop.test", checked)
             assertEquals(443, server.targets.last().port)
