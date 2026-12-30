@@ -19,8 +19,12 @@
 package org.eu.nl.syu.yareader.desktop.window
 
 import org.eu.nl.syu.yareader.image.BufferTarget
+import org.eu.nl.syu.yareader.settings.PageAnimationType
 import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookPageTest {
@@ -36,5 +40,25 @@ class BookPageTest {
             image.readPixels(shown, 0, 0)
             assertEquals(0x40404040, shown.getColor(2, 1))
         }
+    }
+
+    @Test
+    fun spareBuffersAreClosedWhenClearedOrTooMany() {
+        val page = BookPage { PageAnimationType.None }
+        val first = page.allocator.allocate(4, 4) as BufferTarget
+        val second = page.allocator.allocate(4, 4) as BufferTarget
+        page.release(first)
+        page.release(second)
+        assertFalse(first.isClosed)
+        assertTrue("only one spare buffer is kept", second.isClosed)
+        assertSame(first, page.allocator.allocate(4, 4))
+
+        page.release(first)
+        page.clear()
+        assertTrue("clear releases pooled buffers", first.isClosed)
+
+        val late = page.allocator.allocate(4, 4) as BufferTarget
+        page.release(late)
+        assertTrue("buffers returned after clear are closed at once", late.isClosed)
     }
 }

@@ -88,14 +88,28 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
 
     val allocator = PixelAllocator { width, height ->
         val used = synchronized(spare) {
-            spare.removeAll { it.width != width || it.height != height }
+            val iterator = spare.iterator()
+            while (iterator.hasNext()) {
+                val buffer = iterator.next()
+                if (buffer.width != width || buffer.height != height) {
+                    iterator.remove()
+                    buffer.close()
+                }
+            }
             spare.removeFirstOrNull()
         }
-        used ?: BufferTarget.ALLOCATOR.allocate(width, height)
+        used ?: BufferTarget.owned(width, height)
     }
 
-    fun release(pixels: PixelTarget) = synchronized(spare) {
-        if (spare.size < MOST_SPARE) spare += pixels as BufferTarget
+    fun release(pixels: PixelTarget) {
+        val target = pixels as BufferTarget
+        val kept = synchronized(spare) {
+            if (!isCleared && spare.size < MOST_SPARE) {
+                spare += target
+                true
+            } else false
+        }
+        if (!kept) target.close()
     }
 
     private val lock = Any()
@@ -156,6 +170,9 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
         turn = null
         shown?.close()
         shown = null
+        synchronized(spare) {
+            while (spare.isNotEmpty()) spare.removeFirst().close()
+        }
     }
 
     /** @param direction 1 for the next page, -1 for the one before */
@@ -275,6 +292,7 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
     }
 
     private var isMeasured = false
+    @Volatile
     private var isCleared = false
 
     /** Never scaled. While the window gets another size, the page stays in the middle. */
@@ -315,7 +333,7 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
         private const val PAPER_MILLIS = 360f
         private const val REST_MILLIS = 250L
         private const val HURRY_MILLIS = 200L
-        private const val MOST_SPARE = 2
+        private const val MOST_SPARE = 1
 
         /** Who holds a key down longer than the engine can follow doesn't want it to go on afterwards. */
         private const val MOST_TURNS = 3
