@@ -19,7 +19,7 @@ Some parts need a package of your system. Without it, only that part is missing:
 | For | Ubuntu and Debian | Arch |
 | --- | --- | --- |
 | Audiobooks | `libmpv2` or `libmpv1` | `mpv` |
-| Reading aloud | `speech-dispatcher` | `speech-dispatcher` |
+| Reading aloud | `speech-dispatcher` and `espeak-ng` | `speech-dispatcher` and `espeak-ng` |
 | Choosing files | `xdg-desktop-portal` | `xdg-desktop-portal` |
 | Finding your devices nearby | `avahi-daemon` | `avahi` |
 

@@ -11,6 +11,7 @@ license=(GPL-3.0-or-later)
 depends=(fontconfig gcc-libs glibc libgl libx11 libxext libxi libxrender libxtst)
 optdepends=('mpv: audiobooks'
             'speech-dispatcher: reading aloud'
+            'espeak-ng: a voice for reading aloud'
             'xdg-desktop-portal: choosing files'
             'avahi: finding your devices nearby')
 provides=(ruina)

@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Ruina is a free and open-source e-book reader for Android, without an account and without ads. A version for Linux is on the way. Its website is [ruina.syu.nl.eu.org](https://ruina.syu.nl.eu.org).
+Ruina is a free and open-source e-book reader for Android and Linux, without an account and without ads. Its website is [ruina.syu.nl.eu.org](https://ruina.syu.nl.eu.org).
 
 <p align="center">
   <img src="docs/images/screenshots/home.webp" width="24%" alt="Home, with the book you are reading and the others you have open">
@@ -44,7 +44,7 @@ There is no account, and everything is encrypted between your devices. If your d
 
 ## On Linux
 
-A version for Linux is on the way. It is the same app, made for mouse and keyboard, and it connects to your phone and tablet like any other device. PDF doesn't work there yet. The [guide](docs/linux.md) explains the setup and the keyboard shortcuts.
+It is the same app, made for mouse and keyboard, and it connects to your phone and tablet like any other device. PDF doesn't work there yet. The [guide](docs/linux.md) explains how to install it and lists the keys.
 
 <p align="center">
   <img src="docs/images/screenshots/linux-library.webp" width="80%" alt="The library on Linux, with a sidebar on the left">
@@ -55,7 +55,10 @@ A version for Linux is on the way. It is the same app, made for mouse and keyboa
 
 ## Downloads
 
-New versions are on the [releases page](https://github.com/RuinaReader/ruina/releases). They are all betas for now. Most devices need the `arm64-v8a` file; use `universal` if that one doesn't install.
+New versions are on the [releases page](https://github.com/RuinaReader/ruina/releases). They are all betas for now.
+
+- **Android:** most devices need the `arm64-v8a` file; use `universal` if that one doesn't install.
+- **Linux:** `.deb` for Ubuntu and Debian, `.pkg.tar.zst` for Arch, `.tar.gz` for everything else. For PCs with an Intel or AMD processor.
 
 ## Extensions
 
