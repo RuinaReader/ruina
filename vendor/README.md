@@ -22,7 +22,9 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - After a crash the engine calls the handler of the system correctly, so that Android writes a crash report.
 - In English text a line doesn't begin with a dash: it stays with the word before it (`textlang.cpp`). Upstream has this as a part of the line breaking below. Test: `noDashAtTheStartOfALine`.
 - If a line has little empty space without it, there is no third hyphen in a row, and the last line of a paragraph is not a part of a word (`lvtextfm.cpp`). Test: `aLastLineIsAWholeWord`.
+- A picture is made smaller by the average of its pixels while it is read (`lvimagereducer.cpp`), so that needs no memory for the whole picture. When it is made larger, the colour of transparent pixels doesn't show at the edges. Background pictures are scaled in the same way. Tests are in `tests_images.cpp`.
 - With `crengine.style.avoid.single.lines.enabled`, at least two lines of a paragraph stay together at a page break, unless the style of the book says something else.
+- The chapters of a book that is opened from the cache have their page numbers: the table of contents was saved before it had them (`LVDocView::getToc`).
 
 ### Left out on purpose
 

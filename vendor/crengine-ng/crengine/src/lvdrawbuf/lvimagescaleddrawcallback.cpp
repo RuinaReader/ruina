@@ -29,6 +29,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <new>
+
 // Quantize an 8-bit color value down to a palette of 16 evenly spaced colors, using an ordered 8x8 dithering pattern.
 // With a grayscale input, this happens to match the eInk palette perfectly ;).
 // If the input is not grayscale, and the output fb is not grayscale either,
@@ -126,7 +128,8 @@ LVImageScaledDrawCallback::LVImageScaledDrawCallback(LVBaseDrawBuf* dstbuf, LVIm
         , dither(dith)
         , invert(inv)
         , smoothscale(smooth)
-        , decoded(0) {
+        , decoded(0)
+        , isTranslucent(false) {
     src_dx = img->GetWidth();
     src_dy = img->GetHeight();
     const CR9PatchInfo* np = img->GetNinePatchInfo();
@@ -136,13 +139,23 @@ LVImageScaledDrawCallback::LVImageScaledDrawCallback(LVBaseDrawBuf* dstbuf, LVIm
         isNinePatch = true;
         ninePatch = np->frame;
     }
-    // The whole picture has to be in memory for it
-    if (smoothscale && (lInt64)src_dx * src_dy > MAX_SMOOTH_PIXELS)
+    // The parts of such a picture are scaled each in its own way
+    if (isNinePatch || src_dx <= 0 || src_dy <= 0 || dst_dx <= 0 || dst_dy <= 0)
         smoothscale = false;
     // If smoothscaling was requested, but no scaling was needed, disable the post-processing pass
     if (smoothscale && src_dx == dst_dx && src_dy == dst_dy) {
         smoothscale = false;
         //fprintf( stderr, "Disabling smoothscale because no scaling was needed (%dx%d -> %dx%d)\n", src_dx, src_dy, dst_dx, dst_dy );
+    }
+    if (smoothscale) {
+        if (dst_dx <= src_dx && dst_dy <= src_dy) {
+            reducer.reset(new LVImageReducer(src_dx, src_dy, dst_dx, dst_dy));
+        } else {
+            // The whole picture has to be in memory for it. Empty, because a damaged one may end early
+            if ((lInt64)src_dx * src_dy <= MAX_SMOOTH_PIXELS)
+                decoded = new (std::nothrow) lUInt8[(size_t)src_dy * src_dx * 4]();
+            smoothscale = decoded != nullptr;
+        }
     }
     if (src_dx != dst_dx || isNinePatch) {
         if (isNinePatch)
@@ -155,11 +168,6 @@ LVImageScaledDrawCallback::LVImageScaledDrawCallback(LVBaseDrawBuf* dstbuf, LVIm
             ymap = GenNinePatchMap(src_dy, dst_dy, ninePatch.top, ninePatch.bottom);
         else if (!smoothscale)
             ymap = GenMap(src_dy, dst_dy);
-    }
-    // If we have a smoothscale post-processing pass, we'll need to build a buffer of the *full* decoded image.
-    if (smoothscale) {
-        // Byte-sized buffer, we're 32bpp, so, 4 bytes per pixel. Empty, because a damaged picture may end early.
-        decoded = new lUInt8[src_dy * (src_dx * 4)]();
     }
 }
 
@@ -181,16 +189,36 @@ bool LVImageScaledDrawCallback::OnLineDecoded(LVImageSource*, int y, lUInt32* da
         if (y == 0 || y == src_dy - 1) // ignore first and last lines
             return true;
     }
+    if (reducer) {
+        while (reducer->add(y, data)) {
+            const int yy = reducer->lineY();
+            if (!DrawLines(yy, yy + 1, reducer->line()))
+                return false;
+        }
+        return true;
+    }
     // Defer everything to the post-process pass for smooth scaling, we just have to store the line in our decoded buffer
     if (smoothscale) {
+        if (y < 0 || y >= src_dy)
+            return true;
         //fprintf( stderr, "Smoothscale l_%d pass\n", y );
-        memcpy(decoded + (y * (src_dx * 4)), data, (src_dx * 4));
+        lUInt32* line = (lUInt32*)(decoded + ((size_t)y * src_dx * 4));
+        memcpy(line, data, (size_t)src_dx * 4);
+        for (int x = 0; x < src_dx; x++) {
+            // What can't be seen has a colour too, and that must not be mixed with the others
+            const lUInt32 opacity = 255 - (line[x] >> 24);
+            if (opacity == 255)
+                continue;
+            isTranslucent = true;
+            const lUInt32 r = ((line[x] >> 16) & 0xFF) * opacity / 255;
+            const lUInt32 g = ((line[x] >> 8) & 0xFF) * opacity / 255;
+            const lUInt32 b = (line[x] & 0xFF) * opacity / 255;
+            line[x] = (line[x] & 0xFF000000) | (r << 16) | (g << 8) | b;
+        }
         return true;
     }
     int yy = -1;
     int yy2 = -1;
-    const lUInt32 rgba_invert = invert ? 0x00FFFFFF : 0;
-    const lUInt8 gray_invert = invert ? 0xFF : 0;
     if (ymap) {
         for (int i = 0; i < dst_dy; i++) {
             if (ymap[i] == y) {
@@ -218,6 +246,12 @@ bool LVImageScaledDrawCallback::OnLineDecoded(LVImageSource*, int y, lUInt32* da
     //            if ( yy2 > dst_dy )
     //                yy2 = dst_dy;
     //        }
+    return DrawLines(yy, yy2, data);
+}
+
+bool LVImageScaledDrawCallback::DrawLines(int yy, int yy2, const lUInt32* data) {
+    const lUInt32 rgba_invert = invert ? 0x00FFFFFF : 0;
+    const lUInt8 gray_invert = invert ? 0xFF : 0;
     lvRect clip;
     dst->GetClipRect(&clip);
     for (; yy < yy2; yy++) {
@@ -446,7 +480,12 @@ bool LVImageScaledDrawCallback::OnLineDecoded(LVImageSource*, int y, lUInt32* da
     return true;
 }
 
-void LVImageScaledDrawCallback::OnEndDecode(LVImageSource* obj, bool) {
+void LVImageScaledDrawCallback::OnEndDecode(LVImageSource*, bool) {
+    if (reducer) {
+        if (reducer->finish())
+            DrawLines(reducer->lineY(), reducer->lineY() + 1, reducer->line());
+        return;
+    }
     // If we're not smooth scaling, we're done!
     if (!smoothscale) {
         return;
@@ -463,11 +502,18 @@ void LVImageScaledDrawCallback::OnEndDecode(LVImageSource* obj, bool) {
         return;
     }
 
-    // Process as usual, with a bit of a hack to avoid code duplication...
-    smoothscale = false;
     for (int y = 0; y < dst_dy; y++) {
-        lUInt8* row = sdata + (y * (dst_dx * 4));
-        this->OnLineDecoded(obj, y, (lUInt32*)row);
+        lUInt32* row = (lUInt32*)(sdata + ((size_t)y * dst_dx * 4));
+        for (int x = 0; isTranslucent && x < dst_dx; x++) {
+            const lUInt32 opacity = 255 - (row[x] >> 24);
+            if (opacity == 255 || opacity == 0)
+                continue;
+            const lUInt32 r = ((row[x] >> 16) & 0xFF) * 255 / opacity;
+            const lUInt32 g = ((row[x] >> 8) & 0xFF) * 255 / opacity;
+            const lUInt32 b = (row[x] & 0xFF) * 255 / opacity;
+            row[x] = (row[x] & 0xFF000000) | ((r > 255 ? 255 : r) << 16) | ((g > 255 ? 255 : g) << 8) | (b > 255 ? 255 : b);
+        }
+        DrawLines(y, y + 1, row);
     }
 
     // This prints the unscaled decoded buffer, for debugging purposes ;).

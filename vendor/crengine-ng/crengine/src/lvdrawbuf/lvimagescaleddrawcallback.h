@@ -25,6 +25,9 @@
 #include <lvbasedrawbuf.h>
 
 #include "../lvimg/lvimagedecodercallback.h"
+#include "lvimagereducer.h"
+
+#include <memory>
 
 class LVImageScaledDrawCallback: public LVImageDecoderCallback
 {
@@ -42,8 +45,13 @@ private:
     bool dither;
     bool invert;
     bool smoothscale;
+    // For making it smaller
+    std::unique_ptr<LVImageReducer> reducer;
+    // For making it larger: all of the picture, with its colours multiplied by their opacity
     lUInt8* decoded;
+    bool isTranslucent;
     bool isNinePatch;
+    bool DrawLines(int yy, int yy2, const lUInt32* data);
 public:
     static int* GenMap(int src_len, int dst_len);
     static int* GenNinePatchMap(int src_len, int dst_len, int frame1, int frame2);

@@ -36,6 +36,7 @@
 #include <lvrend.h>
 #include <lvtextfm.h>
 #include <lvimg.h>
+#include <lvcolordrawbuf.h>
 #include <fb2def.h>
 #include <ldomnode.h>
 #include <ldomdocument.h>
@@ -8909,6 +8910,8 @@ void DrawBorder(ldomNode* enode, LVDrawBuf& drawbuf, int x0, int y0, int doc_x, 
         }
     }
 }
+static const lInt64 MAX_SCALED_TILE_PIXELS = 8 * 1000 * 1000;
+
 void DrawBackgroundImage(ldomNode* enode, LVDrawBuf& drawbuf, int x0, int y0, int doc_x, int doc_y, int width, int height) {
     // (The provided width and height gives the area we have to draw the background image on)
     css_style_ref_t style = enode->getStyle();
@@ -8976,11 +8979,8 @@ void DrawBackgroundImage(ldomNode* enode, LVDrawBuf& drawbuf, int x0, int y0, in
                     // width or height computed to 0: nothing to draw
                     return;
                 }
-                if (new_w != img_w || new_h != img_h) {
-                    img = LVCreateStretchFilledTransform(img, new_w, new_h, IMG_TRANSFORM_STRETCH, IMG_TRANSFORM_STRETCH, 0, 0);
-                    img_w = new_w;
-                    img_h = new_h;
-                }
+                img_w = new_w;
+                img_h = new_h;
             }
 
             // We can use some crengine facilities for background repetition and position,
@@ -9091,8 +9091,23 @@ void DrawBackgroundImage(ldomNode* enode, LVDrawBuf& drawbuf, int x0, int y0, in
               colorspace/depth, ensure alpha/transparency, and will be converted only
               at the end to the final drawbuf bit depth.
             */
-            LVImageSourceRef transformed = LVCreateStretchFilledTransform(img, transform_w, transform_h,
-                                                                          hori_transform, vert_transform, transform_x, transform_y);
+            // If it isn't repeated, the drawbuf scales it, as any other picture
+            LVImageSourceRef transformed = img;
+            if (hori_transform == IMG_TRANSFORM_TILE || vert_transform == IMG_TRANSFORM_TILE) {
+                if (img_w != img->GetWidth() || img_h != img->GetHeight()) {
+                    if ((lInt64)img_w * img_h <= MAX_SCALED_TILE_PIXELS) {
+                        LVColorDrawBuf* tile = new LVColorDrawBuf(img_w, img_h, 32);
+                        tile->Clear(0xFF000000); // transparent
+                        tile->setSmoothScalingImages(true);
+                        tile->Draw(img, 0, 0, img_w, img_h, false);
+                        img = LVCreateDrawBufImageSource(tile, true);
+                    } else {
+                        img = LVCreateStretchFilledTransform(img, img_w, img_h, IMG_TRANSFORM_STRETCH, IMG_TRANSFORM_STRETCH, 0, 0);
+                    }
+                }
+                transformed = LVCreateStretchFilledTransform(img, transform_w, transform_h,
+                                                             hori_transform, vert_transform, transform_x, transform_y);
+            }
             // We use the DrawBuf clip facility to ensure we don't draw outside this node fmt
             lvRect orig_clip;
             drawbuf.GetClipRect(&orig_clip); // Backup the original one

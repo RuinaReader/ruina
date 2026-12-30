@@ -100,6 +100,7 @@ set(CRENGINE_NG_SOURCES
     src/lvdrawbuf/lvgraydrawbuf.cpp
     src/lvdrawbuf/lvcolordrawbuf.cpp
     src/lvdrawbuf/lvinkmeasurementdrawbuf.cpp
+    src/lvdrawbuf/lvimagereducer.cpp
     src/lvdrawbuf/lvimagescaleddrawcallback.cpp
     src/lvdrawbuf/lvdrawbuf_utils.cpp
     src/lvtinydom/lvtinydomutils.cpp

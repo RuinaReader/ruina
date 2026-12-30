@@ -248,10 +248,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPage_1native(
   if (drawbuf == nullptr)
     return;
   if (!wrapper->isPdfDocumentOpened()) {
-#ifndef ANDROID
-    // Large pixels show it when some of a picture are left out. Not for slow devices: it takes time with each page
+    // Otherwise pixels of a picture are left out, or shown twice
     drawbuf->setSmoothScalingImages(true);
-#endif
     docview->Draw(*drawbuf, false);
     return;
   }
@@ -974,8 +972,9 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelection_1native(
       startHandleDocPos_y.set(startHandle.y);
       endHandleDocPos_x.set(endHandle.x);
       endHandleDocPos_y.set(endHandle.y);
-      docView->docToWindowPoint(startHandle);
-      docView->docToWindowPoint(endHandle);
+      // At the bottom of their lines. That of the last line would belong to the next page otherwise
+      docView->docToWindowPoint(startHandle, true);
+      docView->docToWindowPoint(endHandle, true);
       startHandleWndPos_x.set(startHandle.x);
       startHandleWndPos_y.set(startHandle.y);
       endHandleWndPos_x.set(endHandle.x);
@@ -1075,7 +1074,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_docToWindowPoint_1native(
   CRIntField point_x(pointAcc, "x");
   CRIntField point_y(pointAcc, "y");
   lvPoint point(point_x.get(), point_y.get());
-  docView->docToWindowPoint(point);
+  docView->docToWindowPoint(point, true);
   point_x.set(point.x);
   point_y.set(point.y);
   return JNI_TRUE;

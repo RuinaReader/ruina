@@ -114,6 +114,7 @@ set(SRC_LIST
     tests_damaged_files.cpp
     tests_archive_entry.cpp
     tests_statusbar.cpp
+    tests_images.cpp
 )
 
 set(CRE_NG)
