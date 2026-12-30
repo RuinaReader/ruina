@@ -90,7 +90,7 @@ object BookLooks {
 
     // A few kilobytes for each book; working them out costs more than keeping them
     private val extras = MemoryCache<String, Extras>(600)
-    private val ready = MemoryCache<String, BookLook>(24 shl 20) { it.cover.memorySize }
+    private val ready = MemoryCache<String, BookLook>(16 shl 20) { it.cover.memorySize + it.edge.memorySize }
 
     // While the shelf is scrolled the other cores are needed for scrolling
     private val worker = Dispatchers.Default.limitedParallelism(1)
@@ -109,14 +109,17 @@ object BookLooks {
         cached(book, width)?.let { return it }
         if (book.fileInfo.pathNameWA == null) return null
         val height = width * 3 / 2
-        val picture = covers.load(book, width, height)
+        val bookKey = key(book)
+        val known = extras[bookKey]
+        val picture = if (known?.isBound == true) null else covers.load(book, width, height)
         return withContext(worker) {
-            val known = extras[key(book)]
             val isBound = known?.isBound
                 ?: (picture == null || ClothBinding.isPlaceholder(picture, bookCoverFallbackBackgroundArgb(book)))
+            // Don't keep the discarded placeholder bitmap in BookCovers once replaced by a cloth binding
+            if (isBound && picture != null) covers.evict(book, width, height)
             val cover = if (isBound) binding(book, width, height) else picture ?: return@withContext null
-            val more = known ?: BookColors.of(cover).let { Extras(isBound, edgeOf(it), it) }.also { extras[key(book)] = it }
-            BookLook(cover, more.edge, more.colors).also { ready["${key(book)}|$width"] = it }
+            val more = known ?: BookColors.of(cover).let { Extras(isBound, edgeOf(it), it) }.also { extras[bookKey] = it }
+            BookLook(cover, more.edge, more.colors).also { ready["$bookKey|$width"] = it }
         }
     }
 

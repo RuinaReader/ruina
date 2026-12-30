@@ -38,6 +38,9 @@ class MemoryCache<K : Any, V : Any>(private val limit: Int, private val sizeOf: 
     }
 
     @Synchronized
+    fun remove(key: K): V? = values.remove(key)?.also { size -= sizeOf(it) }
+
+    @Synchronized
     fun clear() {
         values.clear()
         size = 0

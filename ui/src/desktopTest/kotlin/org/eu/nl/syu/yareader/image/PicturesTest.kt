@@ -20,7 +20,9 @@ package org.eu.nl.syu.yareader.image
 
 import androidx.compose.ui.graphics.ImageBitmap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PicturesTest {
@@ -61,5 +63,21 @@ class PicturesTest {
         assertEquals(listOf("1234", null, "1234"), listOf(memory["a"], memory["b"], memory["c"]))
         memory["a"] = "12345678"
         assertEquals(listOf("12345678", null), listOf(memory["a"], memory["c"]))
+        assertEquals("12345678", memory.remove("a"))
+        assertNull(memory["a"])
+        memory["d"] = "1234567890"
+        assertEquals("1234567890", memory["d"])
+    }
+
+    @Test
+    fun ownedBufferReleasesItsMemoryWhenClosed() {
+        val target = BufferTarget.owned(2, 1)!!
+        assertFalse(target.isClosed)
+        target.pixels.put(byteArrayOf(1, 2, 3, -1, 0, 0, 0, 0))
+        val picture = target.toImageBitmap()
+        assertEquals(0xFF010203.toInt(), picture.colorAt(0, 0))
+        assertTrue("toImageBitmap closes owned buffers", target.isClosed)
+        // Safe to call twice.
+        target.close()
     }
 }

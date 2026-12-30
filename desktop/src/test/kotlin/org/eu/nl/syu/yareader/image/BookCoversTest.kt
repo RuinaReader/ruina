@@ -122,6 +122,12 @@ class BookCoversTest {
         val look = BookLooks.load(book, covers, 100)!!
         assertEquals(100 to 150, look.cover.width to look.cover.height)
         assertFalse(ClothBinding.isPlaceholder(look.cover, color))
+        val before = questions.get()
+        val wider = BookLooks.load(book, covers, 120)!!
+        assertEquals(120 to 180, wider.cover.width to wider.cover.height)
+        assertEquals("known bound book does not re-query cover store", before, questions.get())
+        covers.load(book, 100, 150)
+        assertTrue("discarded placeholder was evicted from cover cache", questions.get() > before)
         System.getenv("RUINA_LOOK")?.let { folder ->
             File(folder, "letter.png").writeBytes(covers.load(book, 300, 450)!!.encodePng()!!)
             File(folder, "binding.png").writeBytes(BookLooks.bound(book, 300).cover.encodePng()!!)

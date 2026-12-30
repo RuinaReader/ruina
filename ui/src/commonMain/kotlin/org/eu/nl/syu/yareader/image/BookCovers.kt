@@ -90,6 +90,11 @@ class BookCovers(
         }
     }
 
+    /** Drops a cover from memory, e.g. a placeholder replaced by a cloth binding. */
+    fun evict(book: BookInfo, width: Int, height: Int) {
+        ready.remove(key(book, width, height))
+    }
+
     /** Loads the covers of the first books before they are needed. */
     fun warmUp(books: Collection<BookInfo>, width: Int, height: Int, count: Int = 24) {
         if (width <= 0 || height <= 0) return
@@ -102,7 +107,13 @@ class BookCovers(
     private suspend fun loadData(book: BookInfo, width: Int, height: Int): ByteArray? {
         library.awaitBookCoverData(book)?.let { return it }
         val own = BackgroundThread.await { readCover(book, width, height) }
-        val data = own ?: letterCover(book, width, height).encodePng()
+        val data = own ?: letterCover(book, width, height).let { fallback ->
+            try {
+                fallback.encodePng()
+            } finally {
+                fallback.release()
+            }
+        }
         // Its own cover may be found when the card or drive is there again
         val isFinal = own != null || book.fileInfo.address?.let { storage.find(it) } != FileState.NO_ACCESS
         if (data != null && isFinal) library.withLibrary { it.saveBookCoverData(book, data) }
@@ -113,7 +124,13 @@ class BookCovers(
         val address = book.fileInfo.address ?: return null
         return storage.read(address) { file ->
             engine.getBookCoverData(file, address) ?: if (file.name.endsWith(".pdf", ignoreCase = true) && engine.isPdfSupportEnabled())
-                engine.drawPdfCover(file.forEngine(), file.name, width, height, pictureAllocator)?.toImageBitmap()?.encodePng()
+                engine.drawPdfCover(file.forEngine(), file.name, width, height, pictureAllocator)?.toImageBitmap()?.let { pdf ->
+                    try {
+                        pdf.encodePng()
+                    } finally {
+                        pdf.release()
+                    }
+                }
             else null
         }
     }
@@ -137,7 +154,7 @@ class BookCovers(
         private val loader = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val requests = HashMap<String, Deferred<ImageBitmap?>>()
         private val ready = MemoryCache<String, ImageBitmap>(
-            (Runtime.getRuntime().maxMemory() / 16).coerceIn(2L shl 20, 64L shl 20).toInt()
+            (Runtime.getRuntime().maxMemory() / 32).coerceIn(2L shl 20, 16L shl 20).toInt()
         ) { it.memorySize }
 
         fun clearMemory() = ready.clear()
