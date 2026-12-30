@@ -110,6 +110,7 @@ import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
+import org.eu.nl.syu.yareader.ui.components.book.BackButtonGround
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
@@ -130,6 +131,9 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.stringResource
 
 private val overviewLog = SRLog.create("BookOverview")
+
+/** Longer lines of text are hard to follow. */
+private val TEXT_WIDTH = 720.dp
 
 @Composable
 fun BookOverviewScreen(
@@ -208,6 +212,7 @@ fun BookOverviewScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // Lines as long as a large window is wide can't be read
             val side = if (isWide) max(40.dp, (maxWidth - 1000.dp) / 2) else 20.dp
+            val textEnd = max(side, maxWidth - side - TEXT_WIDTH)
             val state = rememberLazyListState()
             LazyColumn(
                 state = state,
@@ -265,14 +270,14 @@ fun BookOverviewScreen(
                         }
                     }
                 }
-                item { BookDescription(book.description.orEmpty(), Modifier.padding(start = side, end = side, top = 28.dp)) }
+                item { BookDescription(book.description.orEmpty(), Modifier.padding(start = side, end = textEnd, top = 28.dp)) }
                 val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
                 if (genres.isNotEmpty()) {
                     item { BookGenres(genres, Modifier.padding(start = side, end = side, top = 20.dp)) }
                 }
                 if (quote.isNotEmpty()) {
                     item {
-                        Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
+                        Column(modifier = Modifier.padding(start = side, end = textEnd, top = 28.dp)) {
                             BookSectionTitle(stringResource(Res.string.book_where_you_stopped))
                             Text(
                                 text = quote,
@@ -298,6 +303,7 @@ fun BookOverviewScreen(
             }
             PageScrollbar(state)
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+            BackButtonGround(showIncognitoStrip) { state.firstVisibleItemIndex > 0 }
             BackButton(onClose, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
             IncognitoButton(Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp))
         }

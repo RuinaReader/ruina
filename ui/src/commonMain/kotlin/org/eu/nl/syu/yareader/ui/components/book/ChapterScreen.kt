@@ -217,6 +217,20 @@ fun StatusBarGround(isScrolled: () -> Boolean) {
     Box(modifier = Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).drawBehind { drawRect(ground, alpha = shown) })
 }
 
+/** A ground for [BackButton] where the page is scrolled below it: what is read there would be cut by the button. */
+@Composable
+fun BackButtonGround(showIncognitoStrip: Boolean, isScrolled: () -> Boolean) {
+    val ground = MaterialTheme.colorScheme.background
+    val clock = if (showIncognitoStrip) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val shown by animateFloatAsState(if (isScrolled()) 1f else 0f, label = "way back")
+    Spacer(
+        modifier = Modifier.fillMaxWidth().height(clock + HEAD_HEIGHT + 12.dp).drawBehind {
+            val head = (clock + HEAD_HEIGHT).toPx()
+            if (shown > 0f) drawRect(Brush.verticalGradient(0f to ground, head / size.height to ground, 1f to ground.copy(alpha = 0f)), alpha = shown)
+        }
+    )
+}
+
 /** The way back, on top of whatever a screen begins with. */
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) =

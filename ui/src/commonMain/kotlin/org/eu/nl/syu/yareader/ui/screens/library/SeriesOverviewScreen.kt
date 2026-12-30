@@ -87,6 +87,7 @@ import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
+import org.eu.nl.syu.yareader.ui.components.book.BackButtonGround
 import org.eu.nl.syu.yareader.ui.components.book.CoverButton
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.book.MISSING_COVER_ALPHA
@@ -198,6 +199,7 @@ fun SeriesOverviewScreen(
             }
             PageScrollbar(state)
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+            BackButtonGround(showIncognitoStrip) { state.firstVisibleItemIndex > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
             Row(
                 modifier = Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp),
