@@ -279,6 +279,10 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
         }
     }
 
+    /** What was asked for later may be there earlier. It must not be replaced: what is shown is also what gets deleted. */
+    private fun isStillAsked(query: String, sort: BooksSorting, filter: BookFilters) =
+        query == _searchQuery.value && sort == _sorting.value && filter == _filters.value
+
     fun loadCatalogBooks() {
         val query = _searchQuery.value
         val sort = _sorting.value
@@ -292,7 +296,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
                 } else {
                     dbServiceAccessor.awaitBookList(sort, filter)
                 }
-                _catalogBooks.value = books
+                if (isStillAsked(query, sort, filter)) _catalogBooks.value = books
             } finally {
                 _isLoading.value = false
             }
@@ -382,7 +386,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
 
                 _recentBooks.value = recentBooks
                 _seriesIcons.value = seriesIcons
-                _catalogBooks.value = catalogBooks
+                if (isStillAsked(query, sort, filter)) _catalogBooks.value = catalogBooks
                 _allBooks.value = allBooks
                 // The books don't have to wait for this
                 _seriesSuggestions.value = app.seriesSuggestions.find(allBooks)
