@@ -90,9 +90,14 @@ import kotlin.math.sin
 /** What two devices are to each other. */
 internal enum class Tie { Same, Behind, Disagree }
 
-/** They are drawn as what they are. */
-internal enum class DeviceKind(val size: DpSize, val round: Dp, val mark: Dp) {
-    Phone(DpSize(46.dp, 78.dp), 11.dp, 60.dp), Tablet(DpSize(66.dp, 84.dp), 9.dp, 86.dp), Laptop(DpSize(82.dp, 54.dp), 5.dp, 62.dp), Computer(DpSize(88.dp, 58.dp), 5.dp, 64.dp);
+/**
+ * They are drawn as what they are.
+ *
+ * @property foot how far what the screen stands on reaches below it.
+ */
+internal enum class DeviceKind(val size: DpSize, val round: Dp, val mark: Dp, val foot: Dp = 0.dp) {
+    Phone(DpSize(46.dp, 78.dp), 11.dp, 60.dp), Tablet(DpSize(66.dp, 84.dp), 9.dp, 86.dp),
+    Laptop(DpSize(82.dp, 54.dp), 5.dp, 62.dp, foot = 6.dp), Computer(DpSize(88.dp, 58.dp), 5.dp, 64.dp, foot = 13.dp);
 
     companion object {
         /** What the devices call themselves. Older versions knew only phones and tablets. */
@@ -137,8 +142,8 @@ internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie
             if (there > 0) WalkingBook(places[if (passed.isToHere) there else 0], places[if (passed.isToHere) 0 else there]) { walked.value }
         }
         devices.forEachIndexed { i, device ->
-            // In a triangle the text of the one on top would be in the way of the lines
-            val isBeside = devices.size == 3 && i == 0
+            // Below it, the text of the one on top would be in the way of the lines
+            val isBeside = devices.size >= 3 && i == 0
             DeviceShape(device, Modifier.offset(places[i].x - ICON / 2, places[i].y - ICON / 2).size(ICON).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { onOpen(device.id) }.semantics { contentDescription = "${device.name}, ${device.note}" })
             DeviceText(
                 device, if (isBeside) TextAlign.Start else TextAlign.Center,
@@ -185,12 +190,13 @@ private fun DrawScope.drawTie(
 ) {
     val length = hypot(to.x - from.x, to.y - from.y)
     // How far the line stays away from the middle of a device, so that it begins at the same distance from every edge
-    fun edge(device: MappedDevice): Float {
+    fun edge(device: MappedDevice, isAbove: Boolean): Float {
         val size = device.kind.size
-        return length * minOf((size.width / 2 + GAP).toPx() / abs(to.x - from.x), (size.height / 2 + GAP / 4).toPx() / abs(to.y - from.y))
+        val foot = if (isAbove) device.kind.foot else 0.dp
+        return length * minOf((size.width / 2 + GAP).toPx() / abs(to.x - from.x), (size.height / 2 + foot + GAP / 2).toPx() / abs(to.y - from.y))
     }
-    val cut = edge(one)
-    val cutThere = edge(other)
+    val cut = edge(one, isAbove = to.y > from.y)
+    val cutThere = edge(other, isAbove = from.y > to.y)
     if (length <= cut + cutThere) return
     fun at(distance: Float) = from + (to - from) * (distance / length)
     val start = at(cut)

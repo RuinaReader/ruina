@@ -134,7 +134,7 @@ fun DeviceSyncSettings(
                         tie = { a, b -> tieOf(state, a, b) },
                         onOpen = { opened = it }
                     )
-                    StatusCard(state, others, onShowQuestions)
+                    StatusCard(state, others, BookMode.of(properties.getProperty(PropNames.App.SYNC_BOOKS)), onShowQuestions)
                     val add = Choice(stringResource(Res.string.direct_add_another), MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, icon = Icons.Outlined.QrCodeScanner, onClick = onConnect)
                     ChoiceLine(*listOfNotNull(add.takeIf { DeviceSync.current.direct.isPossible }, options).toTypedArray())
                 }
@@ -182,12 +182,15 @@ private fun OtherDevice.note(): String = when (link) {
 
 /** Whether all have the same, and if not, what to do about it. */
 @Composable
-private fun StatusCard(state: DeviceSync.State, others: List<OtherDevice>, onShowQuestions: () -> Unit) {
+private fun StatusCard(state: DeviceSync.State, others: List<OtherDevice>, mode: BookMode, onShowQuestions: () -> Unit) {
     val problem = state.problem
     val questions = state.questions
     val behind = others.filter { tieOf(state, state.id, it.id) == Tie.Behind }
     val tooNew = others.firstOrNull { it.isTooNew }
     val coming by DeviceSync.current.direct.coming.collectAsState()
+    // As after a new device was connected: they agree about every book, but one of them has none
+    val withBooks = others.firstOrNull { it.link != null && it.books.both == 0 && it.books.onlyHere == 0 && it.books.onlyThere.isNotEmpty() }
+    val withoutBooks = others.firstOrNull { it.link != null && it.books.both == 0 && it.books.onlyHere > 0 && it.books.onlyThere.isEmpty() }
     val (title, text) = when {
         problem != null -> stringResource(Res.string.sync_status_problem) to stringResource(problemText(problem))
         questions.size == 1 -> (questions[0].title ?: stringResource(Res.string.untitled)) to differenceText(questions[0])
@@ -207,6 +210,15 @@ private fun StatusCard(state: DeviceSync.State, others: List<OtherDevice>, onSho
                     else -> Res.string.device_sync_behind_other
                 }
             )
+        withBooks != null || withoutBooks != null ->
+            (if (withBooks != null) stringResource(Res.string.device_sync_none_here) else stringResource(Res.string.device_sync_none_there, withoutBooks!!.name)) to
+                stringResource(
+                    when (mode) {
+                        BookMode.Always -> Res.string.device_sync_none_always
+                        BookMode.OnWifi -> Res.string.device_sync_none_wifi
+                        BookMode.Chosen -> Res.string.device_sync_none_chosen
+                    }
+                )
         else -> others.minOf { it.books.both }.let {
             stringResource(Res.string.device_sync_same) to
                 pluralStringResource(if (others.size == 1) Res.plurals.device_sync_same_books else Res.plurals.device_sync_same_books_all, it, it)
