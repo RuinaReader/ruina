@@ -65,6 +65,7 @@ import org.eu.nl.syu.yareader.library.EditedPositions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.StatusBarItem
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
@@ -82,6 +83,8 @@ import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import org.jetbrains.skia.Graphics
+import kotlin.math.roundToInt
 
 /** Reads books in the window. Everything is for its thread. */
 class DesktopReader(
@@ -153,7 +156,8 @@ class DesktopReader(
         model.loadingBookLook.value = shown?.first
         followed?.cancel()
         followed = scope.launch {
-            val look = shown?.first ?: withTimeoutOrNull(COVER_MILLIS) { BookLooks.load(book, covers(), COVER_WIDTH) } ?: BookLooks.bound(book, COVER_WIDTH)
+            val coverWidth = (COVER_WIDTH_DP * program.screen.scale).roundToInt().coerceIn(COVER_WIDTH_DP, COVER_WIDTH)
+            val look = shown?.first ?: withTimeoutOrNull(COVER_MILLIS) { BookLooks.load(book, covers(), coverWidth) } ?: BookLooks.bound(book, coverWidth)
             model.loadingBookLook.value = look
             follow(
                 opening.playBook(
@@ -231,6 +235,7 @@ class DesktopReader(
         leftAt = Utils.uptime()
         model.resetPanelTokens()
         book.close()
+        Graphics.purgeResourceCache()
     }
 
     /** Saves the place of the user. The thread of the engine still has to do it when this returns. */
@@ -301,7 +306,11 @@ class DesktopReader(
         val settings = screens.settings
         LaunchedEffect(settings) { book.useSettings(settings) }
         LaunchedEffect(isWindowInFront) { book.setInFront(isWindowInFront) }
-        LaunchedEffect(book) {
+        val statusBar = StatusBarLayout.from(settings::getProperty).takeIf { settings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0 }
+        val pageHasClock = statusBar != null && StatusBarItem.CLOCK in statusBar
+        LaunchedEffect(book, isWindowInFront, pageHasClock) {
+            if (!isWindowInFront || !pageHasClock) return@LaunchedEffect
+            book.session.checkTime()
             while (true) {
                 delay(60_000 - System.currentTimeMillis() % 60_000)
                 book.session.checkTime()
@@ -357,7 +366,7 @@ class DesktopReader(
                 onBookmarkGoBack = { session.goThroughHistory(isBack = true) },
                 pageColor = paper,
                 inkColor = Color(settings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()),
-                statusBar = StatusBarLayout.from(settings::getProperty).takeIf { settings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0 },
+                statusBar = statusBar,
                 onRequestTocSnapshot = panels::contents,
                 onLoadChapters = panels::chapters,
                 onLoadPosition = panels::position,
@@ -409,7 +418,8 @@ class DesktopReader(
         /** By which tests find the page. */
         const val PAGE = "page"
 
-        /** Of a cover that isn't on display, in pixels. */
+        /** Of a cover that isn't on display, in dp and max pixels. */
+        private const val COVER_WIDTH_DP = 330
         private const val COVER_WIDTH = 660
         private const val COVER_MILLIS = 250L
         private const val FILE_MILLIS = 8000L

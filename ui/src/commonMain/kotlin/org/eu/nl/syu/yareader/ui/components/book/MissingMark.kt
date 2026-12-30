@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
@@ -98,6 +101,10 @@ fun rememberMissingMark(isMissing: Boolean): MissingMark? {
     val disc = MaterialTheme.colorScheme.surfaceContainerHighest
     val ink = MaterialTheme.colorScheme.primary
     val mark = remember(disc, ink) { MissingMark(AppServices.current.printedText, disc, ink) }
-    LaunchedEffect(mark) { if (AppServices.current.areAnimationsOn) mark.live() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(mark, lifecycle) {
+        if (!AppServices.current.areAnimationsOn) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { mark.live() }
+    }
     return mark
 }

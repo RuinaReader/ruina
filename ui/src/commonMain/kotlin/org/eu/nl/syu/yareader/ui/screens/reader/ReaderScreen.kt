@@ -94,6 +94,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -828,16 +831,20 @@ fun ReaderScreen(
         topBar = {
             if (!isFullscreen) {
                 val incognito = LocalIncognito.current
+                val showTopClock = statusBar?.contains(StatusBarItem.CLOCK) != true
                 var currentTime by remember { mutableStateOf("") }
                 val batteryState = readerViewModel.batteryState.value
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-                // Update time every minute
-                LaunchedEffect(Unit) {
-                    val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
-                    currentTime = formatter.format(Date())
-                    while (true) {
-                        kotlinx.coroutines.delay(60_000)
-                        currentTime = formatter.format(Date())
+                // Only run the minute clock when it is shown in the top bar and the screen is active
+                LaunchedEffect(showTopClock, lifecycle) {
+                    if (!showTopClock) return@LaunchedEffect
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+                        while (true) {
+                            currentTime = formatter.format(Date())
+                            delay(60_000L - System.currentTimeMillis() % 60_000L)
+                        }
                     }
                 }
 
@@ -862,7 +869,7 @@ fun ReaderScreen(
                     },
                     actions = {
                         // Not if the status bar of the page has them too
-                        if (statusBar?.contains(StatusBarItem.CLOCK) != true && currentTime.isNotEmpty()) {
+                        if (showTopClock && currentTime.isNotEmpty()) {
                             Text(
                                 text = currentTime,
                                 style = MaterialTheme.typography.bodyMedium,

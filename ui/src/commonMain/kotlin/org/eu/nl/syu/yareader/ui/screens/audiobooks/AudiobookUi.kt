@@ -129,7 +129,7 @@ internal fun AudioChapterRow(chapter: AudioChapter, isCurrent: Boolean, isPlayin
 @Composable
 internal fun SoundBars(isPlaying: Boolean, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary
-    if (!isPlaying) {
+    if (!isPlaying || !AppServices.current.areAnimationsOn) {
         Spacer(modifier.size(18.dp).drawBehind { for (i in 0..2) bar(i, .35f, color) })
         return
     }

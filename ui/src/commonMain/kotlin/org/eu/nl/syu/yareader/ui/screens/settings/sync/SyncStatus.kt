@@ -50,6 +50,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.platform.timeAgo
@@ -69,10 +72,24 @@ fun SyncStatus(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     if (!state.isEnabled) return
     val device = state.devices.maxByOrNull { it.updatedAt }
     val hasProblem = state.problem != null
-    val now by produceState(System.currentTimeMillis(), device) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(MINUTE / 2)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val needsClock = !hasProblem && device != null
+    val now by produceState(System.currentTimeMillis(), device, needsClock, lifecycle) {
+        if (!needsClock) return@produceState
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val current = System.currentTimeMillis()
+                value = current
+                val age = (current - device.updatedAt).coerceAtLeast(0L)
+                delay(
+                    when {
+                        age < 2 * MINUTE -> MINUTE / 2
+                        age < 60 * MINUTE -> MINUTE
+                        age < 24 * 60 * MINUTE -> 15 * MINUTE
+                        else -> 60 * MINUTE
+                    }
+                )
+            }
         }
     }
     val text = when {
