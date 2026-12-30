@@ -15,7 +15,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-# Makes ruina-<number>-linux-<processor>.tar.gz and ruina_<number>_<processor>.deb in build/linux-package.
+# Makes ruina-<number>-linux-<processor>.tar.gz and ruina_<number>_<processor>.deb in build/linux-package, and on Arch Linux
+# also ruina-bin-<number>-1-<processor>.pkg.tar.zst.
 #
 #   tools/linux-package/build.sh
 #
@@ -88,7 +89,7 @@ under About, and those of Java in lib/runtime/legal.
 Source code of this version: https://github.com/syulze/ruina/tree/$commit
 TEXT
 
-# ---- The two packages
+# ---- The packages
 
 name="ruina-$number-linux-$processor"
 mv "$out/ruina" "$out/$name"
@@ -121,4 +122,18 @@ Description: E-book reader
 TEXT
 dpkg-deb --root-owner-group -Zxz --build "$deb" "$out/ruina_${number}_$debian.deb" > /dev/null
 rm -r "$deb"
+
+if command -v makepkg > /dev/null; then
+    arch="$out/arch"
+    mkdir "$arch"
+    ln "$out/$name.tar.gz" "$arch/"
+    sum=$(sha256sum "$out/$name.tar.gz" | cut -d' ' -f1)
+    sed "s/@NUMBER@/$number/; s/@PROCESSOR@/$processor/; s/@SUM@/$sum/" "$here/PKGBUILD" > "$arch/PKGBUILD"
+    # The settings of the one who builds it would put it somewhere else, or sign it with their key
+    (cd "$arch" && PKGDEST="$out" SRCDEST="$arch" BUILDDIR="$arch" PKGEXT=.pkg.tar.zst PACKAGER="syulze <git@syu.nl.eu.org>" \
+        makepkg --nodeps --nosign --noconfirm)
+    rm -r "$arch"
+else
+    echo "No package for Arch Linux: makepkg is missing"
+fi
 ls -lh "$out"

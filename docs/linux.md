@@ -10,6 +10,8 @@ It is the same app as on Android, with the mouse and the keys instead of taps. I
 sudo apt install ./ruina_*.deb
 ```
 
+**Arch and what is made from it:** `sudo pacman -U ruina-bin-*.pkg.tar.zst`
+
 **Everything else:** unpack the `.tar.gz` file where Ruina can stay, and run `./add-to-menu.sh` in it. That puts it into the menu of your desktop. `./add-to-menu.sh --remove` takes it out again. If you move the folder, run it once more.
 
 Some parts need a package of your system. Without it, only that part is missing:

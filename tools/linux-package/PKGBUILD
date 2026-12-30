@@ -1,0 +1,32 @@
+# Maintainer: syulze <git@syu.nl.eu.org>
+# The package of Arch Linux and what is made from it, from the .tar.gz beside it. build.sh fills in the first lines.
+pkgname=ruina-bin
+pkgver=@NUMBER@
+pkgrel=1
+arch=(@PROCESSOR@)
+sha256sums=(@SUM@)
+pkgdesc='E-book reader that also plays audiobooks and reads aloud, with sync between your own devices'
+url='https://github.com/syulze/ruina'
+license=(GPL-3.0-or-later)
+depends=(fontconfig gcc-libs glibc libgl libx11 libxext libxi libxrender libxtst)
+optdepends=('mpv: audiobooks'
+            'speech-dispatcher: reading aloud'
+            'xdg-desktop-portal: choosing files'
+            'avahi: finding your devices nearby')
+provides=(ruina)
+conflicts=(ruina)
+options=(!strip !debug)
+source=("ruina-$pkgver-linux-$CARCH.tar.gz")
+
+package() {
+    install -d "$pkgdir"/{opt,usr/bin}
+    cp -r "ruina-$pkgver-linux-$CARCH" "$pkgdir/opt/ruina"
+    cd "$pkgdir/opt/ruina"
+    rm add-to-menu.sh
+    ln -s /opt/ruina/bin/ruina "$pkgdir/usr/bin/ruina"
+    install -Dm644 share/ruina.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 share/ruina.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    install -Dm644 share/README.txt -t "$pkgdir/usr/share/doc/ruina"
+    rm share/ruina.desktop share/ruina.svg share/README.txt
+    chmod -R u=rwX,go=rX "$pkgdir"
+}
