@@ -86,7 +86,7 @@ It needs Fontconfig and OpenGL. For audiobooks it uses libmpv, and speech-dispat
 
 Free software under the GNU General Public License 3 or later, see COPYING. The licenses of what it is made of are in the app
 under About, and those of Java in lib/runtime/legal.
-Source code of this version: https://github.com/syulze/ruina/tree/$commit
+Source code of this version: https://github.com/RuinaReader/ruina/tree/$commit
 TEXT
 
 # ---- The packages
@@ -113,7 +113,7 @@ Maintainer: syulze <git@syu.nl.eu.org>
 Installed-Size: $(du -sk "$deb/opt" | cut -f1)
 Section: text
 Priority: optional
-Homepage: https://github.com/syulze/ruina
+Homepage: https://github.com/RuinaReader/ruina
 Depends: libc6 (>= 2.35), libfontconfig1, libgl1, libgcc-s1, libstdc++6, libx11-6, libxext6, libxi6, libxrender1, libxtst6
 Recommends: libmpv2 | libmpv1, speech-dispatcher, xdg-desktop-portal, avahi-daemon
 Description: E-book reader

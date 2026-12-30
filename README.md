@@ -18,7 +18,7 @@ Ruina is an open-source Android e-book reader built on [crengine-ng](https://git
 
 ## Downloads
 
-Betas are on the [releases page](https://github.com/syulze/ruina/releases). A stable release will follow. Most devices need the `arm64-v8a` file; take `universal` if that one doesn't install.
+Betas are on the [releases page](https://github.com/RuinaReader/ruina/releases). A stable release will follow. Most devices need the `arm64-v8a` file; take `universal` if that one doesn't install.
 
 ## Extensions
 
