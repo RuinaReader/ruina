@@ -92,21 +92,21 @@ class WindowOpening(private val program: DesktopProgram) {
 
     /** For a start that leads to the library. */
     fun playStory() {
-        if (isWanted(isStory = true)) current = Playing(DESK, STORY_PACE) { book, signals -> StoryScene(pictures, book, signals) }
+        if (isWanted(isStory = true)) current = Playing(DESK, STORY_PACE) { book, signals -> StoryScene(loadPictures(), book, signals) }
     }
 
     /** Also once more, because somebody wants to see it: then whatever is set about animations. */
     fun playFirstStart(isReplay: Boolean = false) {
         if (isReplay && isPlaying || !isReplay && !isWanted(isStory = true)) return
         current = Playing(DESK, { ready = true }) { book, signals ->
-            FirstStartScene(pictures, book, signals, Res.readBytes("files/${AppIcon.DEFAULT.bannerFile}").decodeToString())
+            FirstStartScene(loadPictures(), book, signals, Res.readBytes("files/${AppIcon.DEFAULT.bannerFile}").decodeToString())
         }
     }
 
     /** Somebody has to say when the book is ready. @return null if this isn't to be shown */
     fun playBook(book: OpeningBook): Playing? {
         if (!isWanted(isStory = false)) return null
-        return Playing(if (book.isLaunch) DESK else Color.Transparent, {}) { closed, signals -> LastBookScene(pictures, closed, signals, book) }.also { current = it }
+        return Playing(if (book.isLaunch) DESK else Color.Transparent, {}) { closed, signals -> LastBookScene(loadPictures(), closed, signals, book) }.also { current = it }
     }
 
     /** Without its end: there is nothing to open to. */
@@ -212,7 +212,8 @@ class WindowOpening(private val program: DesktopProgram) {
             ready = true
         }
 
-        val pictures by lazy { OpeningPictures(read("cover"), read("shadow")) { read("endpaper") } }
+        // Loaded per scene so the 3+ MB of decoded opening bitmaps are not pinned after startup
+        fun loadPictures() = OpeningPictures(read("cover"), read("shadow")) { read("endpaper") }
 
         fun read(name: String): ImageBitmap {
             val file = WindowOpening::class.java.getResourceAsStream("/startup/startup_$name.webp") ?: throw IOException("no picture $name")

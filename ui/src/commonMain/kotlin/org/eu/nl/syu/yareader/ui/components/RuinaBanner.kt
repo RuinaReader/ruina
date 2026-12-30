@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -92,7 +93,18 @@ fun RuinaBanner(
     var time by remember { mutableFloatStateOf(if (moves) 0f else STILL) }
     var pen by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(icon, width) {
-        if (width > 0) drawing = withContext(Dispatchers.Default) { BannerDrawing(icon.readBanner(), width / WIDTH) }
+        if (width > 0) {
+            val next = withContext(Dispatchers.Default) { BannerDrawing(icon.readBanner(), width / WIDTH) }
+            val previous = drawing
+            drawing = next
+            previous?.release()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            drawing?.release()
+            drawing = null
+        }
     }
     LaunchedEffect(drawing != null, lifecycle) {
         if (drawing == null) return@LaunchedEffect
@@ -256,6 +268,13 @@ private class BannerDrawing(parts: List<List<String>>, private val scale: Float)
         }
         writtenUntil = pen
         old?.release()
+    }
+
+    fun release() {
+        ribbon.release()
+        mark.release()
+        written?.release()
+        written = null
     }
 
     private fun DrawScope.draw(line: Line, path: Path) {

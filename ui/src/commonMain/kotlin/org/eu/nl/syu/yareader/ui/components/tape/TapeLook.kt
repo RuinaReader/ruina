@@ -49,6 +49,7 @@ import org.eu.nl.syu.yareader.image.MemoryCache
 import org.eu.nl.syu.yareader.image.decodeLargePicture
 import org.eu.nl.syu.yareader.image.finish
 import org.eu.nl.syu.yareader.image.memorySize
+import org.eu.nl.syu.yareader.image.release
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.ClothBinding
 import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
@@ -70,7 +71,7 @@ internal class TapeLook(val case: ImageBitmap, val marble: ImageBitmap, val colo
 internal object TapeLooks {
     private val log = SRLog.create("tapelooks")
     private val worker = Dispatchers.Default.limitedParallelism(1)
-    private val ready = MemoryCache<String, TapeLook>(16 shl 20) { it.case.memorySize }
+    private val ready = MemoryCache<String, TapeLook>(16 shl 20) { it.case.memorySize + it.marble.memorySize }
 
     private fun key(book: AudiobookInfo, width: Int) = "${book.id}|${book.coverUri}|${book.title}|${book.artist}|$width"
 
@@ -80,12 +81,23 @@ internal object TapeLooks {
         cached(book, width) ?: run {
             val height = (width / CASE_RATIO).roundToInt()
             val picture = book.coverUri?.let { readPicture(it, height) }
-            val colors = BookColors.of(
-                picture ?: ClothBinding.paint(AppServices.current.printedText, book.title, book.artist.orEmpty(), 60, 90)
-            )
-            val marble = MarbledPaper.paint(colors.marble, colors.seed, 360, 160)
-            val case = ImageBitmap(width, height).apply { draw { drawCase(book, picture, colors) } }.finish()
-            TapeLook(case, marble, colors).also { ready[key(book, width)] = it }
+            try {
+                val colors = if (picture != null) {
+                    BookColors.of(picture)
+                } else {
+                    val sample = ClothBinding.paint(AppServices.current.printedText, book.title, book.artist.orEmpty(), 60, 90)
+                    try {
+                        BookColors.of(sample)
+                    } finally {
+                        sample.release()
+                    }
+                }
+                val marble = MarbledPaper.paint(colors.marble, colors.seed, 360, 160)
+                val case = ImageBitmap(width, height).apply { draw { drawCase(book, picture, colors) } }.finish()
+                TapeLook(case, marble, colors).also { ready[key(book, width)] = it }
+            } finally {
+                picture?.release()
+            }
         }
     }
 
@@ -134,7 +146,12 @@ internal object TapeLooks {
     private fun DrawScope.drawLabel(book: AudiobookInfo, colors: BookColors) {
         val w = size.width
         val h = size.height
-        drawImage(MarbledPaper.paint(colors.marble, colors.seed, 160, 240), dstSize = IntSize(w.toInt(), h.toInt()))
+        val paper = MarbledPaper.paint(colors.marble, colors.seed, 160, 240)
+        try {
+            drawImage(paper, dstSize = IntSize(w.toInt(), h.toInt()))
+        } finally {
+            paper.release()
+        }
         val label = Rect(w * .12f, h * .1f, w * .88f, h * .66f)
         drawRect(Color(0x40000000), label.topLeft + Offset(0f, h * .008f), Size(label.width + w * .008f, label.height + h * .004f))
         drawRect(Color(0xFFF6EFDD), label.topLeft, label.size)

@@ -79,6 +79,7 @@ import org.eu.nl.syu.yareader.ui.resources.app_name
 import org.eu.nl.syu.yareader.ui.resources.window_failed
 import org.eu.nl.syu.yareader.ui.textOf
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.skia.Graphics
 
 /** The window of the program, with everything that has to do with the desktop around it. */
 class MainWindow(private val program: DesktopProgram, private val library: LibraryWindow, private val memory: WindowMemory) {
@@ -87,6 +88,8 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
     /** Returns when the window is closed. */
     @OptIn(ExperimentalComposeUiApi::class)
     fun show() {
+        // Skia keeps up to 32 MB of scaled bitmaps by default, on top of the app's own cover caches
+        Graphics.resourceCacheTotalLimit = SKIA_RESOURCE_CACHE_BYTES
         // Java would end the program in its own way, see ProgramEnd
         application(exitProcessOnExit = false) {
             CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides failures) {
@@ -156,6 +159,11 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
                 state.placement = if (isWanted) WindowPlacement.Fullscreen else beforeFullScreen
             }
         }
+        LaunchedEffect(state) {
+            snapshotFlow { state.isMinimized }.collect { isMinimized ->
+                if (isMinimized) Graphics.purgeResourceCache()
+            }
+        }
         LaunchedEffect(window) {
             DesktopPickers.current = PortalPickers { window.windowHandle }
             program.showWindow = {
@@ -215,6 +223,7 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
 
         // Until then the desktop has put its frame around the window
         const val SETTLE_MILLIS = 700L
+        const val SKIA_RESOURCE_CACHE_BYTES = 8 * 1024 * 1024
     }
 }
 

@@ -157,6 +157,7 @@ class ReaderViewModel : ViewModel() {
         hideBookLoadingJob = viewModelScope.launch {
             delay(220)
             _bookLoadingState.value = ReaderLoadingUiState()
+            loadingBookLook.value = null
             hideBookLoadingJob = null
         }
     }
@@ -180,6 +181,7 @@ class ReaderViewModel : ViewModel() {
         hideBookLoadingJob?.cancel()
         hideBookLoadingJob = null
         _bookLoadingState.value = ReaderLoadingUiState()
+        loadingBookLook.value = null
     }
 
     // ── Fullscreen ──

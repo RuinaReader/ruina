@@ -78,10 +78,10 @@ private fun decode(data: ByteArray): Image? = try {
 }
 
 actual fun ImageBitmap.encodePng(): ByteArray? =
-    Image.makeFromBitmap(asSkiaBitmap()).use { it.encodeToData(EncodedImageFormat.PNG)?.bytes }
+    Image.makeFromBitmap(asSkiaBitmap()).use { it.encodeToData(EncodedImageFormat.PNG)?.use { data -> data.bytes } }
 
 actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray? =
-    Image.makeFromBitmap(asSkiaBitmap()).use { it.encodeToData(EncodedImageFormat.JPEG, quality)?.bytes }
+    Image.makeFromBitmap(asSkiaBitmap()).use { it.encodeToData(EncodedImageFormat.JPEG, quality)?.use { data -> data.bytes } }
 
 /** Enough to be enlarged a few times and still be sharp as a cover, pixels. */
 private const val LONGEST_SIDE = 2400
@@ -105,20 +105,30 @@ private val log = SRLog.create("picture")
 private fun Image.scaled(width: Int, height: Int): ImageBitmap? {
     val scaled = Bitmap()
     scaled.allocPixels(ImageInfo.makeN32Premul(width, height))
-    val pixels = scaled.peekPixels() ?: return null
-    if (!scalePixels(pixels, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false)) return null
+    val ok = scaled.peekPixels()?.use { pixels ->
+        scalePixels(pixels, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false)
+    } ?: false
+    if (!ok) {
+        scaled.close()
+        return null
+    }
     scaled.setImmutable()
     return scaled.asComposeImageBitmap()
 }
 
-actual val coverAllocator: PixelAllocator = BufferTarget.ALLOCATOR
+actual val coverAllocator: PixelAllocator = PixelAllocator { width, height -> BufferTarget.owned(width, height) }
 
 actual val pictureAllocator: PixelAllocator = BufferTarget.ALLOCATOR
 
 actual fun PixelTarget.toImageBitmap(): ImageBitmap {
-    val bytes = ByteArray(width * height * BufferTarget.BYTES)
-    (this as BufferTarget).pixels.duplicate().rewind().get(bytes)
-    return bitmapOf(bytes, ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+    val target = this as BufferTarget
+    try {
+        val bytes = ByteArray(width * height * BufferTarget.BYTES)
+        target.pixels.duplicate().rewind().get(bytes)
+        return bitmapOf(bytes, ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+    } finally {
+        target.close()
+    }
 }
 
 actual fun ImageBitmap.finish(): ImageBitmap = apply { asSkiaBitmap().setImmutable() }
@@ -135,9 +145,11 @@ actual fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: Float
         val corner = i / 2
         if (i % 2 == 0) picture.width * (corner % (columns + 1)) / columns.toFloat() else if (corner > columns) picture.height.toFloat() else 0f
     }
-    Paint().use { paint ->
-        paint.shader = picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
-        drawContext.canvas.nativeCanvas.drawVertices(VertexMode.TRIANGLES, corners, null, places, order, BlendMode.SRC_OVER, paint)
+    picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { shader ->
+        Paint().use { paint ->
+            paint.shader = shader
+            drawContext.canvas.nativeCanvas.drawVertices(VertexMode.TRIANGLES, corners, null, places, order, BlendMode.SRC_OVER, paint)
+        }
     }
 }
 
@@ -152,10 +164,12 @@ internal actual fun Canvas.drawMesh(picture: ImageBitmap, columns: Int, rows: In
         val knot = k / 2
         if (k % 2 == 0) picture.width * (knot % (columns + 1)) / columns.toFloat() else picture.height * (knot / (columns + 1)) / rows.toFloat()
     }
-    Paint().use { ink ->
-        ink.setAlphaf(paint.alpha)
-        ink.shader = picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
-        nativeCanvas.drawVertices(VertexMode.TRIANGLES, places, shades, parts, order, BlendMode.MODULATE, ink)
+    picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { shader ->
+        Paint().use { ink ->
+            ink.setAlphaf(paint.alpha)
+            ink.shader = shader
+            nativeCanvas.drawVertices(VertexMode.TRIANGLES, places, shades, parts, order, BlendMode.MODULATE, ink)
+        }
     }
 }
 

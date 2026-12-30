@@ -46,7 +46,9 @@ actual fun decodePicture(data: ByteArray, width: Int): ImageBitmap? {
     while (options.outWidth / (options.inSampleSize * 2) >= width) options.inSampleSize *= 2
     return try {
         val picture = BitmapFactory.decodeByteArray(data, 0, data.size, options) ?: return null
-        Bitmap.createScaledBitmap(picture, width, (width * picture.height / picture.width).coerceAtLeast(1), true).asImageBitmap()
+        val scaled = Bitmap.createScaledBitmap(picture, width, (width * picture.height / picture.width).coerceAtLeast(1), true)
+        if (scaled !== picture) picture.recycle()
+        scaled.asImageBitmap()
     } catch (_: OutOfMemoryError) {
         null
     }
