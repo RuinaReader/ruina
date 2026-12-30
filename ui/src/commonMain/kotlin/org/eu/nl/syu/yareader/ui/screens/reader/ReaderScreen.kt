@@ -610,7 +610,8 @@ fun ReaderScreen(
 
                 TopAppBar(
                     title = {
-                        Column {
+                        // Not if it is on the page too, right below
+                        if (statusBar?.contains(StatusBarItem.TITLE) != true) {
                             Text(
                                 text = readerViewModel.bookTitle.value?.ifBlank { null }
                                     ?: BookAddress.parse(route.filePath).fileName,
