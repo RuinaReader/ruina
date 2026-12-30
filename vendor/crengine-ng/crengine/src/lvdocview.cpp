@@ -799,7 +799,10 @@ void LVDocView::updateDocStyleSheet() {
     if (m_is_rendered && !m_stylesheetNeedsUpdate)
         return;
     CRPropRef p = m_props->getSubProps("styles.");
-    m_doc->setStyleSheet(substituteCssMacros(m_stylesheet, p).c_str(), true);
+    lString8 css = substituteCssMacros(m_stylesheet, p);
+    if (m_props->getBoolDef(PROP_AVOID_SINGLE_LINES, false))
+        css << "\nbody { orphans: 2; widows: 2 }\n"; // paragraphs inherit it
+    m_doc->setStyleSheet(css.c_str(), true);
     m_stylesheetNeedsUpdate = false;
 }
 
@@ -7230,6 +7233,7 @@ void LVDocView::propsUpdateDefaults(CRPropRef props) {
     props->setBoolDef(PROP_DISPLAY_INVERSE, false);
     props->setBoolDef(PROP_FONT_KERNING_ENABLED, false);
     props->setBoolDef(PROP_FLOATING_PUNCTUATION, true);
+    props->setBoolDef(PROP_AVOID_SINGLE_LINES, false);
     props->limitValueMinMax(PROP_HIGHLIGHT_COMMENT_BOOKMARKS, 0, 2, (int)highlight_mode_underline);
     props->setColorDef(PROP_HIGHLIGHT_SELECTION_COLOR, 0xC0C0C0);           // silver
     props->setColorDef(PROP_HIGHLIGHT_BOOKMARK_COLOR_COMMENT, 0xA08020);    // yellow
@@ -7533,6 +7537,9 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
                     // requestRender() does m_doc->clearRendBlockCache(), which is needed
                     // on hanging punctuation change
                 }
+        } else if (name == PROP_AVOID_SINGLE_LINES) {
+            m_stylesheetNeedsUpdate = true;
+            REQUEST_RENDER("propsApply - single lines")
         } else if (name == PROP_REQUESTED_DOM_VERSION) {
             int value = props->getIntDef(PROP_REQUESTED_DOM_VERSION, gDOMVersionCurrent);
             if (m_doc) // not when noDefaultDocument=true

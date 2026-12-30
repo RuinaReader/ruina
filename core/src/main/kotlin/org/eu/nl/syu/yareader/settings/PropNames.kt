@@ -549,6 +549,9 @@ object PropNames {
         // Use floating punctuation: boolean
         const val PROP_FLOATING_PUNCTUATION = "crengine.style.floating.punctuation.enabled"
 
+        // At least two lines of a paragraph on each side of a page break: boolean
+        const val PROP_AVOID_SINGLE_LINES = "crengine.style.avoid.single.lines.enabled"
+
         // Space width scaling (percentage): integer, minimum - 10%, maximum - 500%, default - 100%
         const val PROP_FORMAT_SPACE_WIDTH_SCALE_PERCENT = "crengine.style.space.width.scale.percent"
 

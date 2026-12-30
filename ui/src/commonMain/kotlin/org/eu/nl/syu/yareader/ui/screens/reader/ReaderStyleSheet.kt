@@ -423,6 +423,13 @@ private fun FontTab(props: SRProperties, scroll: ScrollState, onCommit: (SRPrope
         ) { checked ->
             onCommit { setBool(PropNames.Engine.PROP_FLOATING_PUNCTUATION, checked) }
         }
+
+        LabeledSwitch(
+            label = stringResource(Res.string.avoid_single_lines),
+            checked = props.getBool(PropNames.Engine.PROP_AVOID_SINGLE_LINES, true)
+        ) { checked ->
+            onCommit { setBool(PropNames.Engine.PROP_AVOID_SINGLE_LINES, checked) }
+        }
     }
 }
 

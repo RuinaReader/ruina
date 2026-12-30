@@ -106,6 +106,8 @@
 #define PROP_TEXTLANG_HYPH_FORCE_ALGORITHMIC "crengine.textlang.hyphenation.force.algorithmic"
 
 #define PROP_FLOATING_PUNCTUATION "crengine.style.floating.punctuation.enabled"
+// At least two lines of a paragraph on each side of a page break, where the book doesn't say anything else
+#define PROP_AVOID_SINGLE_LINES "crengine.style.avoid.single.lines.enabled"
 
 #define PROP_FORMAT_SPACE_WIDTH_SCALE_PERCENT    "crengine.style.space.width.scale.percent"
 #define PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT "crengine.style.space.condensing.percent"

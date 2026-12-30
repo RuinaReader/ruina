@@ -407,6 +407,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.allow_embedded_document_fonts), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.allow_hyphenations), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.hanging_punctuation), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.avoid_single_lines), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.kerning), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.font_hinting), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.text_shaping), SettingsSubScreen.Rendering, rendering, renderingOptions),
@@ -1037,6 +1038,11 @@ private fun RenderingSettings(
                 title = stringResource(Res.string.hanging_punctuation),
                 checked = properties.getBool(PropNames.Engine.PROP_FLOATING_PUNCTUATION, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FLOATING_PUNCTUATION, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(Res.string.avoid_single_lines),
+                checked = properties.getBool(PropNames.Engine.PROP_AVOID_SINGLE_LINES, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_AVOID_SINGLE_LINES, if (it) "1" else "0") }
             )
             SwitchPreference(
                 title = stringResource(Res.string.kerning),

@@ -106,6 +106,7 @@
     <string name="text_shaping">Text shaping</string>
     <string name="kerning">Kerning</string>
     <string name="hanging_punctuation">Hanging punctuation</string>
+    <string name="avoid_single_lines">No single lines at the top or bottom of a page</string>
     <string name="font_weight_thin">Thin</string>
     <string name="font_weight_extralight">ExtraLight</string>
     <string name="font_weight_light">Light</string>
