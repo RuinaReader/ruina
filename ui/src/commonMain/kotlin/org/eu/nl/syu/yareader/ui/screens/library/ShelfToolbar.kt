@@ -19,6 +19,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +70,7 @@ import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.ui.components.SidebarState
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -103,22 +105,24 @@ internal fun ShelfToolbar(
     onBrowse: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 16.dp, bottom = 8.dp),
+    BoxWithConstraints(modifier) { Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 32.dp, top = 8.dp, bottom = 10.dp).besideWindowButtons(32.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // The search needs the room more than their names do
+        val hasNames = this@BoxWithConstraints.maxWidth >= 960.dp
         // What is about the books that are shown
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SearchField(sidebar, query, onSearch, onSearchFocused, Modifier.weight(1f, fill = false).widthIn(max = 380.dp))
-            SortButton(sorting, onSort)
+            SortButton(sorting, onSort, hasNames)
             BadgedBox(badge = { if (filterCount > 0) Badge { Text(filterCount.toString()) } }) {
-                QuietButton(stringResource(Res.string.filters), Icons.Outlined.Sliders, onShowFilters)
+                QuietButton(stringResource(Res.string.filters), Icons.Outlined.Sliders, hasNames, onShowFilters)
             }
             RefreshButton(onRefresh)
         }
         AddButton(onImport, onBrowse)
-    }
+    } }
 }
 
 @Composable
@@ -166,7 +170,8 @@ private fun SearchField(sidebar: SidebarState, query: String, onSearch: (String)
 }
 
 @Composable
-private fun QuietButton(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun QuietButton(label: String, icon: ImageVector, hasName: Boolean, onClick: () -> Unit) {
+    if (!hasName) return IconWithName(label, label, icon, onClick)
     TextButton(
         onClick = onClick,
         contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
@@ -177,27 +182,33 @@ private fun QuietButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RefreshButton(onRefresh: () -> Unit) {
     val label = stringResource(Res.string.library_refresh)
+    IconWithName(label, "$label (F5)", Icons.Outlined.Refresh, onRefresh)
+}
+
+/** @param hint is shown when the mouse is on it */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IconWithName(label: String, hint: String, icon: ImageVector, onClick: () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text("$label (F5)") } },
+        tooltip = { PlainTooltip { Text(hint) } },
         state = rememberTooltipState()
     ) {
-        IconButton(onClick = onRefresh) {
-            Icon(Icons.Outlined.Refresh, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        IconButton(onClick = onClick) {
+            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
 }
 
 @Composable
-private fun SortButton(sorting: BooksSorting, onSort: (BooksSorting) -> Unit) {
+private fun SortButton(sorting: BooksSorting, onSort: (BooksSorting) -> Unit, hasName: Boolean) {
     var isOpen by remember { mutableStateOf(false) }
     val current = ORDERS.find { it.type == sorting.sortType && it.isDescending == sorting.sortDesc } ?: ORDERS.first()
     Box {
-        QuietButton(stringResource(current.label), Icons.Outlined.Sort) { isOpen = true }
+        QuietButton(stringResource(current.label), Icons.Outlined.Sort, hasName) { isOpen = true }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             for (order in ORDERS) {
                 DropdownMenuItem(

@@ -45,6 +45,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtonsHeight
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.FilledIconButton
@@ -168,7 +170,7 @@ fun ChapterScreen(
                 }
             )
             Row(
-                modifier = Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                modifier = Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp).besideWindowButtons(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BackButton(onBack)
@@ -190,7 +192,8 @@ fun ChapterScreen(
 private fun Title(title: String) {
     Box(
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .padding(vertical = (48.dp - besideWindowButtonsHeight(48.dp)) / 2)
+            .heightIn(min = besideWindowButtonsHeight(48.dp))
             .background(MaterialTheme.colorScheme.background.copy(alpha = .9f), RoundedCornerShape(24.dp))
             .padding(horizontal = 18.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart
@@ -241,7 +244,7 @@ fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) =
 fun CoverButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilledIconButton(
         onClick = onClick,
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(48.dp).padding((48.dp - besideWindowButtonsHeight(48.dp)) / 2),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
             contentColor = MaterialTheme.colorScheme.onBackground

@@ -368,6 +368,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_single_tap, Res.string.touch_screen_actions_long_tap,
         Res.string.show_tap_zones_on_open, Res.string.tap_zones_keep_until_tapped, Res.string.debug_rescan_audiobooks
     ).map { stringResource(it) }
+    val ofComputers = listOf(Res.string.interface_scale, Res.string.system_title_bar).map { stringResource(it) }
 
     return listOf(
         entry(general, SettingsSubScreen.General, general),
@@ -400,6 +401,8 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.interface_language), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.night_mode), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.toolbar_position), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.interface_scale), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.system_title_bar), stringResource(Res.string.system_title_bar_summary), SettingsSubScreen.Appearance, appearance),
 
         entry(stringResource(Res.string.generic_font_families), stringResource(Res.string.tap_to_customize), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.view_mode), SettingsSubScreen.Rendering, rendering),
@@ -476,7 +479,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.key_camera), SettingsSubScreen.KeyActions, control, keysActions),
 
         entry(stringResource(Res.string.keys_actions_long_press), SettingsSubScreen.KeyActions, control, keysActionsLongPress)
-    ).filter { parts.has(it.target) && (!hasMouse || it.title !in ofPhones) } + if (parts.has(SettingsSubScreen.Extensions)) findableExtensions(app, extensions) else emptyList()
+    ).filter { parts.has(it.target) && it.title !in (if (hasMouse) ofPhones else ofComputers) } + if (parts.has(SettingsSubScreen.Extensions)) findableExtensions(app, extensions) else emptyList()
 }
 
 /** What the search finds in the settings of the extensions. */
@@ -721,6 +724,12 @@ private fun AppearanceSettings(
                     currentValue = properties.getProperty(PropNames.App.INTERFACE_SCALE) ?: "100",
                     entries = INTERFACE_SCALES.associate { it.toString() to "$it %" },
                     onValueChange = { viewModel.setSetting(PropNames.App.INTERFACE_SCALE, it) }
+                )
+                SwitchPreference(
+                    title = stringResource(Res.string.system_title_bar),
+                    summary = stringResource(Res.string.system_title_bar_summary),
+                    checked = properties.getBool(PropNames.App.SYSTEM_TITLE_BAR, false),
+                    onCheckedChange = { viewModel.setSetting(PropNames.App.SYSTEM_TITLE_BAR, if (it) "1" else "0") }
                 )
             }
 

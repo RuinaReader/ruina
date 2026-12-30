@@ -61,6 +61,11 @@ At the start, choose the folder for your library. Ruina keeps the books in `file
 
 The sidebar is as wide as you like: drag its edge.
 
+## The window
+
+It has no title bar of its own. Drag the empty part at the top of a page to move it, double-click there to maximize it.
+For the usual title bar, turn on *Title bar of the system* in Settings → Appearance and open Ruina again.
+
 ## Where everything is
 
 | Folder | What is in it |

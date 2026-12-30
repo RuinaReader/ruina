@@ -70,6 +70,7 @@ install -m 755 -s "$natives/libcrengine_ng_jni.so" "$natives/script-host" "$out/
     --main-jar desktop.jar --main-class org.eu.nl.syu.yareader.desktop.MainKt \
     --app-version "$number" --vendor "Ruina Contributors" \
     --java-options --enable-native-access=ALL-UNNAMED \
+    --java-options --add-exports=java.desktop/sun.awt=ALL-UNNAMED --java-options --add-exports=java.desktop/sun.awt.X11=ALL-UNNAMED \
     --java-options -XX:+UseSerialGC --java-options -Xms32m --java-options -Xmx1g --java-options -XX:MetaspaceSize=80m \
     --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=30 --java-options -XX:TrimNativeHeapInterval=10000 \
     --java-options "-Druina.version=$number" \

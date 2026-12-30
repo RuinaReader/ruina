@@ -91,7 +91,7 @@ internal fun HomeIncognitoButton() {
         color = MaterialTheme.colorScheme.background.copy(alpha = .82f),
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     ) {
-        Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(besideWindowButtonsHeight(32.dp)), contentAlignment = Alignment.Center) {
             Icon(incognito.icon, contentDescription = stringResource(incognito.action), modifier = Modifier.size(18.dp))
         }
     }

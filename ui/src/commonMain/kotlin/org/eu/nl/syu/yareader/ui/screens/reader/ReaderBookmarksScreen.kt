@@ -18,11 +18,13 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +70,7 @@ fun ReaderBookmarksScreen(
                     TextButton(onClick = onAddBookmark) {
                         Text(stringResource(Res.string.bookmark_add_new))
                     }
+                    Spacer(Modifier.besideWindowButtons())
                 }
             )
         }

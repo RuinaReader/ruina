@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.components.bookMenu
 import org.eu.nl.syu.yareader.ui.components.WithMenu
 import org.eu.nl.syu.yareader.ui.platform.hasMouse
@@ -202,7 +203,7 @@ fun SeriesOverviewScreen(
             BackButtonGround(showIncognitoStrip) { state.firstVisibleItemIndex > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
             Row(
-                modifier = Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = 12.dp, top = 8.dp),
+                modifier = Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(top = 8.dp).besideWindowButtons(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IncognitoButton()

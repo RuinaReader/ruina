@@ -66,6 +66,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import org.eu.nl.syu.yareader.ui.components.WindowButtonsOnPaper
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
@@ -504,6 +506,8 @@ fun ReaderScreen(
     SideEffect { readerViewModel.accentColor = accentColor.toArgb() }
     SystemBars(color = pageColor, colorAfterwards = MaterialTheme.colorScheme.surface)
 
+    if (!showReaderSearch && !showReaderBookmarks) WindowButtonsOnPaper(inkColor)
+
     // For the scrubber of the menu and the go-to panel
     var chapters by remember(route.filePath) { mutableStateOf(emptyList<ReaderTocItemUi>()) }
     LaunchedEffect(showReaderMenu, showReaderGo) {
@@ -901,6 +905,7 @@ fun ReaderScreen(
                         }
                         BarButton(Icons.Filled.Menu, stringResource(Res.string.action_menu), "M", readerViewModel::requestMenuOpen)
                         BarButton(Icons.Filled.Search, stringResource(Res.string.action_search), "Ctrl+F", onOpenSearch)
+                        Spacer(Modifier.besideWindowButtons())
                     },
                     // The bar is a part of the paper
                     colors = TopAppBarDefaults.topAppBarColors(

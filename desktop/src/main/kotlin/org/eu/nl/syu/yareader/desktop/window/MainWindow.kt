@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowPlacement
@@ -72,6 +73,8 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.components.LocalWindowButtons
+import org.eu.nl.syu.yareader.ui.components.WindowButtons
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
 import org.eu.nl.syu.yareader.ui.platform.LocalSystemIsDark
 import org.eu.nl.syu.yareader.ui.resources.Res
@@ -96,16 +99,51 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
                 val state = rememberState()
                 val icon = AppIcon.of(library.settings.collectAsState().value.getProperty(PropNames.App.APP_ICON))
                 val image = painterResource(icon.mark)
+                // A window can't get or lose it once it is there
+                val hasSystemBar = remember { !WindowMover.isPossible || library.settings.value.getBool(PropNames.App.SYSTEM_TITLE_BAR, false) }
                 library.reader.onExit = ::exitApplication
                 Window(
                     onCloseRequest = ::exitApplication,
                     state = state,
+                    decoration = if (hasSystemBar) WindowDecoration.SystemDefault else WindowDecoration.Undecorated(resizerThickness = 0.dp),
                     title = textOf(Res.string.app_name),
                     icon = remember(image) { IconPainter(icon, image) },
                     onPreviewKeyEvent = { event -> onKey(event, ::exitApplication) }
                 ) {
                     RememberSidebar()
-                    Frame(state) { CompositionLocalProvider(LocalAppIcon provides icon) { library.Content() } }
+                    Frame(state) {
+                        CompositionLocalProvider(LocalAppIcon provides icon) {
+                            if (hasSystemBar) library.Content() else WithoutSystemBar(state, ::exitApplication)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun FrameWindowScope.WithoutSystemBar(state: WindowState, close: () -> Unit) {
+        val buttons = remember { WindowButtons() }
+        val actions = remember(window, state) {
+            object : WindowActions {
+                override val isMaximized get() = state.placement == WindowPlacement.Maximized
+                override fun minimize() {
+                    state.isMinimized = true
+                }
+                override fun toggleMaximized() {
+                    state.placement = if (isMaximized) WindowPlacement.Floating else WindowPlacement.Maximized
+                }
+                override fun close() = close()
+                override fun follow(grip: WindowGrip) = WindowMover.start(window, window.windowHandle, grip)
+            }
+        }
+        CompositionLocalProvider(LocalWindowButtons provides buttons) {
+            PageAsTitleBar(actions) {
+                library.Content {
+                    if (state.placement != WindowPlacement.Fullscreen) {
+                        WindowButtonsRow(buttons, actions)
+                        WindowEdge(actions)
+                    }
                 }
             }
         }

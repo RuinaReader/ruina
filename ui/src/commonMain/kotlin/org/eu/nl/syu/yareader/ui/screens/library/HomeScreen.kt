@@ -52,6 +52,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import org.eu.nl.syu.yareader.ui.components.LocalWindowButtons
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.bookMenu
 import org.eu.nl.syu.yareader.ui.components.WithMenu
@@ -173,7 +175,7 @@ fun HomeScreen(
                     }
                 }
                 Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = top, end = if (wide) 20.dp else 8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = if (LocalWindowButtons.current == null) top else 8.dp).besideWindowButtons(if (wide) 20.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (LocalSidebar.current?.isShown != true) HomeIncognitoButton()

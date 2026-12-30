@@ -217,7 +217,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     }
 
     @Composable
-    fun Content() {
+    fun Content(overPages: @Composable () -> Unit = {}) {
         val navController = rememberNavController()
         val settings = main.settings.collectAsState()
         val statusItems = AppStatusBarCoordinator.items.collectAsState()
@@ -268,6 +268,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 onSetIncognito = main::setIncognitoMode,
                 beside = { Sidebar(sidebar, screens) },
                 overlays = {
+                    overPages()
                     Messages()
                     ExtensionMessageHost()
                 },

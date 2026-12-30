@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtonsHeight
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -119,7 +120,7 @@ fun SyncStatus(onOpen: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .clickable(role = Role.Button, onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = description }
-                .heightIn(min = 32.dp)
+                .heightIn(min = besideWindowButtonsHeight(32.dp))
                 .padding(start = 10.dp, end = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically

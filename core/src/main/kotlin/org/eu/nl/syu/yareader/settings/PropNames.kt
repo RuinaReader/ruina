@@ -354,6 +354,8 @@ object PropNames {
         const val APP_ICON = "app.icon"
         // On a desktop: how large everything but the pages of books is drawn, in percent
         const val INTERFACE_SCALE = "app.interface.scale"
+        // On a desktop: a title bar above the window instead of buttons in the top row of each page
+        const val SYSTEM_TITLE_BAR = "app.window.system.title.bar"
         const val ONBOARDING_COMPLETE = "app.onboarding.complete"
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.AlertDialog
@@ -586,10 +587,11 @@ private fun BookCoverPreviewDialog(
             // Close button
             IconButton(
                 onClick = onDismiss,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
                     .statusBarPaddingIfHidden(showIncognitoStrip)
-                        .padding(12.dp)
+                    .padding(top = 8.dp)
+                    .besideWindowButtons(12.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
