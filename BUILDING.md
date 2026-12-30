@@ -60,6 +60,16 @@ ARCH_LIST=arm64-v8a ./build-all.sh release
 
 The libraries that it needs come from `tools/thirdparty-bldtool`. Without `ARCH_LIST` it is built for all four ABIs.
 
+## Linux
+
+The Linux version needs two native parts, each built once and again after changes in it. What they need is written in the scripts and in [`script-host/README.md`](script-host/README.md).
+
+```bash
+tools/engine-build/build-desktop.sh # the engine
+script-host/build.sh                # runs extensions; without it, their pages are hidden
+./gradlew :desktop:run
+```
+
 ## Testing
 
 ```bash

@@ -261,18 +261,21 @@ is always refused. No cookies are kept and nothing identifies you or your device
 - Removing the encryption from one book may take 120 seconds. A book of more than 256 MB is refused, and so is a single read, entry or other call with more than 16 MB. A book may have 20 000 entries, and one run 500 000 calls that work with bytes.
 - The decrypted book may be a quarter larger than the encrypted one, plus 8 MB. `true` only counts when something was written and the writer was closed.
 - A script is stopped when it hasn't been used for two minutes, so keep what matters in `yareader.storage`.
-- The script runs in Android System WebView. Its version decides which JavaScript is understood: it is old on phones with Android 6 that don't get updates.
+- On Android, the script runs in Android System WebView. Its version decides which JavaScript is understood: it is old on phones with Android 6 that don't get updates.
+- On Linux, the script runs in a small program with a JavaScript engine of its own, so `Intl` is missing there. It has 256 MB of memory. There is nothing to share with, so `yareader.share` copies the text and tells the user.
 - Before Android 8, scripts run in the app process: an infinite loop blocks all extensions until restart, and exhausting memory crashes the app.
 - Settings and storage of extensions are not a part of Ruina's own backups. The backup of Android can have them.
 
 ## For developers of the app
 
-The code is in `org.eu.nl.syu.yareader.extensions`:
+The code is in `org.eu.nl.syu.yareader.extensions`, most of it in `:core`:
 
 - `ExtensionManifest` reads the manifest. New kinds of settings, places, hooks and permissions start here, and raise `EXTENSION_API_VERSION`.
 - `ExtensionPackage` checks the file, `ExtensionStore` keeps what is installed.
 - `ExtensionManager` is what the app uses: the list of extensions, their settings, and the calls.
-- `WebViewExtensionScript` and `assets/extensions/runtime.js` run the scripts. Scripts are not trusted: all checks that matter are on the Kotlin side.
+- `SandboxedExtensionScript` and `runtime.js` (in the resources of `:core`) run the scripts. Scripts are not trusted: all checks that matter are on the Kotlin side.
+- `ScriptRunner` is where a script runs: `WebViewScriptRunner` on Android, `HostScriptRunner` on Linux with one process for each extension. See [`script-host/README.md`](script-host/README.md). A runner only passes messages on, so rules and limits belong in `SandboxedExtensionScript`, for both.
+- `ExtensionPlatform` is what else differs: messages, copying, sharing and links.
 - `ExtensionToolkit` holds the cryptography and the packing, `ExtensionBookFile` the book that is being read and written, and `ExtensionDataCalls` checks every call that works with bytes.
 
 Everything about a particular kind of encryption, and about any one shop's or library's way of handing out books, belongs in an extension, never in the app. The app only knows that a book is encrypted, asks the extensions whether one of them removes that kind, and checks afterwards that what came back no longer looks encrypted.

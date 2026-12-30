@@ -79,7 +79,7 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 
 - User-installed `.yarx` packages add settings, buttons, speech changes, book decryption, and the
   redeeming of download tickets such as Adobe `.acsm`
-- Scripts run in a sandboxed WebView; see `EXTENSIONS.md`
+- Scripts run in a sandboxed WebView, on Linux in the process of `script-host`; see `EXTENSIONS.md`
 - **No code for any particular DRM scheme or shop belongs in the app.** The app detects that a book
   is encrypted and asks the extensions to remove it. Extensions for a scheme or a shop are not a part of this repository
 - The app holds `android.permission.INTERNET` so that an extension declaring `network` can
