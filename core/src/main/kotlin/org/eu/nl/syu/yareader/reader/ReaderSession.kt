@@ -593,6 +593,8 @@ class ReaderSession(
         statusBar = StatusBarLayout.from(props::getProperty)
         // Not saved: it changes with the language of the app
         props.setProperty(PropNames.Engine.PROP_STATUS_CHAPTER_LEFT_FORMAT, texts.pagesLeftInChapter)
+        // Without it, everything that a book measures in pixels, points or centimetres is tiny on the narrow pixels of a phone
+        props.setInt(PropNames.Engine.PROP_RENDER_DPI, Utils.DPI_OF_BOOKS)
         useBackground(props.getProperty(PropNames.App.BACKGROUND_IMAGE, ""))
         backgroundColor = props.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF)
         // Has no effect when using legacy rendering

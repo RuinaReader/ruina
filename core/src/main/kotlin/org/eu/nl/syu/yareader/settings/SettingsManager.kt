@@ -284,6 +284,7 @@ class SettingsManager(
         migrate(store)
         // Only who is new begins with the colours of the icon; nobody else finds the app in other colours
         if (isNew) store.change(PropNames.App.THEME_COLOR to ThemeColor.ICON.code)
+        ReadingDefaults.fitSizes(store, screen)
         val saved = SRProperties().apply { store.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
         val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
         store.change((ReadingDefaults.forScreen(screen) + statusBar.toProperties()).filterKeys { it !in store })

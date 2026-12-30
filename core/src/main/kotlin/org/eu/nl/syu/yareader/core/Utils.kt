@@ -61,9 +61,15 @@ object Utils {
         private set
     const val DPI_BASE = 160f
 
-    fun useDpi(dpi: Int) {
+    /** What books take for 96 of their pixels, whatever the screen has on an inch. */
+    var DPI_OF_BOOKS = 96
+        private set
+
+    /** @param ofBooks on a phone, which is held nearer to the eyes than a computer, an inch of a book is shorter */
+    fun useDpi(dpi: Int, ofBooks: Int = dpi) {
         DPI = dpi
         DPI_SCALE = dpi / DPI_BASE
+        DPI_OF_BOOKS = ofBooks
     }
 
     private var mFontFaceList: Array<String>? = null
