@@ -36,7 +36,8 @@ object SettingChoices {
     val toolbarPosition = listOf("0" to Res.string.disabled, "1" to Res.string.top, "2" to Res.string.bottom)
     val viewMode = listOf("1" to Res.string.mode_by_page, "0" to Res.string.mode_scroll)
     val fontHinting = listOf("0" to Res.string.disabled, "1" to Res.string.bytecode, "2" to Res.string.auto_hinting, "3" to Res.string.auto_hinting_even)
-    val textShaping = listOf("0" to Res.string.fast_rendering, "1" to Res.string.full_features)
+    // 0 is for engines without HarfBuzz: letters can't be placed between pixels with it
+    val textShaping = listOf("1" to Res.string.fast_rendering, "2" to Res.string.full_features)
 }
 
 /** The names by the values. */

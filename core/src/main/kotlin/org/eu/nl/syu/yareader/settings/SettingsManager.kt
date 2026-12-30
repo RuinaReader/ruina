@@ -619,6 +619,7 @@ class SettingsManager(
                 store.change(changes)
             }
             ReadingDefaults.updateSpacing(store)
+            ReadingDefaults.updateShaping(store)
         }
 
         /** The marbled paper has the colours of the app */

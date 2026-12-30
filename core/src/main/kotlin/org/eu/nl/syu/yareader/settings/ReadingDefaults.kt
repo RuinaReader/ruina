@@ -91,4 +91,10 @@ object ReadingDefaults {
         if (PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT !in saved && saved.all[spaces]?.toString() == "85")
             saved.change(spaces to null)
     }
+
+    /** Until December 2026, "Fast rendering" and "Full features" were stored in the settings as the values below them. */
+    fun updateShaping(saved: KeyValueStore) {
+        val shaping = PropNames.Engine.PROP_FONT_SHAPING
+        if (saved.all[shaping]?.toString() == "0") saved.change(shaping to null)
+    }
 }

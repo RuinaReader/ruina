@@ -1045,19 +1045,19 @@ private fun RenderingSettings(
             )
             ListPreference(
                 title = stringResource(Res.string.font_hinting),
-                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_HINTING),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_HINTING) ?: "0",
                 entries = SettingChoices.fontHinting.names(),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_HINTING, it) }
             )
             ListPreference(
                 title = stringResource(Res.string.text_shaping),
-                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_SHAPING),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_SHAPING) ?: "1",
                 entries = SettingChoices.textShaping.names(),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_SHAPING, it) }
             )
             ListPreference(
                 title = stringResource(Res.string.font_antialiasing),
-                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_ANTIALIASING),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_ANTIALIASING) ?: "2",
                 entries = mapOf(
                     "0" to stringResource(Res.string.disabled),
                     "2" to stringResource(Res.string.antialiasing_gray),
