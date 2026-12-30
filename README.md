@@ -24,6 +24,10 @@ Betas are on the [releases page](https://github.com/syulze/ruina/releases). A st
 
 Extensions add settings and functions to the app. How to write one is described in [`EXTENSIONS.md`](EXTENSIONS.md).
 
+## Linux
+
+A version for Linux is being made. [How to install and use it](docs/linux.md)
+
 ## Building
 
 Build, test, and local CI instructions can be found in [`BUILDING.md`](BUILDING.md).
