@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.ui.components.LocalWindowButtons
 import org.eu.nl.syu.yareader.ui.platform.isForMenu
 
 /** Where the mouse was pressed last, for a menu that opens there. */
@@ -130,6 +131,8 @@ internal fun MenuPopup(
     val opened = remember { Utils.uptime() }
     val firstClick by rememberUpdatedState(at)
     val focus = remember { FocusRequester() }
+    // Those of the window lie over everything, also over this
+    val hasButtonsAbove = (LocalWindowButtons.current?.width ?: 0.dp) > 0.dp
     // What had it is gone when another page is shown
     LaunchedEffect(page) { focus.requestFocus() }
 
@@ -162,13 +165,14 @@ internal fun MenuPopup(
             modifier = Modifier
                 .layout { measurable, limits ->
                     val gap = GAP.roundToPx()
-                    val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0, maxWidth = limits.maxWidth - 2 * gap, maxHeight = limits.maxHeight - 2 * gap))
+                    val highest = if (hasButtonsAbove) TOP.roundToPx() else gap
+                    val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0, maxWidth = limits.maxWidth - 2 * gap, maxHeight = limits.maxHeight - highest - gap))
                     val point = at ?: Offset(limits.maxWidth.toFloat(), TOP.toPx())
                     val x = point.x.roundToInt()
                     val y = point.y.roundToInt()
                     // To the other side of the pointer if there is no room for it on this one
                     val left = (if (x + menu.width + gap <= limits.maxWidth) x else x - menu.width).coerceIn(gap, (limits.maxWidth - menu.width - gap).coerceAtLeast(gap))
-                    val top = y.coerceIn(gap, (limits.maxHeight - menu.height - gap).coerceAtLeast(gap))
+                    val top = y.coerceIn(highest, (limits.maxHeight - menu.height - gap).coerceAtLeast(highest))
                     place = IntOffset(left, top) to IntOffset(left + menu.width, top + menu.height)
                     origin = TransformOrigin(((x - left) / menu.width.toFloat()).coerceIn(0f, 1f), ((y - top) / menu.height.toFloat()).coerceIn(0f, 1f))
                     layout(limits.maxWidth, limits.maxHeight) { menu.place(left, top) }
