@@ -17,7 +17,9 @@ java {
 val programFiles = mapOf(
     "ruina.resources" to rootProject.file("app/src/main/assets"),
     // Made by tools/engine-build/build-desktop.sh
-    "ruina.engine" to rootProject.file("native-libs/desktop/linux-x86_64/libcrengine_ng_jni.so")
+    "ruina.engine" to rootProject.file("native-libs/desktop/linux-x86_64/libcrengine_ng_jni.so"),
+    // Made by script-host/build.sh
+    "ruina.scripts" to rootProject.file("native-libs/desktop/linux-x86_64/script-host")
 )
 
 kotlin {

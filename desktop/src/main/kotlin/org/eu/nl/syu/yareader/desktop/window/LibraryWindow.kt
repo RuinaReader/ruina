@@ -87,6 +87,7 @@ import org.eu.nl.syu.yareader.ui.screens.audiobooks.audiobookGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
 import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
@@ -236,7 +237,10 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 bookTint = program.lastPage.tint.collectAsState().value,
                 onSetIncognito = main::setIncognitoMode,
                 beside = { Sidebar(sidebar, screens) },
-                overlays = { Messages() },
+                overlays = {
+                    Messages()
+                    ExtensionMessageHost()
+                },
                 screens = graph
             )
         }

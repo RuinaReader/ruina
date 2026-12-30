@@ -106,7 +106,7 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
             dialogTitle = titleOf(what)
             isMultiSelectionEnabled = what == Choice.BOOKS
             if (what == Choice.FOLDER) fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-            else fileFilter = FileNameExtensionFilter(titleOf(what), *patternsFor(what).map { it.substringAfterLast('.') }.distinct().toTypedArray())
+            else if (what != Choice.ANY) fileFilter = FileNameExtensionFilter(titleOf(what), *patternsFor(what).map { it.substringAfterLast('.') }.distinct().toTypedArray())
         }
         if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return emptyList()
         return (if (what == Choice.BOOKS) chooser.selectedFiles.toList() else listOf(chooser.selectedFile)).map(File::getPath)
@@ -132,15 +132,18 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
             Choice.BOOKS -> Res.string.pick_books
             Choice.BACKUP -> Res.string.pick_backup
             Choice.PRONUNCIATIONS -> Res.string.pick_pronunciations
+            Choice.EXTENSION -> Res.string.extensions_install_from_file_summary
+            Choice.ANY -> Res.string.pick_file
         }
     )
 
     private fun patternsFor(what: Choice): List<String> = when (what) {
-        Choice.FOLDER -> emptyList()
+        Choice.FOLDER, Choice.ANY -> emptyList()
         Choice.PICTURE -> listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
         Choice.PRONUNCIATIONS -> listOf("txt", "json", "dic", "map")
         Choice.BOOKS -> DocumentFormat.entries.flatMap { it.extensions.toList() }.map { it.removePrefix(".") }.distinct()
         Choice.BACKUP -> listOf("json.gz", "json")
+        Choice.EXTENSION -> listOf("yarx")
     }
 
     private companion object {

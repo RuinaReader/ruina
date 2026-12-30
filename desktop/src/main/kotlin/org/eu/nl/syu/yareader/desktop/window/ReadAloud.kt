@@ -56,6 +56,7 @@ internal class ReadAloud(
     private val changeSettings: (SRProperties) -> Unit
 ) : SoundTurns.Player {
     private val speech = program.speech
+    private val extensions get() = program.extensions
     private var flow: SentenceFlow? = null
     private var sentences: BookSentences? = null
     private val jobs = ArrayList<Job>()
@@ -93,11 +94,12 @@ internal class ReadAloud(
 
     private suspend fun begin() {
         session.setScrolled(true)
+        extensions.prepareSpeech()
         val sentences = BookSentences(session)
         this.sentences = sentences
         sentences.current()
         cover = saveCover()
-        val flow = SentenceFlow(scope, speech.engine, sentences, speech::pronounce)
+        val flow = SentenceFlow(scope, speech.engine, sentences) { speech.pronounce(extensions.changeSpeech(it)) }
         this.flow = flow
         jobs += scope.launch { flow.state.collect(::show) }
         jobs += scope.launch {

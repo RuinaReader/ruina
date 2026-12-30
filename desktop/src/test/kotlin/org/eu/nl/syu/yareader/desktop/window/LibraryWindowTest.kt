@@ -50,6 +50,8 @@ import java.io.File
 import java.nio.file.Files
 import java.time.LocalTime
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -100,6 +102,7 @@ class LibraryWindowTest {
     private var copied = ""
     private val asked = ArrayList<List<String>>()
     private val saved = File(home, "saved/backup.json.gz")
+    private val chosenExtension = File(home, "chosen.yarx")
 
     /** What the desktop shows as its player */
     @Volatile
@@ -118,7 +121,13 @@ class LibraryWindowTest {
         }
         program = DesktopProgram.start(ProgramFiles.find(), XdgFolders(emptyMap(), home), WindowTaskQueue())!!
         DesktopPickers.current = object : DesktopPickers {
-            override suspend fun pick(what: DesktopPickers.Choice) = listOf(if (what == DesktopPickers.Choice.BACKUP) saved.path else books.path)
+            override suspend fun pick(what: DesktopPickers.Choice) = listOf(
+                when (what) {
+                    DesktopPickers.Choice.BACKUP -> saved.path
+                    DesktopPickers.Choice.EXTENSION -> chosenExtension.path
+                    else -> books.path
+                }
+            )
             override suspend fun save(name: String) = saved.path
         }
         write("files/house.fb2", "A Quiet House", "Mara Lind")
@@ -147,6 +156,8 @@ class LibraryWindowTest {
         // In the order of the program
         program.closeReader()
         runBlocking { program.audio.close() }
+        runBlocking(Dispatchers.Main) { program.extensions.close() }
+        program.scriptHosts.close()
         program.imports.close()
         runBlocking(Dispatchers.Main) { window.close() }
         runBlocking { program.sync.close() }
@@ -556,6 +567,36 @@ class LibraryWindowTest {
         onNode(page).performMouseInput { doubleClick(middle) }
         waitUntil("a word is selected", 5_000) { book.session.selection.isThere }
         assertTrue(copied.contains(book.session.selection.current!!.text!!))
+    }
+
+    @Test
+    fun anExtensionIsInstalledAndUsed() = use {
+        chooseFolder()
+        val sample = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "samples/extensions/quotes") }.first { it.isDirectory }
+        ZipOutputStream(chosenExtension.outputStream()).use { zip ->
+            for (file in sample.listFiles()!!) {
+                zip.putNextEntry(ZipEntry(file.name))
+                zip.write(file.readBytes())
+            }
+        }
+        tap("Settings")
+        tap("Extensions")
+        await("No extensions installed")
+        tap("Install from file")
+        await("Install Quotes?")
+        await(hasText("See text you select", substring = true))
+        tap("Install")
+        await("Quotes")
+        tap("Home")
+        tap("Ebooks")
+        val book = read("A Long Night")
+        onNode(page).performMouseInput { doubleClick(Offset(300f, 400f)) }
+        waitUntil("a word is selected", 5_000) { book.session.selection.current?.text != null }
+        val word = book.session.selection.current!!.text!!.trim()
+        tap("Copy quote")
+        waitUntil("the quote is copied", 10_000) { copied.startsWith("“") }
+        assertEquals("“$word”\n— Mara Lind, A Long Night", copied)
+        waitUntil("nothing is selected", 5_000) { !book.session.selection.isThere }
     }
 
     @Test

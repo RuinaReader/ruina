@@ -22,13 +22,18 @@ import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.backup.Backup
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
+import org.eu.nl.syu.yareader.desktop.extensions.DesktopExtensionPlatform
+import org.eu.nl.syu.yareader.desktop.extensions.DesktopExtensionStore
+import org.eu.nl.syu.yareader.desktop.extensions.ScriptHosts
 import org.eu.nl.syu.yareader.desktop.library.AutoBackup
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
@@ -50,7 +55,7 @@ import org.eu.nl.syu.yareader.desktop.sound.SoundTurns
 import org.eu.nl.syu.yareader.desktop.sync.DesktopDirect
 import org.eu.nl.syu.yareader.desktop.window.DesktopPreferences
 import org.eu.nl.syu.yareader.desktop.window.ScreenScale
-import org.eu.nl.syu.yareader.extensions.BookExtensions
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.DecryptedSources
@@ -88,7 +93,8 @@ class DesktopProgram private constructor(
     val backup = Backup(library, settings, DesktopBackupDevice(screen), sync, File(folders.state, "series-icons.json"))
     val autoBackup = AutoBackup(backup, settings, JsonFileStore.open(File(folders.state, "backups.json"))) { libraryFolder }
 
-    private val extensions = BookExtensions.None
+    val scriptHosts = ScriptHosts(files.scriptHost)
+    val extensions = ExtensionManager(DesktopExtensionStore(folders), DesktopExtensionPlatform(scriptHosts, ::showMessage))
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
     val preferences = DesktopPreferences()
     val logBook = ProgramLog(File(folders.state, "logs"))
@@ -99,10 +105,10 @@ class DesktopProgram private constructor(
     val audio: DesktopAudio = DesktopAudio(
         library, JsonFileStore.open(File(folders.state, "audiobooks.json")), { libraryFolder }, File(folders.cache, "covers"), { sound }, ::showMessage
     )
-    val services = DesktopServices(
+    val services: DesktopServices = DesktopServices(
         settings, storage, library, decryption, { libraryFolder }, files,
         PageBackgrounds(File(folders.data, "backgrounds"), files), JsonFileStore.open(File(folders.state, "series-suggestions.json")),
-        lastPage, screen, mayMove = { mayMove() }, audio = audio
+        lastPage, screen, mayMove = { mayMove() }, audio = audio, ownExtensions = extensions
     )
 
     val speech = DesktopSpeech(folders, settings)
@@ -140,6 +146,11 @@ class DesktopProgram private constructor(
         end.addStep("sound", 3.seconds) {
             speech.close()
             if (startedSound.isInitialized()) sound.close()
+        }
+        end.addStep("extensions", 2.seconds) {
+            // What they have stored is saved on the thread of the window
+            if (hasWindow) runBlocking { withContext(TaskQueues.main.asDispatcher()) { extensions.close() } }
+            scriptHosts.close()
         }
         end.addStep("imports", 2.seconds) { imports.close() }
         end.addStep("sync", 10.seconds) { runBlocking { if (hasWindow) sync.finish() else sync.close() } }

@@ -28,8 +28,9 @@ import org.eu.nl.syu.yareader.core.AppResources
  *
  * @property folder with `fonts`, `css`, `hyph` and so on
  * @property engineLibrary the native code of the reader engine
+ * @property scriptHost the program that runs the scripts of extensions. It may be missing
  */
-class ProgramFiles(val folder: File, val engineLibrary: File) : AppResources {
+class ProgramFiles(val folder: File, val engineLibrary: File, val scriptHost: File) : AppResources {
 
     override fun open(name: String): InputStream {
         val file = File(folder, name)
@@ -41,7 +42,7 @@ class ProgramFiles(val folder: File, val engineLibrary: File) : AppResources {
         /** The one who starts Java says where they are: Gradle, or the installed program. */
         fun find(): ProgramFiles {
             fun file(property: String) = File(System.getProperty(property) ?: error("Java was started without -D$property"))
-            return ProgramFiles(file("ruina.resources"), file("ruina.engine"))
+            return ProgramFiles(file("ruina.resources"), file("ruina.engine"), file("ruina.scripts"))
         }
     }
 }

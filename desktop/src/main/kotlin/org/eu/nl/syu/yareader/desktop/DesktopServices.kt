@@ -40,6 +40,7 @@ import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.sound.DesktopAudio
 import org.eu.nl.syu.yareader.extensions.AppExtensions
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.PlainFolder
@@ -57,6 +58,7 @@ import org.eu.nl.syu.yareader.ui.theme.PrintedText
  * @param suggestions where the answers about series are kept
  * @param mayMove whether the user likes animations
  * @param audio null for tests without it
+ * @param ownExtensions null for tests without them
  */
 class DesktopServices(
     override val settings: KeyValueStore,
@@ -71,7 +73,11 @@ class DesktopServices(
     private val screen: ScreenUnits = DesktopScreen(1f),
     private val mayMove: () -> Boolean = { true },
     private val audio: DesktopAudio? = null,
+    private val ownExtensions: ExtensionManager? = null,
 ) : AppServices {
+    override val extensions: AppExtensions get() = ownExtensions ?: AppExtensions.None
+    override val extensionManager get() = checkNotNull(ownExtensions)
+
     override val seriesSuggestions = SeriesSuggestions(suggestions)
 
     override val printedText by lazy {
@@ -91,8 +97,6 @@ class DesktopServices(
 
     override fun readLicense(name: String): String = HtmlText.of(files.open("licenses/$name").use { it.reader().readText() })
 
-    // Extensions come later
-    override val extensions = AppExtensions.None
 
     override fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int? {
         val library = PlainFolder(libraryFolder() ?: return null)

@@ -316,6 +316,8 @@ class DesktopReader(
                 onOpenDefinitionQuery = ::define,
                 onSelectionStickToWordBoundary = { model.selectionWholeWords.value = it },
                 onSelectionClose = session.selection::clear,
+                onSelectionExtensionAction = { button -> session.selection.current?.text?.ifEmpty { null }?.let { button.run(text = it, book = session.bookAtPage()) } },
+                onExtensionAction = { button -> button.run(book = session.bookAtPage()) },
                 onApplyStyleProps = ::applyTextSettings,
                 onLeft = { leave(book) },
                 onPagePlaced = { _, accentColor -> book.setAccentColor(accentColor) },

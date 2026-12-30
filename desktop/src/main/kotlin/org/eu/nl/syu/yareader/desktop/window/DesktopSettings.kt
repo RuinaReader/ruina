@@ -57,6 +57,8 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.settings.ReadAloudSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionDetailsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsParts
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsSubScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupPage
@@ -219,8 +221,12 @@ class DesktopSettings(
             is SettingsSubScreen.ExportReadingInfo -> ({ ReadingInfoExportScreen(model().backups, showIncognitoStrip, onBack) })
             is SettingsSubScreen.Dictionary -> ({ DictionarySettings(model(), model()::tryDictionary, showIncognitoStrip, onBack) })
             is SettingsSubScreen.ProgramLog -> ({ LogPage(model().log, version, showIncognitoStrip, onBack) })
+            is SettingsSubScreen.Extensions -> if (!areExtensionsPossible()) null else ({ ExtensionsScreen(showIncognitoStrip, { onNavigate(SettingsSubScreen.ExtensionDetails(it)) }, onBack) })
+            is SettingsSubScreen.ExtensionDetails -> if (!areExtensionsPossible()) null else ({ ExtensionDetailsScreen(screen.id, showIncognitoStrip, onBack) })
             else -> null
         }
+
+        private fun areExtensionsPossible() = model().program.scriptHosts.isInstalled
 
         override fun staysOn(screen: SettingsSubScreen): Boolean = model().backups.staysOn(screen)
 
