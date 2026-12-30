@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -180,6 +181,10 @@ private fun OtherDevice.note(): String = when (link) {
     null -> stringResource(if (isShared) Res.string.device_sync_by_syncthing else Res.string.device_sync_by_other)
 }
 
+/** Behind what needs an answer. Undiluted, it would shout in the dark. */
+@Composable
+internal fun wrongGround(): Color = MaterialTheme.colorScheme.run { if (LocalIsDarkTheme.current) lerp(surfaceContainerHigh, errorContainer, .4f) else errorContainer }
+
 /** Whether all have the same, and if not, what to do about it. */
 @Composable
 private fun StatusCard(state: DeviceSync.State, others: List<OtherDevice>, mode: BookMode, onShowQuestions: () -> Unit) {
@@ -228,8 +233,7 @@ private fun StatusCard(state: DeviceSync.State, others: List<OtherDevice>, mode:
     val isWrong = problem != null || questions.isNotEmpty()
     Surface(
         shape = RoundedCornerShape(20.dp),
-        // Undiluted, it would shout in the dark
-        color = if (!isWrong) colors.surfaceContainerHigh else if (LocalIsDarkTheme.current) lerp(colors.surfaceContainerHigh, colors.errorContainer, .4f) else colors.errorContainer,
+        color = if (isWrong) wrongGround() else colors.surfaceContainerHigh,
         contentColor = if (isWrong) colors.onErrorContainer else colors.onSurface,
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
     ) {

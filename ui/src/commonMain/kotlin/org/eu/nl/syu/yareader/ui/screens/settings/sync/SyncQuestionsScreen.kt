@@ -238,7 +238,7 @@ fun SyncQuestionsNotice(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.errorContainer,
+        color = wrongGround(),
         contentColor = MaterialTheme.colorScheme.onErrorContainer
     ) {
         Column(modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)) {
