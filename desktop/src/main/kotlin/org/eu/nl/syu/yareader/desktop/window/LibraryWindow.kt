@@ -300,13 +300,12 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             sidebar.tab = tab
             controller.popBackStack(LibraryRoutes.Library, inclusive = false)
         }
-        val player = program.audio.player
         val isPlayer = controller.currentDestination?.hasRoute<AudioPlayerRoute>() == true
         val action: () -> Unit = when {
             event.key == Key.F5 -> ::syncNow
-            isPlayer && event.key == Key.Spacebar -> player::toggle
-            isPlayer && !event.isAltPressed && event.key == Key.DirectionLeft -> ({ player.skip(-AudiobookPlayer.BACK) })
-            isPlayer && !event.isAltPressed && event.key == Key.DirectionRight -> ({ player.skip(AudiobookPlayer.FORWARD) })
+            isPlayer && event.key == Key.Spacebar -> program.audio.player::toggle
+            isPlayer && !event.isAltPressed && event.key == Key.DirectionLeft -> ({ program.audio.player.skip(-AudiobookPlayer.BACK) })
+            isPlayer && !event.isAltPressed && event.key == Key.DirectionRight -> ({ program.audio.player.skip(AudiobookPlayer.FORWARD) })
             !event.isCtrlPressed -> return false
             event.key == Key.F -> ({
                 showTab(1)

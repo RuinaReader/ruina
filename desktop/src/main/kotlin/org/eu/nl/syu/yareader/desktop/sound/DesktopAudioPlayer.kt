@@ -55,15 +55,33 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 
 /** Plays the chapters of a book one after another, and remembers the place. For the thread of the window. */
-class DesktopAudioPlayer(
+class DesktopAudioPlayer private constructor(
     private val library: AudioLibrary,
     private val files: DesktopAudiobookFiles,
     private val turns: () -> SoundTurns,
-    private val output: AudioOutput = MpvOutput(),
+    outputFactory: () -> AudioOutput,
     private val tell: (String) -> Unit
 ) : AudiobookPlayer, SoundTurns.Player {
+    constructor(
+        library: AudioLibrary,
+        files: DesktopAudiobookFiles,
+        turns: () -> SoundTurns,
+        tell: (String) -> Unit
+    ) : this(library, files, turns, ::MpvOutput, tell)
+
+    constructor(
+        library: AudioLibrary,
+        files: DesktopAudiobookFiles,
+        turns: () -> SoundTurns,
+        output: AudioOutput,
+        tell: (String) -> Unit
+    ) : this(library, files, turns, { output }, tell)
+
     private val main = TaskQueues.main.asDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + main)
+    private val startedOutput = lazy(outputFactory)
+    private val output: AudioOutput by startedOutput
+    private var isWatchingOutput = false
     private val timer = SleepTimer { System.nanoTime() / 1_000_000 }
     private var ticker: Job? = null
     private var isEndReached = false
@@ -77,7 +95,9 @@ class DesktopAudioPlayer(
     override val speed = _speed.asStateFlow()
     override val sleep get() = timer.goal
 
-    init {
+    private fun watchOutput() {
+        if (isWatchingOutput) return
+        isWatchingOutput = true
         // What it was told may be older than what was opened meanwhile
         scope.launch { output.state.collect { refresh() } }
     }
@@ -98,6 +118,7 @@ class DesktopAudioPlayer(
     }
 
     private fun load(place: AudioPlace, play: Boolean) {
+        watchOutput()
         isEndReached = false
         _position.value = place.positionMs
         _now.update { it?.copy(index = place.chapter) }
@@ -218,7 +239,7 @@ class DesktopAudioPlayer(
     override fun setSpeed(speed: Float) {
         _speed.value = speed
         library.speed = speed
-        output.setSpeed(speed)
+        if (startedOutput.isInitialized()) output.setSpeed(speed)
     }
 
     override fun sleepIn(millis: Long) = wakeUp { sleepIn(millis) }
@@ -229,7 +250,7 @@ class DesktopAudioPlayer(
 
     private fun wakeUp(change: SleepTimer.() -> Unit) {
         timer.change()
-        output.setVolume(1f)
+        if (startedOutput.isInitialized()) output.setVolume(1f)
     }
 
     override fun timeLeft(goal: SleepGoal.At): Long = goal.atMillis - System.nanoTime() / 1_000_000
@@ -237,7 +258,7 @@ class DesktopAudioPlayer(
     override fun stop() {
         saveProgress()
         clear()
-        output.stop()
+        if (startedOutput.isInitialized()) output.stop()
     }
 
     private fun clear() {
@@ -276,7 +297,7 @@ class DesktopAudioPlayer(
         val last = withContext(main) { progress().also { clear() } }
         scope.cancel()
         last?.let { library.keepProgress(it) }
-        output.close()
+        if (startedOutput.isInitialized()) output.close()
     }
 
     private companion object {

@@ -153,6 +153,7 @@ class DesktopProgram private constructor(
             scriptHosts.close()
         }
         end.addStep("imports", 2.seconds) { imports.close() }
+        end.addStep("preferences", 1.seconds) { preferences.close() }
         end.addStep("sync", 10.seconds) { runBlocking { if (hasWindow) sync.finish() else sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }
     }

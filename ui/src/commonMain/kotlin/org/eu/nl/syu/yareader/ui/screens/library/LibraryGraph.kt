@@ -89,7 +89,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
                 navController.navigate(LibraryRoutes.History)
             },
             onShowBookmarks = {
-                library.requestLibraryRefresh()
+                if (library.allBooks.value.isEmpty()) library.requestLibraryRefresh() else library.loadBookmarkEntries()
                 navController.navigate(LibraryRoutes.Bookmarks)
             },
             onShowDebug = { if (AppInfo.current.isDebug) navController.navigate(LibraryRoutes.Debug) },
@@ -145,7 +145,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
                 },
                 onShowBookmarks = { book ->
                     book.id?.let {
-                        library.requestLibraryRefresh()
+                        if (library.allBooks.value.isEmpty()) library.requestLibraryRefresh() else library.loadBookmarkEntries()
                         navController.navigate("${LibraryRoutes.Bookmarks}/$it")
                     }
                 },
@@ -225,11 +225,15 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
         var currentName by rememberSaveable { mutableStateOf(route.seriesName) }
         var action by rememberSaveable { mutableStateOf<SeriesAction?>(null) }
         val seriesIcons by library.seriesIcons.collectAsState()
-        val books by produceState<List<BookInfo>?>(initialValue = null, currentName, route.firstBookId) {
+        val allBooks by library.allBooks.collectAsState()
+        val books by produceState<List<BookInfo>?>(initialValue = null, currentName, route.firstBookId, allBooks) {
             value = withContext(Dispatchers.IO) {
                 val name = normalizeSeriesName(currentName.ifEmpty { app.findBook(route.firstBookId, "").series.orEmpty() })
                 if (name.isEmpty()) emptyList()
-                else groupBooksBySeries(app.connection.awaitBookList(BooksSorting(), BookFilters()))[name].orEmpty()
+                else {
+                    val source = allBooks.ifEmpty { app.connection.awaitBookList(BooksSorting(), BookFilters()) }
+                    groupBooksBySeries(source)[name].orEmpty()
+                }
             }
         }
         SeriesActionDialogs(

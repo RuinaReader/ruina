@@ -192,7 +192,7 @@ fun Sidebar(state: SidebarState, app: AppScreens) {
                 }
                 Spacer(Modifier.height(16.dp))
                 Place(stringResource(Res.string.action_bookmarks), Icons.Outlined.BookmarkBorder, current == LibraryRoutes.Bookmarks, hasNames) {
-                    app.library.requestLibraryRefresh()
+                    if (app.library.allBooks.value.isEmpty()) app.library.requestLibraryRefresh() else app.library.loadBookmarkEntries()
                     show(LibraryRoutes.Bookmarks)
                 }
                 Place(stringResource(Res.string.reading_history), Icons.Outlined.History, current == LibraryRoutes.History, hasNames) {
