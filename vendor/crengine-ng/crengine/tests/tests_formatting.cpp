@@ -27,6 +27,8 @@
 #include <lvtextfm.h>
 #include <lvfntman.h>
 
+#include "../src/textlang.h"
+
 #include "gtest/gtest.h"
 
 void s_addLine(LFormattedText& txt, const lChar32* str, int flags, LVFontRef font) {
@@ -137,4 +139,40 @@ TEST(FormattingTests, testFormatting) {
     src = &buf->srctext[word20->src_text_index];
     txt = UnicodeToUtf8(lString32(src->u.t.text + word20->u.t.start, word20->u.t.len));
     EXPECT_STREQ(txt.c_str(), "Testing ");
+}
+
+// The lines of an English paragraph, without the spaces around them, for all widths of the text from 200 to 500
+static void s_forLinesOf(const lChar32* paragraph, int min_lines, void (*check)(const lString32Collection& lines, bool narrow)) {
+    LVFontRef font = fontMan->GetFont(20, 400, false, css_ff_sans_serif, cs8("FreeSans"));
+    lString32 text(paragraph);
+    for (int width = 200; width <= 500; width++) {
+        LFormattedText ftxt;
+        ftxt.AddSourceLine(text.c_str(), text.length(), 0x000000, 0xFFFFFF, font.get(), TextLangMan::getTextLangCfg(cs32("en")),
+                           LTEXT_ALIGN_WIDTH | LTEXT_HYPHENATE | LTEXT_FLAG_OWNTEXT, 16, 0, 0, NULL, 0, 0);
+        ftxt.Format(width, 2000);
+        formatted_text_fragment_t* buf = ftxt.GetBuffer();
+        lString32Collection lines;
+        for (int i = 0; i < buf->frmlinecount; i++) {
+            const formatted_line_t* line = buf->frmlines[i];
+            lString32 s;
+            for (int j = 0; j < (int)line->word_count; j++) {
+                const formatted_word_t* word = &line->words[j];
+                s << lString32(buf->srctext[word->src_text_index].u.t.text + word->u.t.start, word->u.t.len);
+            }
+            s.trim();
+            if (line->word_count > 0 && (line->words[line->word_count - 1].flags & LTEXT_WORD_CAN_HYPH_BREAK_LINE_AFTER))
+                s << U"-";
+            lines.add(s);
+        }
+        ASSERT_GE(lines.length(), min_lines);
+        check(lines, width < 400);
+    }
+}
+
+TEST(FormattingTests, noDashAtTheStartOfALine) {
+    s_forLinesOf(U"He waited\u2014nobody came\u2014and waited\u2014\u201Cstill nobody\u201D\u2014until the evening\u2014it was dark\u2014and went home\u2014alone.", 2,
+                 [](const lString32Collection& lines, bool) {
+                     for (int i = 1; i < lines.length(); i++)
+                         EXPECT_NE(lines[i][0], 0x2014) << UnicodeToUtf8(lines[i - 1]).c_str() << " / " << UnicodeToUtf8(lines[i]).c_str();
+                 });
 }

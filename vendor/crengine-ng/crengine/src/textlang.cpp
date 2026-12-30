@@ -490,6 +490,14 @@ lChar32 lb_char_sub_func_english(struct LineBreakContext* lbpCtx, const lChar32*
                     }
                 }
             }
+            if (replacement == text[pos]) {
+                // 3. Between two words: a line should not begin with the dash.
+                //    Quotation marks forbid a break beside them, but after the dash of blah—“blah there has to be one:
+                //    a zero width space gives it, whatever follows.
+                new_lbc = next_usable > 0 ? lb_get_char_class(lbpCtx, text[pos + 1]) : LBP_Undefined;
+                bool is_word_next = new_lbc == LBP_AL || new_lbc == LBP_NU || new_lbc == LBP_QU || new_lbc == LBP_OP;
+                replacement = is_word_next ? 0x200B : '}';
+            }
             return replacement;
         } break;
         default:

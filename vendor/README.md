@@ -20,6 +20,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - An EPUB cover is also found when `cover-image` is not the only property of its item.
 - `LVDocView::LoadDocument` can be told which file of an archive to open. Test: `tests_archive_entry.cpp`.
 - After a crash the engine calls the handler of the system correctly, so that Android writes a crash report.
+- In English text a line doesn't begin with a dash: it stays with the word before it (`textlang.cpp`). Upstream has this as a part of the line breaking below. Test: `noDashAtTheStartOfALine`.
 
 ### Left out on purpose
 
