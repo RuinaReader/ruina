@@ -91,6 +91,7 @@ import org.eu.nl.syu.yareader.ui.screens.audiobooks.audiobookGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
 import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsSubScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
@@ -109,8 +110,18 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     val settings: StateFlow<SRProperties> get() = main.settings
 
     val opening = WindowOpening(program)
-    val reader by lazy { DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library, opening, { covers }) }
+    val reader by lazy {
+        DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library, opening, { covers }) {
+            openSettings(SettingsSubScreen.TTS)
+        }
+    }
     private var navController: NavController? = null
+    private var nextSettings: SettingsSubScreen = SettingsSubScreen.Main
+
+    private fun openSettings(screen: SettingsSubScreen) {
+        nextSettings = screen
+        navController?.navigate(LibraryRoutes.Settings)
+    }
     val sidebar = SidebarState().apply {
         if (program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB) == "1")
             tab = program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()?.coerceIn(0, 2) ?: 0
@@ -235,7 +246,10 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                     }
                 }
                 aboutGraph(screens, parts.version, onReplayIntro = ::replayFirstStart)
-                composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
+                composable(LibraryRoutes.Settings) {
+                    val start = remember { nextSettings.also { nextSettings = SettingsSubScreen.Main } }
+                    SettingsScreen(settingsModel, parts, screens.hasStatusStrip, initialScreen = start, onBack = screens::leaveSettings)
+                }
                 composable(LibraryRoutes.HomeSettings) { HomeSettings(settingsModel, screens.hasStatusStrip, onBack = screens::leaveSettings) }
                 composable(LibraryRoutes.Devices) {
                     DeviceSyncSettings(

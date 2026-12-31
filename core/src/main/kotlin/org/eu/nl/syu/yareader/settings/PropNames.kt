@@ -302,6 +302,11 @@ object PropNames {
         // See Document.PROP_PER_DOC_EMBEDDED_STYLES
         const val PROP_DOC_EMBEDDED_STYLES_DEF = "app.crengine.def.value.doc.embedded.styles"
 
+        // Default value for option "Allow to use embedded into document fonts": integer
+        // -1 - don't use; 0 - false; 1 - true
+        // See Document.PROP_PER_DOC_EMBEDDED_FONTS
+        const val PROP_DOC_EMBEDDED_FONTS_DEF = "app.crengine.def.value.doc.embedded.fonts"
+
         // available options for SELECTION_ACTION setting
         const val SELECTION_ACTION_TOOLBAR = 0
         const val SELECTION_ACTION_COPY = 1

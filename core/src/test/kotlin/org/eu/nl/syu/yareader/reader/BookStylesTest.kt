@@ -20,7 +20,9 @@ package org.eu.nl.syu.yareader.reader
 
 import org.eu.nl.syu.yareader.engine.EngineRenderingMode
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.PropNames.App
 import org.eu.nl.syu.yareader.settings.PropNames.Document
+import org.eu.nl.syu.yareader.settings.PropNames.Engine
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,9 +67,48 @@ class BookStylesTest {
 
     @Test
     fun aNewBookLooksAsTheUserWantsAllOfThem() {
-        BookStyles.useDefaults(book, areStylesUsed = false)
+        BookStyles.useDefaults(book, areStylesUsed = false, areFontsUsed = false)
         assertTrue(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
-        BookStyles.useDefaults(book, areStylesUsed = true)
+        assertTrue(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG))
+        BookStyles.useDefaults(book, areStylesUsed = true, areFontsUsed = true)
         assertFalse(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
+        assertFalse(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG))
+    }
+
+    @Test
+    fun oldUnusedEngineValuesDoNotTurnOffBookStylesOrFonts() {
+        val oldOff = SRProperties().apply {
+            setBool(Engine.PROP_EMBEDDED_STYLES, false)
+            setBool(Engine.PROP_EMBEDDED_FONTS, false)
+        }
+        assertTrue(BookStyles.areStylesWanted(oldOff))
+        assertTrue(BookStyles.areFontsWanted(oldOff))
+        BookStyles.useDefaults(book, BookStyles.areStylesWanted(oldOff), BookStyles.areFontsWanted(oldOff))
+        assertFalse(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
+        assertFalse(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG))
+
+        val explicitlyUnset = SRProperties(oldOff).apply {
+            setInt(App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
+            setInt(App.PROP_DOC_EMBEDDED_FONTS_DEF, -1)
+        }
+        assertTrue(BookStyles.areStylesWanted(explicitlyUnset))
+        assertTrue(BookStyles.areFontsWanted(explicitlyUnset))
+
+        val turnedOff = SRProperties().apply {
+            setInt(App.PROP_DOC_EMBEDDED_STYLES_DEF, 0)
+            setInt(App.PROP_DOC_EMBEDDED_FONTS_DEF, 0)
+        }
+        assertFalse(BookStyles.areStylesWanted(turnedOff))
+        assertFalse(BookStyles.areFontsWanted(turnedOff))
+        BookStyles.useDefaults(book, BookStyles.areStylesWanted(turnedOff), BookStyles.areFontsWanted(turnedOff))
+        assertTrue(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
+        assertTrue(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG))
+
+        val turnedOn = SRProperties(oldOff).apply {
+            setInt(App.PROP_DOC_EMBEDDED_STYLES_DEF, 1)
+            setInt(App.PROP_DOC_EMBEDDED_FONTS_DEF, 1)
+        }
+        assertTrue(BookStyles.areStylesWanted(turnedOn))
+        assertTrue(BookStyles.areFontsWanted(turnedOn))
     }
 }

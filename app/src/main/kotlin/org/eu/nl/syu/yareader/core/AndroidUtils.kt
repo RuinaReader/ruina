@@ -42,6 +42,7 @@ import android.view.WindowManager
 import java.io.File
 import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
+import org.eu.nl.syu.yareader.settings.SettingsManager
 
 /** The pictures that can lie behind the text of a book. */
 val Context.pageBackgrounds: PageBackgrounds get() = PageBackgrounds(File(filesDir, "backgrounds"), AssetResources(this))
@@ -71,6 +72,22 @@ object AndroidUtils {
         }
         return ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
+
+    fun screenOrientationCode(value: String?): Int {
+        val ordinal = value?.toIntOrNull()
+        val orientation = ordinal?.let { runCatching { SettingsManager.ScreenOrientation.byOrdinal(it) }.getOrNull() }
+            ?: SettingsManager.ScreenOrientation.SYSTEM_SENSOR
+        return orientation.code
+    }
+
+    /** Converts a saved brightness percent (0..100, or -1 for system default) to [WindowManager.LayoutParams.screenBrightness]. */
+    fun windowBrightnessOf(percent: Int): Float =
+        if (percent < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        else (percent.coerceIn(0, 100) / 100f).coerceAtLeast(0.01f)
+
+    /** Converts [WindowManager.LayoutParams.screenBrightness] back to 0..100, or -1 for system default. */
+    fun brightnessPercentOf(windowBrightness: Float): Int =
+        if (windowBrightness < 0f) -1 else (windowBrightness.coerceIn(0f, 1f) * 100f).roundToInt()
 
     fun applyScreenOrientation(activity: Activity, screenOrientation: Int) {
         activity.requestedOrientation = screenOrientation

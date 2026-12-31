@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.reader
 
 import org.eu.nl.syu.yareader.engine.EngineRenderingMode
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.PropNames.App
 import org.eu.nl.syu.yareader.settings.PropNames.Document
 import org.eu.nl.syu.yareader.settings.SRProperties
 
@@ -41,8 +42,19 @@ object BookStyles {
         return commands(after).filter { (command, value) -> old[command] != value }
     }
 
+    /** Whether new books use the book's own styles; old engine keys are ignored. */
+    fun areStylesWanted(settings: SRProperties): Boolean =
+        settings.getInt(App.PROP_DOC_EMBEDDED_STYLES_DEF, -1) != 0
+
+    /** Whether new books use the book's own fonts; old engine keys are ignored. */
+    fun areFontsWanted(settings: SRProperties): Boolean =
+        settings.getInt(App.PROP_DOC_EMBEDDED_FONTS_DEF, -1) != 0
+
     /** For a book that nobody has read yet. */
-    fun useDefaults(book: BookInfo, areStylesUsed: Boolean) = book.set(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG, !areStylesUsed)
+    fun useDefaults(book: BookInfo, areStylesUsed: Boolean, areFontsUsed: Boolean = true) {
+        book.set(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG, !areStylesUsed)
+        book.set(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG, !areFontsUsed)
+    }
 
     /** As the page for the style of a book shows them. */
     fun write(book: BookInfo, to: SRProperties) {

@@ -495,7 +495,7 @@ private fun OtherTab(props: SRProperties, scroll: ScrollState, onCommit: (SRProp
     val shapingIdx = if (shapingCode == 2) 1 else 0
 
     val minSpace = props.getInt(PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, 75)
-    val maxLetterSpacing = props.getInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, 0)
+    val maxLetterSpacing = props.getInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, 3)
 
     Column(
         modifier = Modifier.verticalScroll(scroll),

@@ -20,7 +20,9 @@ package org.eu.nl.syu.yareader.settings
 
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent
+import android.view.WindowManager
 import org.eu.nl.syu.yareader.AppIcon
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.junit.Assert.assertEquals
@@ -195,5 +197,30 @@ class SettingsTest {
         )
         // One without a name is an error
         for (action in ReaderActionRegistry.AVAILABLE_ACTIONS.toList() + others) action.nameResId
+    }
+
+    @Test
+    fun screenOrientationCodeFallsBackToSystem() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, AndroidUtils.screenOrientationCode("0"))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, AndroidUtils.screenOrientationCode("1"))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, AndroidUtils.screenOrientationCode("4"))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, AndroidUtils.screenOrientationCode("5"))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, AndroidUtils.screenOrientationCode(null))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, AndroidUtils.screenOrientationCode("99"))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, AndroidUtils.screenOrientationCode("bad"))
+    }
+
+    @Test
+    fun brightnessConvertsBetweenPercentAndWindowValue() {
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, AndroidUtils.windowBrightnessOf(-1), 0.0001f)
+        assertEquals(0.01f, AndroidUtils.windowBrightnessOf(0), 0.0001f)
+        assertEquals(0.5f, AndroidUtils.windowBrightnessOf(50), 0.0001f)
+        assertEquals(1.0f, AndroidUtils.windowBrightnessOf(100), 0.0001f)
+        assertEquals(1.0f, AndroidUtils.windowBrightnessOf(150), 0.0001f)
+
+        assertEquals(-1, AndroidUtils.brightnessPercentOf(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE))
+        assertEquals(0, AndroidUtils.brightnessPercentOf(0f))
+        assertEquals(50, AndroidUtils.brightnessPercentOf(0.5f))
+        assertEquals(100, AndroidUtils.brightnessPercentOf(1f))
     }
 }

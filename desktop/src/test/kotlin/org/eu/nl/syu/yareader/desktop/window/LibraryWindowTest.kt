@@ -482,6 +482,7 @@ class LibraryWindowTest {
         val left = number(book)
         tap("Options")
         waitUntil("the settings are there", 10_000) { window.reader.current == null }
+        await("Read Aloud")
         tap("Back")
         await("Start reading")
         waitUntil("it goes on at the same sentence", 10_000) { window.reader.current?.let(::number) == left }

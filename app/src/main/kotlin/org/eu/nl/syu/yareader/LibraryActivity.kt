@@ -316,10 +316,16 @@ open class LibraryActivity : AppCompatActivity() {
                 mSettingsManager?.setSetting(PropNames.App.FULLSCREEN, value, true)
             }
 
-        // Nothing is done yet about these three
         override var brightness: Int
-            get() = -1
-            set(_) = Unit
+            get() = AndroidUtils.brightnessPercentOf(window.attributes.screenBrightness)
+            set(value) {
+                val target = AndroidUtils.windowBrightnessOf(value)
+                val attrs = window.attributes
+                if (attrs.screenBrightness != target) {
+                    attrs.screenBrightness = target
+                    window.attributes = attrs
+                }
+            }
 
         override fun lockOrientation() = Unit
         override fun unlockOrientation() = Unit
@@ -491,6 +497,7 @@ open class LibraryActivity : AppCompatActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         keepInsetAnimationsFromCompose()
         applyReaderCutoutModeSetting()
+        applyScreenOrientationSetting(mSettingsManager?.properties?.getProperty(PropNames.App.SCREEN_ORIENTATION))
 
         // The theme takes its colours from here
         val lastBook = LastBookSnapshot.read(this)?.also { it.settings = mSettingsManager?.properties }
@@ -1309,6 +1316,7 @@ open class LibraryActivity : AppCompatActivity() {
 
         mSettingsManager?.properties?.let { props ->
             readerView.updateSettings(props)
+            readerDevice.brightness = props.getInt(PropNames.App.SCREEN_BACKLIGHT, -1)
         }
 
         applyWindowInsets()
@@ -1457,6 +1465,7 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderLoadedPath = null
         mReaderRouteState.value = null
         readerViewModel.resetPanelTokens()
+        readerDevice.brightness = -1
         applyWindowInsets()
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostDisposed")
     }
@@ -1622,6 +1631,23 @@ open class LibraryActivity : AppCompatActivity() {
             PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP -> {
                 applyReaderCutoutModeSetting()
             }
+
+            PropNames.App.SCREEN_ORIENTATION -> {
+                applyScreenOrientationSetting(value)
+            }
+
+            PropNames.App.SCREEN_BACKLIGHT -> {
+                if (mRouteReaderView != null) {
+                    readerDevice.brightness = Utils.parseInt(value, -1)
+                }
+            }
+        }
+    }
+
+    private fun applyScreenOrientationSetting(value: String?) {
+        val code = AndroidUtils.screenOrientationCode(value)
+        if (requestedOrientation != code) {
+            AndroidUtils.applyScreenOrientation(this, code)
         }
     }
 
