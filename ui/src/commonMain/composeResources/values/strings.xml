@@ -269,9 +269,9 @@
     <string name="finished_reading">Finished</string>
     <string name="planned">Planned</string>
     <string name="title_dialog_bookinfo">Book Information</string>
-    <string name="reading_history">Reading History</string>
-    <string name="delete_reading_history">Delete Reading History</string>
-    <string name="delete_reading_history_confirm">Delete reading history for this entry?</string>
+    <string name="reading_history">Reading stats</string>
+    <string name="delete_reading_history">Delete reading time</string>
+    <string name="delete_reading_history_confirm">Delete the time you read “%1$s” on %2$s?</string>
     <string name="rating">Rating</string>
     <string name="title">Title</string>
     <string name="authors">Author(s)</string>
@@ -1232,8 +1232,6 @@
     <string name="sync_arrival_stay">Stay here</string>
     <string name="custom_color">Custom color</string>
     <string name="action_menu">Menu</string>
-    <string name="previous_week">Previous week</string>
-    <string name="next_week">Next week</string>
     <string name="startup_loading_settings">Loading settings</string>
     <string name="startup_unknown_error">Unknown startup error</string>
     <string name="error_no_details">No additional details</string>
@@ -1261,4 +1259,46 @@
     <string name="speech_no_voice">speech-dispatcher has no voice. Install one, such as espeak-ng, and try again.</string>
     <string name="speech_not_working">The speech service, speech-dispatcher, doesn’t answer.</string>
     <string name="speech_needs_pipewire">There can be gaps between sentences. With PipeWire there would be none.</string>
+    <string name="stats_week">Week</string>
+    <string name="stats_month">Month</string>
+    <string name="stats_year">Year</string>
+    <string name="stats_all">All</string>
+    <string name="stats_previous">Earlier</string>
+    <string name="stats_next">Later</string>
+    <string name="stats_in">in %1$s</string>
+    <string name="stats_from_to">%1$s – %2$s</string>
+    <string name="stats_since">since %1$s</string>
+    <plurals name="stats_on_days">
+        <item quantity="one">%1$s, on %2$d day</item>
+        <item quantity="other">%1$s, on %2$d days</item>
+    </plurals>
+    <string name="stats_what_you_read">What you read</string>
+    <string name="stats_finished">Books finished</string>
+    <string name="stats_words">Words</string>
+    <string name="stats_longest">Longest sitting</string>
+    <string name="stats_days_in_a_row">Most days in a row</string>
+    <string name="stats_speed">Speed</string>
+    <string name="stats_words_a_minute">words a minute</string>
+    <string name="stats_time_and_speed">%1$s · %2$d words a minute</string>
+    <string name="stats_time_of_day">Time of day</string>
+    <string name="stats_books">Books</string>
+    <string name="rewind_title">Your year in books</string>
+    <plurals name="rewind_days">
+        <item quantity="one">Read on %1$d day.</item>
+        <item quantity="other">Read on %1$d days, most of it in %2$s.</item>
+    </plurals>
+    <string name="rewind_most_read">The book you spent the most time with</string>
+    <plurals name="rewind_finished">
+        <item quantity="one">%1$d book finished</item>
+        <item quantity="other">%1$d books finished</item>
+    </plurals>
+    <string name="rewind_first_and_last">The first on %1$s, the last on %2$s.</string>
+    <string name="rewind_faster">You read faster</string>
+    <string name="rewind_slower">You read slower</string>
+    <string name="rewind_speed">Your reading speed</string>
+    <string name="rewind_speeds">%1$d words a minute in %2$s, %3$d in %4$s.</string>
+    <string name="rewind_when">When you read</string>
+    <string name="rewind_hours">Most of all between %1$s and %2$s.</string>
+    <string name="rewind_next">Next page</string>
+    <string name="rewind_previous">Previous page</string>
 </resources>

@@ -200,7 +200,7 @@ org.eu.nl.syu.yareader/
 │   ├── screens/
 │   │   ├── audiobooks/    # Audiobook browsing and playback screens
 │   │   ├── debug/         # Debug screens
-│   │   ├── history/       # Reading history screen
+│   │   ├── history/       # Reading stats and the look back on a year
 │   │   ├── importexport/  # Import/export functionality UI
 │   │   ├── library/       # Library/book management screens
 │   │   ├── loading/       # Loading screen
@@ -248,6 +248,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
 - `ReaderSessionTest` runs with the real engine on both systems
 - `ReadingClock` counts the reading time by pages: skimmed pages, short looks into a book and hours on one page don't count. A sitting is one `ReadingSession` that grows; `words` and `wordsTime` of it give the reading speed. Never count time by how long a book is open
+- `ReadingStats` in `:core` counts what the page *Reading stats* and the look back on a year (`RewindScreen`) show. Speed leaves out what is much faster or slower than usual for this user. When a book was finished isn't stored: it is the last time it was read
 - Links, pictures and bookmarks in the text answer to a long press. On Linux links and bookmarks to a click, pictures to holding
 - Tap zones are only for fingers. With a mouse the left and right third turn pages, a click between them and the right or middle button anywhere open the menu
 - On Linux a click that turns pages or opens a panel acts when the button is let go, and doesn't wait for a second one. Text is selected by dragging or holding, and by a double click where a click doesn't turn pages

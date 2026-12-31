@@ -56,7 +56,9 @@ import org.eu.nl.syu.yareader.ui.components.MessageDialog
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookOverviewRoute
-import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
+import org.eu.nl.syu.yareader.ui.screens.history.ReadingStatsScreen
+import org.eu.nl.syu.yareader.ui.screens.history.RewindRoute
+import org.eu.nl.syu.yareader.ui.screens.history.RewindScreen
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -84,8 +86,8 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
             },
             onOpenAudioPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) { launchSingleTop = true } },
             onOpenAudiobookOverview = { bookId -> if (app.hasAudiobooks) navController.navigate(AudiobookOverviewRoute(bookId)) },
-            onShowHistory = {
-                app.main.showReadingHistory()
+            onShowHistory = { period ->
+                app.main.showReadingHistory(period = period)
                 navController.navigate(LibraryRoutes.History)
             },
             onShowBookmarks = {
@@ -291,16 +293,25 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
 
     composable(LibraryRoutes.History) {
         val bookId by app.main.selectedBookId.collectAsState()
-        Surface(modifier = Modifier.fillMaxSize()) {
-            ReadingHistoryScreen(
-                dbServiceAccessor = app.connection,
-                bookId = bookId,
-                onNavigateBack = {
-                    app.back()
-                    app.main.hideReadingHistory()
-                }
-            )
-        }
+        val books by library.allBooks.collectAsState()
+        LaunchedEffect(Unit) { if (books.isEmpty()) library.requestLibraryRefresh() }
+        ReadingStatsScreen(
+            library = app.connection,
+            books = books,
+            covers = app.covers,
+            book = bookId,
+            firstPeriod = app.main.statsPeriod,
+            showIncognitoStrip = app.hasStatusStrip,
+            onShowBook = app::showBook,
+            onShowRewind = { year -> navController.navigate(RewindRoute(year)) },
+            onBack = app::back
+        )
+    }
+
+    composable<RewindRoute> { entry ->
+        val books by library.allBooks.collectAsState()
+        LaunchedEffect(Unit) { if (books.isEmpty()) library.requestLibraryRefresh() }
+        RewindScreen(entry.toRoute<RewindRoute>().year, app.connection, books, app.covers, app.hasStatusStrip, app::back)
     }
 
     composable(LibraryRoutes.SyncQuestions) {

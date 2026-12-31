@@ -103,6 +103,7 @@ import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
+import org.eu.nl.syu.yareader.ui.screens.history.readingTime
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.eu.nl.syu.yareader.ui.components.ClosedBook
@@ -525,15 +526,6 @@ private fun PagePile(pages: Int, isToday: Boolean, isFuture: Boolean) {
                 }
             }
     )
-}
-
-@Composable
-private fun readingTime(duration: Long): String {
-    val minutes = duration / 60_000
-    return when {
-        minutes >= 60 -> stringResource(Res.string.reading_time_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
-        else -> stringResource(Res.string.reading_time_minutes, minutes.toInt())
-    }
 }
 
 @Composable

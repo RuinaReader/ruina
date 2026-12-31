@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.StatsSpan
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
@@ -87,7 +88,7 @@ import org.jetbrains.compose.resources.stringResource
 fun LibraryScreen(
     onShowSettings: () -> Unit,
     onShowAbout: () -> Unit,
-    onShowHistory: () -> Unit,
+    onShowHistory: (StatsSpan.Period) -> Unit,
     onShowBookmarks: () -> Unit,
     onShowDebug: () -> Unit,
     incognitoMode: Boolean,
@@ -186,7 +187,7 @@ fun LibraryScreen(
                     bookCoverManager = bookCoverManager,
                     onOpenBook = onOpenBook,
                     onOpenBookInfo = onOpenBookInfo,
-                    onShowHistory = onShowHistory,
+                    onShowHistory = { onShowHistory(StatsSpan.Period.WEEK) },
                     onShowBooks = { showTab(1) },
                     onOpenImport = onOpenImport,
                     onShowSyncQuestions = onShowSyncQuestions,
@@ -220,7 +221,7 @@ fun LibraryScreen(
                     incognitoMode = incognitoMode,
                     onToggleIncognito = onToggleIncognito,
                     onShowBookmarks = onShowBookmarks,
-                    onShowHistory = onShowHistory,
+                    onShowHistory = { onShowHistory(StatsSpan.Period.YEAR) },
                     onShowSettings = onShowSettings,
                     onShowAbout = onShowAbout,
                     onShowDebug = onShowDebug

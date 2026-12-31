@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.reader.StatsSpan
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -44,12 +45,14 @@ class MainViewModel(app: AppServices = AppServices.current) : ViewModel(), Setti
     private val _selectedBookId = MutableStateFlow<Long?>(null)
     val selectedBookId: StateFlow<Long?> = _selectedBookId.asStateFlow()
 
-    fun showReadingHistory(bookId: Long? = null) {
-        _selectedBookId.value = bookId
-    }
+    /** What the stats begin with. */
+    var statsPeriod = StatsSpan.Period.YEAR
+        private set
 
-    fun hideReadingHistory() {
-        _selectedBookId.value = null
+    /** @param bookId the only book that is looked at. */
+    fun showReadingHistory(bookId: Long? = null, period: StatsSpan.Period = StatsSpan.Period.YEAR) {
+        statsPeriod = period
+        _selectedBookId.value = bookId
     }
 
     fun setIncognitoMode(enabled: Boolean) {

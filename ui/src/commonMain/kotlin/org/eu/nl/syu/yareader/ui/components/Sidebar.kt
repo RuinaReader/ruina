@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.ui.AppScreens
@@ -91,6 +92,7 @@ import org.eu.nl.syu.yareader.ui.icons.Icons
 import org.eu.nl.syu.yareader.ui.platform.isWindowRoomy
 import org.eu.nl.syu.yareader.ui.platform.sidewaysPointer
 import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.screens.history.RewindRoute
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -156,7 +158,7 @@ fun Sidebar(state: SidebarState, app: AppScreens) {
     val hasNames = state.hasNames
     val current = when {
         route.startsWith(LibraryRoutes.Bookmarks) -> LibraryRoutes.Bookmarks
-        route == LibraryRoutes.History -> route
+        route == LibraryRoutes.History || entry?.destination?.hasRoute<RewindRoute>() == true -> LibraryRoutes.History
         route in listOf(LibraryRoutes.Devices, LibraryRoutes.ConnectDevice, LibraryRoutes.SyncQuestions) -> LibraryRoutes.Devices
         route in listOf(LibraryRoutes.Settings, LibraryRoutes.HomeSettings) -> LibraryRoutes.Settings
         route in listOf(LibraryRoutes.About, LibraryRoutes.OpenSourceLicenses) -> LibraryRoutes.About

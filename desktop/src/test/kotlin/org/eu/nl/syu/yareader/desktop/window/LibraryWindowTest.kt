@@ -50,6 +50,7 @@ import androidx.compose.ui.test.withKeyDown
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalTime
+import java.util.Calendar
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -61,6 +62,7 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.db.awaitSaveReadingSession
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
@@ -79,6 +81,7 @@ import org.eu.nl.syu.yareader.playback.MediaCommand
 import org.eu.nl.syu.yareader.playback.MediaControls
 import org.eu.nl.syu.yareader.playback.NowPlaying
 import org.eu.nl.syu.yareader.reader.ReaderCommand
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
 import org.eu.nl.syu.yareader.ui.screens.reader.PICTURE
@@ -181,7 +184,7 @@ class LibraryWindowTest {
     }
 
     /** By itself, the framework goes on with a coroutine on any thread, and two of them sometimes wait for each other for ever. */
-    private fun use(steps: DesktopComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 1100, height = 900, effectContext = StandardTestDispatcher()) {
+    private fun use(width: Int = 1100, height: Int = 900, steps: DesktopComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = width, height = height, effectContext = StandardTestDispatcher()) {
         setContent { window.Content() }
         try {
             steps()
@@ -263,7 +266,7 @@ class LibraryWindowTest {
         assertEquals("the way back is in the same corner of all pages: $corners", 1, corners.toSet().size)
         for (i in 1..3) tap("Back")
         // The sidebar stays beside all of them
-        for ((page, wayBack) in listOf("Bookmarks" to "Back", "Reading History" to "Back")) {
+        for ((page, wayBack) in listOf("Bookmarks" to "Back", "Reading stats" to "Back")) {
             tap(page)
             tap(wayBack)
         }
@@ -278,6 +281,32 @@ class LibraryWindowTest {
         for (license in program.services.licenses) assertTrue(license.id, program.services.readLicense(license.assetFileName).length > 500)
         tap("Home")
         await("This week")
+    }
+
+    @Test
+    fun aYearCanBeLookedBackOn() = use {
+        chooseFolder()
+        val year = Calendar.getInstance().get(Calendar.YEAR) - 1
+        val book = runBlocking { program.library.awaitFindBooksByPathName("stream:/files/house.fb2") }.single()
+        for ((month, pace) in listOf(Calendar.MARCH to 200, Calendar.MARCH to 220, Calendar.MAY to 260)) {
+            val start = Calendar.getInstance().apply { clear(); set(year, month, pace / 20, 20, 0) }.timeInMillis
+            runBlocking { program.library.awaitSaveReadingSession(ReadingSession(0, book.id!!, start, 40 * 60_000L, pace * 40, 40 * 60_000L)) }
+        }
+        tap("Reading stats")
+        tap("Earlier")
+        await("2 h 0 min")
+        await("in $year, on 3 days")
+        await("226")
+        tap("Your year in books")
+        for (page in listOf("2 h 0 min", "The book you spent the most time with", "You read faster", "When you read")) {
+            tap("Next page")
+            await(page)
+        }
+        tap("Back")
+        await("Longest sitting")
+        // The end of the year is also in the first week of the next one
+        for (period in listOf("Week", "Month")) tap(period)
+        await("in December $year")
     }
 
     @Test
