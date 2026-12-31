@@ -982,7 +982,12 @@ class DeviceSync(private val platform: SyncPlatform) {
             } catch (_: IOException) {
                 null
             }
-            if (rev != null && rev > mem.revision) mem.copy(revision = rev, isUnshared = false) else mem
+            when {
+                // The copy is older than what the others got last, and has to go above that
+                !hasValidMemoryFile -> mem.copy(revision = maxOf(rev ?: 0L, mem.revision) + 1, isUnshared = true)
+                rev != null && rev > mem.revision -> mem.copy(revision = rev, isUnshared = false)
+                else -> mem
+            }
         }
         return (applied ?: Memory(device = UUID.randomUUID().toString().replace("-", "").take(16), name = platform.defaultName))
             .also(::show)

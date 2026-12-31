@@ -52,7 +52,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
     }
 
     private val lock = ReentrantLock()
-    private val writes = AtomicLong(0L)
+    private val writes = AtomicLong(SqlDatabase.firstWriteCount())
     private val levels = ArrayDeque<Level>()
     private var isClosed = false
 

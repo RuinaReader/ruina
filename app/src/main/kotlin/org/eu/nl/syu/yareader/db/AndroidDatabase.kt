@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong
 /** Android's SQLite. */
 class AndroidDatabase(private val db: SQLiteDatabase) : SqlDatabase {
 
-    private val writes = AtomicLong(0L)
+    private val writes = AtomicLong(SqlDatabase.firstWriteCount())
 
     override val writeCount: Long get() = writes.get()
 

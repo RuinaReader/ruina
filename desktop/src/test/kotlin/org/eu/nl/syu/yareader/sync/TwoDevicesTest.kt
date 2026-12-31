@@ -592,6 +592,9 @@ class TwoDevicesTest {
         computer.exchange()
         assertTrue(File(memFile.path + ".bak").exists())
 
+        fun published() = Regex("\"revision\"\\s*:\\s*(\\d+)").find(shared.walk().first { it.name == "$originalId.json" }.readText())!!.groupValues[1].toLong()
+        val before = published()
+
         // Corrupt memory.json and open a fresh DeviceSync instance
         memFile.writeText("{broken")
         val freshSettings = JsonFileStore.open(File(home, "computer/settings.json"))
@@ -601,6 +604,8 @@ class TwoDevicesTest {
             val recoveredId = await { fresh.ownId() }
             assertEquals("must recover original device ID from backup", originalId, recoveredId)
             assertEquals("{broken", File(memFile.path + ".damaged").readText())
+            await { fresh.runAndWait() }
+            assertTrue("the others would ignore an older file", published() > before)
         } finally {
             await { fresh.close() }
         }

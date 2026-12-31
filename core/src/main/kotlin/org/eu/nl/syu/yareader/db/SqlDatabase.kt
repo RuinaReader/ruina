@@ -85,6 +85,11 @@ interface SqlDatabase : AutoCloseable {
     fun contains(column: String, words: List<String>): SqlCondition
 
     override fun close()
+
+    companion object {
+        /** Where to start with [writeCount]: a database that is opened again must not come to a number of the last one. */
+        fun firstWriteCount(): Long = System.currentTimeMillis() shl 20
+    }
 }
 
 /** What to do if a new row breaks a rule of the table, such as UNIQUE. */
