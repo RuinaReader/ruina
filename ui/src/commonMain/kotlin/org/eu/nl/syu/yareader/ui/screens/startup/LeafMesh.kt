@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
@@ -40,12 +39,13 @@ import org.eu.nl.syu.yareader.image.drawMesh
 internal class LeafMesh {
     val xs = FloatArray(POINTS)
     private val ys = FloatArray(POINTS)
-    private val angles = FloatArray(COLUMNS + 1)
+    private val slopes = FloatArray(POINTS)
+    private val paper = IntArray(POINTS)
     private val folds = IntArray(ROWS + 1)
     private val vertices = FloatArray(POINTS * 2)
     private val shades = IntArray(POINTS)
 
-    /** Screen position of the free edge halfway down the page. */
+    /** Screen position of the visible edge halfway down the page. */
     var edgeX = 0f
         private set
 
@@ -90,18 +90,19 @@ internal class LeafMesh {
             for (column in 0..COLUMNS) {
                 val u = column / COLUMNS.toFloat()
                 val angle = (rowBase + lag * lift * (.35f - u)).coerceIn(0f, PI.toFloat()) + lying * RISE[column]
+                val rise = sin(angle)
                 if (column > 0) {
                     x += cos(angle) * strip
-                    z += sin(angle) * strip
+                    z += rise * strip
                 }
-                if (row == ROWS / 2) angles[column] = angle
                 val scale = eye / (eye - z)
                 val i = row * (COLUMNS + 1) + column
+                slopes[i] = rise
                 xs[i] = viewX + (page.left + x - viewX) * scale
                 ys[i] = viewY + (y - viewY) * scale
             }
         }
-        edgeX = xs[(ROWS / 2) * (COLUMNS + 1) + COLUMNS]
+        edgeX = xs[MIDDLE + COLUMNS]
     }
 
     private fun draw(canvas: Canvas, front: ImageBitmap, back: ImageBitmap, paint: Paint) {
@@ -121,41 +122,52 @@ internal class LeafMesh {
         if (least < COLUMNS) drawSide(canvas, front, false, paint)
     }
 
-    /** A fan of pages. All the strips straighten together at the vertical, where we change sides. */
-    fun placePage(page: Rect, turn: Float, eye: Float, body: Float) {
+    /** The paper near the spine turns first. The free edge can still show its front. */
+    fun placePage(page: Rect, turn: Float, eye: Float, body: Float, back: Boolean): Boolean {
+        if (back && turn < .25f || !back && turn > .75f) return false
+        isLeft = back
+        var visible = false
         val base = turn * PI.toFloat()
         val tilt = cos(base)
-        val curl = sin(base) * tilt
+        val curl = sin(base) * (1f + .22f * tilt)
         val strip = page.width / COLUMNS
         val lying = .75f * body * tilt * tilt * tilt
         for (row in 0..ROWS) {
             val v = row / ROWS.toFloat()
             val y = page.height * (v - .5f)
-            val twist = .18f * (.5f - v)
+            val twist = .22f * (.5f - v)
+            var fold = 0
             var x = 0f
             var z = 0f
             for (column in 0..COLUMNS) {
                 val u = column / COLUMNS.toFloat()
-                val angle = base + curl * (.58f - u + twist) + lying * max(0f, RISE[column])
+                val angle = base + curl * (.46f - 1.04f * u + twist) + lying * max(0f, RISE[column])
+                val rise = sin(angle)
                 if (column > 0) {
-                    x += cos(angle) * strip
-                    z += sin(angle) * strip
+                    val run = cos(angle)
+                    if (run < 0f) fold = column
+                    // Foreshorten each strip separately so that neighbours cannot overtake each other.
+                    x += run * strip * (1f + .2f * rise * rise)
+                    z += rise * strip
                 }
-                if (row == ROWS / 2) angles[column] = angle
                 val i = row * (COLUMNS + 1) + column
-                // Perspective along the spine only. A nearer edge must never grow past the page below it.
+                slopes[i] = rise
                 xs[i] = page.left + x
                 ys[i] = page.center.y + y * eye / (eye - z)
             }
+            folds[row] = fold
+            if (back && fold > 0 || !back && fold < COLUMNS) visible = true
         }
-        edgeX = xs[(ROWS / 2) * (COLUMNS + 1) + COLUMNS]
-        folds.fill(if (turn >= .5f) COLUMNS else 0)
+        edgeX = xs[edge(ROWS / 2)]
+        return visible
     }
 
-    val isLeft: Boolean get() = folds[0] == COLUMNS
+    private var isLeft = false
 
-    fun drawPage(canvas: Canvas, picture: ImageBitmap, paint: Paint) {
-        drawSide(canvas, picture, isLeft, paint, .33f)
+    private fun edge(row: Int) = row * (COLUMNS + 1) + if (isLeft) folds[row] else COLUMNS
+
+    fun drawPage(canvas: Canvas, picture: ImageBitmap, paint: Paint, blank: ImageBitmap) {
+        drawSide(canvas, picture, isLeft, paint, blank)
     }
 
     private val shadow = FloatArray((ROWS + 1) * 4)
@@ -164,18 +176,18 @@ internal class LeafMesh {
     /** Follow the free edge down the sheet, stopping at the edges of the sheet below it. */
     fun castShadow(canvas: Canvas, page: Rect, below: LeafMesh?, fade: ImageBitmap, paint: Paint) {
         val direction = if (isLeft) -1f else 1f
-        val width = abs(edgeX - page.left) / page.width
-        val lift = sin(angles[COLUMNS])
+        val width = direction * (edgeX - page.left) / page.width
+        val lift = slopes[edge(ROWS / 2)]
         val reach = page.width * (.035f + .24f * lift)
-        val strength = .39f * (1f - .55f * lift) * min(1f, width * 3f) * min(1f, lift * 9f)
+        val strength = .42f * (1f - .47f * lift) * min(1f, width * 3f) * min(1f, lift * 9f)
         if (strength < .005f) return
         // Start under the paper, inside its softened edge.
         val inset = direction * min(width, .016f) * page.width
         for (row in 0..ROWS) {
-            val last = row * (COLUMNS + 1) + COLUMNS
-            val edge = xs[last] - inset
-            val limit = below?.xs?.get(last) ?: (page.left + direction * page.width)
-            val end = edge + direction * min(reach, abs(limit - edge))
+            val start = xs[edge(row)] - inset
+            val edge = if (isLeft) min(page.left, start) else max(page.left, start)
+            val limit = if (below == null) page.left + direction * page.width else below.xs[below.edge(row)]
+            val end = edge + direction * min(reach, max(0f, direction * (limit - edge)))
             val y = page.top + page.height * row / ROWS
             shadow[4 * row] = edge
             shadow[4 * row + 1] = below?.heightAt(row, edge, direction) ?: y
@@ -189,13 +201,17 @@ internal class LeafMesh {
 
     private fun heightAt(row: Int, x: Float, direction: Float): Float {
         val first = row * (COLUMNS + 1)
-        var i = first
-        while (i < first + COLUMNS - 1 && direction * (xs[i + 1] - x) < 0f) i++
+        var i = if (isLeft) first else first + folds[row]
+        val last = edge(row)
+        if (i == last) return ys[i]
+        while (i < last - 1 && direction * (xs[i + 1] - x) < 0f) i++
         val span = xs[i + 1] - xs[i]
         return if (span == 0f) ys[i] else mix(ys[i], ys[i + 1], (x - xs[i]) / span)
     }
 
-    private fun drawSide(canvas: Canvas, picture: ImageBitmap, back: Boolean, paint: Paint, dim: Float = if (back) .36f else .3f) {
+    private fun drawSide(canvas: Canvas, picture: ImageBitmap, back: Boolean, paint: Paint, blank: ImageBitmap? = null) {
+        val dim = if (back) .36f else .3f
+        var fadePrint = false
         for (row in 0..ROWS) {
             val fold = folds[row]
             for (column in 0..COLUMNS) {
@@ -205,17 +221,29 @@ internal class LeafMesh {
                 val s = row * (COLUMNS + 1) + shown
                 vertices[i * 2] = xs[s]
                 vertices[i * 2 + 1] = ys[s]
-                val light = 1f - dim * sin(angles[shown])
-                val grey = (255 * light).toInt().coerceIn(0, 255)
-                shades[i] = 0xFF000000.toInt() or (grey * 0x10101)
+                val rise = if (blank == null) slopes[MIDDLE + shown] else slopes[s]
+                val steep = rise * rise
+                val light = if (blank == null) 1f - dim * rise else 1f - .33f * rise + .11f * steep * steep * steep * steep
+                val grey = (255 * light).toInt().coerceIn(0, 255) * 0x10101
+                shades[i] = 0xFF000000.toInt() or grey
+                if (blank != null) {
+                    val opacity = progress(rise, .89f, .1f)
+                    if (opacity > 0f) fadePrint = true
+                    paper[i] = ((255 * opacity).toInt() shl 24) or grey
+                }
             }
         }
         canvas.drawMesh(picture, COLUMNS, ROWS, vertices, shades, paint)
+        // Where the leaf is seen edge on, only the paper catches the light.
+        if (fadePrint && blank != null) {
+            canvas.drawMesh(blank, COLUMNS, ROWS, vertices, paper, paint)
+        }
     }
 
     private companion object {
         const val COLUMNS = 14
         const val ROWS = 4
+        const val MIDDLE = ROWS / 2 * (COLUMNS + 1)
         const val POINTS = (COLUMNS + 1) * (ROWS + 1)
 
         /** The slope of a page in an open book: steep at the fold, and falling a little towards its edge. */

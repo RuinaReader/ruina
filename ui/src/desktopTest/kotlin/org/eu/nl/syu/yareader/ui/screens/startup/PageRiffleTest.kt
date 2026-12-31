@@ -33,10 +33,10 @@ class PageRiffleTest {
             previous.fill(page.width)
             for (step in 0..1000) {
                 val turn = step / 1000f
-                leaf.placePage(page, turn, 1457f, body)
+                assertTrue(leaf.placePage(page, turn, 1457f, body, back = turn >= .5f))
                 for (i in previous.indices) {
                     val x = leaf.xs[i]
-                    if (x > previous[i] + .001f || (turn - .5f) * x > .001f) {
+                    if (x > previous[i] + .001f) {
                         throw AssertionError("At $turn, vertex $i went from ${previous[i]} to $x")
                     }
                     previous[i] = x
@@ -46,7 +46,17 @@ class PageRiffleTest {
     }
 
     @Test
-    fun pagesAreDrawnFromTheOutsideInEvenWhenTheyHurry() {
+    fun theSpineTurnsBeforeTheTip() {
+        val page = Rect(0f, 0f, 329f, 470f)
+        val leaf = LeafMesh()
+        assertTrue(leaf.placePage(page, .5f, 1457f, 1f, back = true))
+        assertTrue(leaf.edgeX < page.left)
+        assertTrue(leaf.placePage(page, .5f, 1457f, 1f, back = false))
+        assertTrue(leaf.edgeX > page.left)
+    }
+
+    @Test
+    fun pagesKeepTheirOrderEvenWhenTheyHurry() {
         for (pace in listOf(.5f, 1f)) {
             for (ready in listOf(300, 610, 1200, 2200, 3400)) {
                 val riffle = PageRiffle(pace)
@@ -55,16 +65,15 @@ class PageRiffleTest {
                     val now = ms.toFloat()
                     riffle.advance(now)
                     if (ms == ready) riffle.finish(now, if (pace == 1f) 7 else 3)
-                    var left = 1f
-                    var right = 0f
-                    riffle.forEach(now) { turn, _ ->
-                        if (turn >= .5f) {
-                            assertTrue(turn <= left)
-                            left = turn
-                        } else {
-                            assertTrue(turn >= right)
-                            right = turn
-                        }
+                    var oldest = 1f
+                    var newest = 0f
+                    riffle.forEach(now, newestFirst = false) { turn, _ ->
+                        assertTrue(turn <= oldest)
+                        oldest = turn
+                    }
+                    riffle.forEach(now, newestFirst = true) { turn, _ ->
+                        assertTrue(turn >= newest)
+                        newest = turn
                     }
                 }
             }
@@ -79,7 +88,7 @@ class PageRiffleTest {
         riffle.advance(now)
         fun first(at: Float): Float {
             var turn = 0f
-            riffle.forEach(at) { t, _ -> turn = maxOf(turn, t) }
+            riffle.forEach(at, newestFirst = false) { t, _ -> turn = maxOf(turn, t) }
             return turn
         }
         val before = first(now - 1f)

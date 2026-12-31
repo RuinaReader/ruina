@@ -27,7 +27,7 @@ import kotlin.math.min
  * @param pace shorter than 1 for somebody in a hurry.
  */
 internal class PageRiffle(pace: Float) {
-    private class Leaf(val start: Float, val length: Float, val hurryFrom: Float = 0f, val slowerBy: Float = 0f) {
+    internal class Leaf(val start: Float, val length: Float, val hurryFrom: Float = 0f, val slowerBy: Float = 0f) {
         fun turn(now: Float): Float {
             if (slowerBy == 0f) return angle(progress(now, start, length))
             // The delay starts at the old speed and runs out smoothly.
@@ -37,7 +37,6 @@ internal class PageRiffle(pace: Float) {
         }
     }
 
-    // Closer than this they would jump, there are only so many frames
     private val every = (40f * pace).coerceAtLeast(26f)
     private val length = 380f * pace
     private val inTheAir = ArrayDeque<Leaf>()
@@ -63,7 +62,13 @@ internal class PageRiffle(pace: Float) {
             val slower = (started - QUICK).coerceAtLeast(0)
             inTheAir += Leaf(next, min(length * power(1.2f, slower), MAX_LENGTH))
             started++
-            next += min(every * power(1.35f, slower), MAX_PAUSE)
+            // The first few slip off the thumb in pairs.
+            val gap = when {
+                started == 1 || started > QUICK -> power(1.35f, slower)
+                started % 2 == 0 -> .84f
+                else -> 1.16f
+            }
+            next += min(every * gap, MAX_PAUSE)
         }
         while (inTheAir.isNotEmpty() && inTheAir.first().let { now >= it.start + it.length }) {
             inTheAir.removeFirst()
@@ -95,15 +100,13 @@ internal class PageRiffle(pace: Float) {
     /** The last page is nearly there. */
     fun isEnding(now: Float): Boolean = lastStart.let { it != null && now >= it + length * .7f }
 
-    /** From below to above: how far each page in the air has turned, 0..1, and whether it is the last. */
-    fun forEach(now: Float, draw: (turn: Float, isLast: Boolean) -> Unit) {
-        fun draw(leaf: Leaf, isLeft: Boolean) {
+    /** The backs are seen from oldest to newest, the fronts in the opposite order. */
+    inline fun forEach(now: Float, newestFirst: Boolean, draw: (turn: Float, isLast: Boolean) -> Unit) {
+        for (i in inTheAir.indices) {
+            val leaf = inTheAir[if (newestFirst) inTheAir.lastIndex - i else i]
             val turn = leaf.turn(now)
-            if (turn > 0f && turn < 1f && (turn >= .5f) == isLeft) draw(turn, leaf.start == lastStart)
+            if (turn > 0f && turn < 1f) draw(turn, leaf.start == lastStart)
         }
-        // On the left the newest lies on top, on the right the oldest
-        for (leaf in inTheAir) draw(leaf, isLeft = true)
-        for (i in inTheAir.indices.reversed()) draw(inTheAir[i], isLeft = false)
     }
 
     private fun power(base: Float, times: Int): Float {
@@ -119,7 +122,7 @@ internal class PageRiffle(pace: Float) {
             val end = min(t, 1f - t)
             val distance = if (end < ramp) end * end / (2f * ramp) else end - ramp / 2f
             val turn = distance / (1f - ramp)
-            return if (t < .5f) turn else 1f - turn
+            return mix(if (t < .5f) turn else 1f - turn, easeInOut(t), .5f)
         }
 
         /** So many follow each other quickly before they get slower. */
