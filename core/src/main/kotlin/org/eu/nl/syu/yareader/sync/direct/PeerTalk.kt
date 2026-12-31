@@ -290,7 +290,7 @@ class PeerTalk(
     }
 
     private suspend fun receive(offered: MutableList<SharedFile>, received: MutableList<SharedFile>, report: suspend () -> Unit) {
-        var expected = emptySet<String>()
+        val expected = HashMap<String, String>()
         val offeredBooks = ArrayList<SharedBook>()
         while (true) {
             val message = pipe.receive()
@@ -302,9 +302,9 @@ class PeerTalk(
                         if (offered.size > MAX_FILES) throw IOException("too many files")
                         if (message[1].toInt() == 1) {
                             onOffered(offered.toList())
-                            val wanted = offered.filter { it.size in 0..maxSizeFor(it.name) && files.isWanted(it) }
+                            val wanted = offered.filter { it.size in 0..maxSizeFor(it.name) && expected[it.name] != it.hash && files.isWanted(it) }
                             offered.clear()
-                            expected = expected + wanted.map { it.name }
+                            for (item in wanted) expected[item.name] = item.hash
                             if (wanted.isEmpty()) {
                                 if (expected.isEmpty()) {
                                     report()
@@ -317,14 +317,24 @@ class PeerTalk(
                     WANT -> SyncJson.decodeFromString(NAMES, message.text(1)).forEach { tasks.trySend(Task.Give(it)) }
                     FILE -> {
                         val file = SyncJson.decodeFromString(SharedFile.serializer(), message.text(1))
-                        if (file.name !in expected || file.size !in 0..maxSizeFor(file.name) || !files.isWanted(file)) {
-                            throw IOException("an unexpected file '${file.name}' (${file.size} bytes)")
+                        if (file.size !in 0..maxSizeFor(file.name)) {
+                            throw IOException("a file '${file.name}' of ${file.size} bytes")
+                        }
+                        if (file.name !in expected || !files.isWanted(file)) {
+                            // Normal race (duplicate HAVE or Syncthing arrived first): drain without buffering in memory
+                            discardContent(file.size)
+                            expected.remove(file.name)
+                            if (expected.isEmpty() && received.isNotEmpty()) {
+                                report()
+                                onSettled()
+                            }
+                            continue
                         }
                         val content = receiveContent(file.size)
                         if (hashOf(content) != file.hash) throw IOException("'${file.name}' has not arrived whole")
                         files.take(file, content)
                         received += file
-                        expected = expected - file.name
+                        expected.remove(file.name)
                         if (expected.isEmpty() && received.isNotEmpty()) {
                             report()
                             onSettled()
@@ -348,6 +358,15 @@ class PeerTalk(
             } catch (e: IllegalArgumentException) {
                 throw IOException("a message that can't be read", e)
             }
+        }
+    }
+
+    private suspend fun discardContent(size: Int) {
+        var at = 0
+        while (at < size) {
+            val part = pipe.receive()
+            if (part.isEmpty() || part.size > size - at) throw IOException("more than was announced")
+            at += part.size
         }
     }
 

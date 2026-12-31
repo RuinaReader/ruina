@@ -120,9 +120,10 @@ class ReceivedFiles(private val folder: File, private val ownDevice: () -> Strin
         val actualStamp = Stamp(header.revision, header.updatedAt)
         val claimedStamp = Stamp(file.revision, file.updatedAt)
         if (actualStamp != claimedStamp) throw IOException("a file with a spoofed version")
-        forgotten()[header.device]?.let { if (actualStamp <= it) throw IOException("an old file of a removed device") }
+        // Normal races (Syncthing arrived first, or peer was just forgotten): skip without dropping the connection
+        if (forgotten()[header.device]?.let { actualStamp <= it } == true) return
         val here = list().firstOrNull { it.name == file.name }
-        if (here != null && actualStamp <= Stamp(here.revision, here.updatedAt)) throw IOException("an older file than what is here")
+        if (here != null && actualStamp <= Stamp(here.revision, here.updatedAt)) return
         save(file.name, content)
         if (state != null) deleteOldPictures(state.device, state)
         val forgotten = forgotten()
