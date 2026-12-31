@@ -1562,8 +1562,6 @@ class ReaderView(
             PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS -> mHandleLongKeyPress =
                 Utils.parseBool(value)
 
-            PropNames.App.TOOLBAR_LOCATION -> {}
-
             PropNames.App.FULLSCREEN -> {
                 // See also ReaderActivity.onAppSettingChanged()
                 mFullscreen = Utils.parseBool(value, false)
