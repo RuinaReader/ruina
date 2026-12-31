@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -58,6 +59,7 @@ import java.awt.Component
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
+import java.util.Locale
 import java.awt.event.KeyEvent.CHAR_UNDEFINED
 import java.awt.event.KeyEvent.KEY_PRESSED
 import java.awt.event.KeyEvent.KEY_RELEASED
@@ -73,6 +75,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.LocalWindowButtons
 import org.eu.nl.syu.yareader.ui.components.WindowButtons
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
@@ -97,7 +100,16 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
         application(exitProcessOnExit = false) {
             CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides failures) {
                 val state = rememberState()
-                val icon = AppIcon.of(library.settings.collectAsState().value.getProperty(PropNames.App.APP_ICON))
+                val settings by library.settings.collectAsState()
+                val systemLocale = remember { Locale.getDefault() }
+                val lang = settings.getProperty(PropNames.App.LOCALE)
+                val locale = when (lang) {
+                    SettingsManager.Lang.EN.name -> Locale.ENGLISH
+                    SettingsManager.Lang.RU.name -> Locale.forLanguageTag("ru")
+                    else -> systemLocale
+                }
+                if (Locale.getDefault() != locale) Locale.setDefault(locale)
+                val icon = AppIcon.of(settings.getProperty(PropNames.App.APP_ICON))
                 val image = painterResource(icon.mark)
                 // A window can't get or lose it once it is there
                 val hasSystemBar = remember { !WindowMover.isPossible || library.settings.value.getBool(PropNames.App.SYSTEM_TITLE_BAR, false) }
@@ -112,7 +124,9 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
                     RememberSidebar()
                     Frame(state) {
                         CompositionLocalProvider(LocalAppIcon provides icon) {
-                            if (hasSystemBar) library.Content() else WithoutSystemBar(state, ::exitApplication)
+                            key(locale.toLanguageTag()) {
+                                if (hasSystemBar) library.Content() else WithoutSystemBar(state, ::exitApplication)
+                            }
                         }
                     }
                 }

@@ -89,6 +89,16 @@ object AndroidUtils {
     fun brightnessPercentOf(windowBrightness: Float): Int =
         if (windowBrightness < 0f) -1 else (windowBrightness.coerceIn(0f, 1f) * 100f).roundToInt()
 
+    /** Duration to keep the screen awake while reading; null lets the system decide, [Long.MAX_VALUE] keeps it on. */
+    fun keepScreenOnTimeoutMs(value: String?): Long? {
+        val minutes = value?.toIntOrNull() ?: return null
+        return when {
+            minutes == -1 -> Long.MAX_VALUE
+            minutes in 1..5 -> minutes * 60_000L
+            else -> null
+        }
+    }
+
     fun applyScreenOrientation(activity: Activity, screenOrientation: Int) {
         activity.requestedOrientation = screenOrientation
         val wnd = activity.window

@@ -107,6 +107,8 @@ object ReadingDefaults {
             PropNames.Engine.PROP_TEXTLANG_EMBEDDED_LANGS_ENABLED to "1",
             // This one too. Without it there are holes in "To" and "AV"
             PropNames.Engine.PROP_FONT_KERNING_ENABLED to "1",
+            // Full HarfBuzz shaping gives ligatures and right-to-left scripts on phones too
+            PropNames.Engine.PROP_FONT_SHAPING to "2",
             PropNames.Engine.PROP_AVOID_SINGLE_LINES to "1",
             // The engine would squeeze the spaces of a line to half their width before it breaks a word
             PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT to "75",

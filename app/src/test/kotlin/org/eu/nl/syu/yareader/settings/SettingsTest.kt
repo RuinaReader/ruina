@@ -223,4 +223,16 @@ class SettingsTest {
         assertEquals(50, AndroidUtils.brightnessPercentOf(0.5f))
         assertEquals(100, AndroidUtils.brightnessPercentOf(1f))
     }
+
+    @Test
+    fun keepScreenOnTimeoutParsesChoicesAndOldValues() {
+        assertEquals(null, AndroidUtils.keepScreenOnTimeoutMs(null))
+        assertEquals(null, AndroidUtils.keepScreenOnTimeoutMs("0"))
+        assertEquals(null, AndroidUtils.keepScreenOnTimeoutMs("bad"))
+        assertEquals(null, AndroidUtils.keepScreenOnTimeoutMs("99"))
+        assertEquals(60_000L, AndroidUtils.keepScreenOnTimeoutMs("1"))
+        assertEquals(120_000L, AndroidUtils.keepScreenOnTimeoutMs("2"))
+        assertEquals(300_000L, AndroidUtils.keepScreenOnTimeoutMs("5"))
+        assertEquals(Long.MAX_VALUE, AndroidUtils.keepScreenOnTimeoutMs("-1"))
+    }
 }
