@@ -479,7 +479,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
 
         entry(stringResource(Res.string.double_tap_mode), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.long_tap_mode), SettingsSubScreen.Controls, control),
-        entry(stringResource(Res.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
+        entry(stringResource(if (hasMouse) Res.string.library_item_click_action else Res.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.dictionary), if (parts.has(SettingsSubScreen.Dictionary)) SettingsSubScreen.Dictionary else SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(Res.string.touch_screen_actions_double_tap)),
@@ -903,7 +903,7 @@ private fun ControlsSettings(
                     GroupDivider()
                 }
                 SegmentedPreference(
-                    title = stringResource(Res.string.library_item_single_tap_action),
+                    title = stringResource(if (hasMouse) Res.string.library_item_click_action else Res.string.library_item_single_tap_action),
                     currentValue = properties.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION, "1"),
                     entries = SettingChoices.libraryItemTap.names(),
                     onValueChange = { viewModel.setSetting(PropNames.App.LIBRARY_ITEM_TAP_ACTION, it) }

@@ -21,7 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -65,7 +65,7 @@ body { margin: 0; padding: 0; }
 p { text-align: justify; text-indent: 0; margin: 0; }
 </style></head>
 <body>
-<p>AVAWAY To Ta — “Quoted,” office, difficult, waffle, efficient fi fl ff ffi! Extraordinary spacing shows how words wrap and how each letter sits on the screen.</p>
+<p>“To be fair,” Ava said, “five difficult waffles before Tuesday is a fine start.” The kitchen had seen better days, and worse flour.</p>
 </body>
 </html>"""
 
@@ -151,42 +151,47 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        val heightDp = 104.dp
         val widthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(120)
-        val heightPx = with(density) { heightDp.roundToPx() }.coerceAtLeast(80)
         val fontSizePx = with(density) { 17.dp.roundToPx() }.coerceIn(14, 48)
         val padPx = with(density) { 16.dp.roundToPx() }
         val dpi = (96f * density.density).roundToInt().coerceAtLeast(96)
 
         val currentDoc = doc
-        LaunchedEffect(currentDoc, snapshotKey, widthPx, heightPx) {
+        LaunchedEffect(currentDoc, snapshotKey, widthPx) {
             val target = currentDoc ?: return@LaunchedEffect
             val rendered = runCatching {
                 BackgroundThread.await {
                     val props = buildPreviewProps(properties, fontSizePx, padPx, dpi, bgColor.toArgb(), fgColor.toArgb())
-                    target.resize(widthPx, heightPx)
+                    target.resize(widthPx, widthPx)
                     target.applySettings(props)
                     target.requestRender()
-                    val pic = pictureAllocator.allocate(widthPx, heightPx) ?: return@await null
-                    if (!target.renderPage(pic)) return@await null
-                    pic.toImageBitmap()
+                    // As high as its text, whatever the font and the width
+                    val height = (target.getPositionProps(null)?.fullHeight ?: 0).coerceIn(1, widthPx)
+                    val picture = pictureAllocator.allocate(widthPx, height) ?: return@await null
+                    target.resize(widthPx, height)
+                    target.requestRender()
+                    if (!target.renderPage(picture)) return@await null
+                    picture.toImageBitmap()
                 }
             }.getOrNull()
             if (rendered != null) image = rendered
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().height(heightDp),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = bgColor,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            image?.let {
+            val picture = image
+            if (picture == null) {
+                Spacer(Modifier.height(96.dp))
+            } else {
                 Image(
-                    bitmap = it,
+                    bitmap = picture,
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.padding(vertical = 14.dp).fillMaxWidth().height(with(density) { picture.height.toDp() })
                 )
             }
         }
@@ -210,13 +215,13 @@ private fun buildPreviewProps(
     setProperty(Engine.PROP_FONT_SIZE, fontSizePx.toString())
     setProperty(Engine.PROP_PAGE_MARGIN_LEFT, padPx.toString())
     setProperty(Engine.PROP_PAGE_MARGIN_RIGHT, padPx.toString())
-    setProperty(Engine.PROP_PAGE_MARGIN_TOP, (padPx * 0.85f).roundToInt().toString())
-    setProperty(Engine.PROP_PAGE_MARGIN_BOTTOM, (padPx * 0.85f).roundToInt().toString())
+    setProperty(Engine.PROP_PAGE_MARGIN_TOP, "0")
+    setProperty(Engine.PROP_PAGE_MARGIN_BOTTOM, "0")
     setProperty(Engine.PROP_BACKGROUND_COLOR, bgHex)
     setProperty(Engine.PROP_FONT_COLOR, fgHex)
     setProperty(Engine.PROP_STATUS_LINE, "0")
     setProperty(Engine.PROP_LANDSCAPE_PAGES, "1")
-    setProperty(Engine.PROP_PAGE_VIEW_MODE, "1")
+    setProperty(Engine.PROP_PAGE_VIEW_MODE, "0")
     setProperty(Engine.PROP_RENDER_DPI, dpi.toString())
     setProperty(Engine.PROP_FONT_KERNING_ENABLED, source.getProperty(Engine.PROP_FONT_KERNING_ENABLED) ?: "1")
     setProperty(Engine.PROP_FONT_SHAPING, source.getProperty(Engine.PROP_FONT_SHAPING) ?: "2")
