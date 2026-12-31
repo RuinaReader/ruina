@@ -1046,25 +1046,19 @@ private fun RenderingSettings(
                 checked = properties.getBool(PropNames.Engine.PROP_FOOTNOTES, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FOOTNOTES, if (it) "1" else "0") }
             )
-            val stylesDef = properties.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
-            val stylesChecked = when (stylesDef) {
-                0 -> false
-                1 -> true
-                else -> properties.getBool(PropNames.Engine.PROP_EMBEDDED_STYLES, true)
-            }
             SwitchPreference(
                 title = stringResource(Res.string.allow_embedded_document_styles),
-                checked = stylesChecked,
+                checked = properties.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1) != 0,
                 onCheckedChange = {
-                    val v = if (it) "1" else "0"
-                    viewModel.setSetting(PropNames.Engine.PROP_EMBEDDED_STYLES, v)
-                    viewModel.setSetting(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, v)
+                    viewModel.setSetting(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, if (it) "1" else "0")
                 }
             )
             SwitchPreference(
                 title = stringResource(Res.string.allow_embedded_document_fonts),
-                checked = properties.getBool(PropNames.Engine.PROP_EMBEDDED_FONTS, true),
-                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_EMBEDDED_FONTS, if (it) "1" else "0") }
+                checked = properties.getInt(PropNames.App.PROP_DOC_EMBEDDED_FONTS_DEF, -1) != 0,
+                onCheckedChange = {
+                    viewModel.setSetting(PropNames.App.PROP_DOC_EMBEDDED_FONTS_DEF, if (it) "1" else "0")
+                }
             )
             SwitchPreference(
                 title = stringResource(Res.string.allow_hyphenations),

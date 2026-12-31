@@ -314,7 +314,7 @@ class ReaderSession(
      */
     private suspend fun open(address: BookAddress, stored: BookInfo?, isFromOutside: Boolean, opening: Opening): Boolean {
         val asked = stored?.let(::BookInfo) ?: newBook(address)
-        if (asked.notReadingYet) BookStyles.useDefaults(asked, areStylesWanted)
+        if (asked.notReadingYet) BookStyles.useDefaults(asked, areStylesWanted, areFontsWanted)
         // Between opening the file and the "try" nothing may interrupt this, or it would never be closed
         val file = BackgroundThread.await {
             val result = storage.open(address)
@@ -432,14 +432,10 @@ class ReaderSession(
     private fun useStyles(commands: Map<ReaderCommand, Int>) = commands.forEach { (command, value) -> document.processCommand(command, value) }
 
     private val areStylesWanted: Boolean
-        get() = when (settings.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)) {
-            0 -> false
-            1 -> true
-            else -> settings.getBool(PropNames.Engine.PROP_EMBEDDED_STYLES, true)
-        }
+        get() = BookStyles.areStylesWanted(settings)
 
     private val areFontsWanted: Boolean
-        get() = settings.getBool(PropNames.Engine.PROP_EMBEDDED_FONTS, true)
+        get() = BookStyles.areFontsWanted(settings)
 
     private fun newBook(address: BookAddress) = BookInfo(address.toText()).apply {
         domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
