@@ -18,16 +18,13 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +63,7 @@ body { margin: 0; padding: 0; }
 p { text-align: justify; text-indent: 0; margin: 0; }
 </style></head>
 <body>
-<p>“To be fair,” Ava said, “five difficult waffles before Tuesday is a fine start.” The kitchen had seen better days, and worse flour.</p>
+<p>“Vanity and pride are different things, though the words are often used synonymously. A person may be proud without being vain. Pride relates more to our opinion of ourselves, vanity to what we would have others think of us.”</p>
 </body>
 </html>"""
 
@@ -95,7 +92,7 @@ private val PREVIEW_KEYS = listOf(
 /** Live sample rendered by the real reader engine with the user's current typography settings. */
 @Composable
 fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
-    val bgColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val bgColor = MaterialTheme.colorScheme.background
     val fgColor = MaterialTheme.colorScheme.onSurface
     val density = LocalDensity.current
     val snapshotKey = remember(properties, bgColor, fgColor) {
@@ -150,10 +147,11 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            // The margin of the page, without the one that quotes hang into
+            .padding(start = CHAPTER_MARGIN - 8.dp, end = CHAPTER_MARGIN - 8.dp, top = 12.dp)
     ) {
-        val widthPx = with(density) { (maxWidth - 16.dp).roundToPx() }.coerceAtLeast(120)
-        val fontSizePx = with(density) { 17.dp.roundToPx() }.coerceIn(14, 48)
+        val widthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(120)
+        val fontSizePx = with(density) { 18.dp.roundToPx() }.coerceIn(14, 48)
         // Quotes hang into this margin; the engine knows only some widths
         val padPx = ReadingDefaults.nearestMargin(with(density) { 8.dp.roundToPx() })
         val dpi = (96f * density.density).roundToInt().coerceAtLeast(96)
@@ -179,23 +177,16 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
             if (rendered != null) image = rendered
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = bgColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            val picture = image
-            if (picture == null) {
-                Spacer(Modifier.height(96.dp))
-            } else {
-                Image(
-                    bitmap = picture,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp).fillMaxWidth().height(with(density) { picture.height.toDp() })
-                )
-            }
+        val picture = image
+        if (picture == null) {
+            Spacer(Modifier.height(96.dp))
+        } else {
+            Image(
+                bitmap = picture,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxWidth().height(with(density) { picture.height.toDp() })
+            )
         }
     }
 }

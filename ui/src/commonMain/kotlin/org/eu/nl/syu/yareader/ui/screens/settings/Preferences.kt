@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,13 +30,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,33 +77,11 @@ import org.jetbrains.compose.resources.stringResource
 /** The space beside a setting. It is less where the settings are part of a page that has margins itself. */
 val PREFERENCE_MARGIN = CHAPTER_MARGIN
 
-/** A Material 3 tonal card grouping related setting rows with hairline dividers. */
-@Composable
-fun SettingsGroup(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column(content = content)
-    }
-}
+/** On a page as wide as this, what is chosen stands beside the name of the setting. */
+private val WIDE_PAGE = 520.dp
+private val CONTROL_WIDTH = 340.dp
 
-/** A divider matching the inner padding of rows inside a [SettingsGroup]. */
-@Composable
-fun GroupDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
-}
-
-/** One line of a list of settings. Nothing but text: what it is, and what it is set to. */
+/** One line of a list of settings: what it is, and at the end of the line what it is set to, as in a table of contents. */
 @Composable
 private fun PreferenceRow(
     title: String,
@@ -117,8 +96,8 @@ private fun PreferenceRow(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else .45f)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = margin, vertical = 12.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = margin, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -127,9 +106,17 @@ private fun PreferenceRow(
             if (!summary.isNullOrEmpty()) {
                 Text(text = summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (value != null) {
-                Text(text = value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            }
+        }
+        if (value != null) {
+            Text(
+                text = value,
+                modifier = Modifier.widthIn(max = 180.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         trailing?.invoke()
     }
@@ -141,7 +128,7 @@ fun ClickablePreference(
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
-    margin: Dp = 16.dp,
+    margin: Dp = PREFERENCE_MARGIN,
     isHighlighted: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -156,7 +143,7 @@ fun SwitchPreference(
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
-    margin: Dp = 16.dp,
+    margin: Dp = PREFERENCE_MARGIN,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -175,7 +162,7 @@ fun ListPreference(
     entries: Map<String, String>,
     summary: String? = null,
     enabled: Boolean = true,
-    margin: Dp = 16.dp,
+    margin: Dp = PREFERENCE_MARGIN,
     onValueChange: (String) -> Unit
 ) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
@@ -208,7 +195,7 @@ fun SegmentedPreference(
     entries: Map<String, String>,
     summary: String? = null,
     enabled: Boolean = true,
-    margin: Dp = 16.dp,
+    margin: Dp = PREFERENCE_MARGIN,
     onValueChange: (String) -> Unit
 ) {
     val list = remember(entries) { entries.toList() }
@@ -217,7 +204,8 @@ fun SegmentedPreference(
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val availablePx = with(density) { (maxWidth - margin * 2).toPx() }
+        val isWide = maxWidth >= WIDE_PAGE
+        val availablePx = with(density) { if (isWide) CONTROL_WIDTH.toPx() else (maxWidth - margin * 2).toPx() }
         // Reserve horizontal padding inside each segment so text never clips or wraps
         val paddingPerSegmentPx = with(density) { 28.dp.toPx() }
         val fitsOnOneLine = remember(list, availablePx, labelStyle, density.fontScale) {
@@ -228,22 +216,16 @@ fun SegmentedPreference(
             }
         }
         if (fitsOnOneLine) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(if (enabled) 1f else .45f)
-                    .padding(horizontal = margin, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val name: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(text = title, style = MaterialTheme.typography.titleMedium)
                     if (!summary.isNullOrEmpty()) {
                         Text(text = summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                ) {
+            }
+            val segments: @Composable (Modifier) -> Unit = { modifier ->
+                SingleChoiceSegmentedButtonRow(modifier = modifier.height(IntrinsicSize.Min)) {
                     list.forEachIndexed { index, (value, label) ->
                         SegmentedButton(
                             selected = value == currentValue,
@@ -255,6 +237,18 @@ fun SegmentedPreference(
                             label = { Text(text = label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
                     }
+                }
+            }
+            val place = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .45f).padding(horizontal = margin, vertical = 8.dp)
+            if (isWide) {
+                Row(modifier = place, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    name(Modifier.weight(1f))
+                    segments(Modifier.width(CONTROL_WIDTH))
+                }
+            } else {
+                Column(modifier = place, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    name(Modifier)
+                    segments(Modifier.fillMaxWidth())
                 }
             }
         } else {
@@ -281,7 +275,7 @@ fun SliderPreference(
     formatValue: (Float) -> String,
     summary: String? = null,
     enabled: Boolean = true,
-    margin: Dp = 16.dp,
+    margin: Dp = PREFERENCE_MARGIN,
     onValueCommit: (Float) -> Unit
 ) {
     fun snap(raw: Float): Float {
@@ -300,7 +294,7 @@ fun SliderPreference(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text = title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Text(text = formatValue(draft), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(text = formatValue(draft), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!summary.isNullOrEmpty()) {
             Text(text = summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
