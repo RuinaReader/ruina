@@ -118,7 +118,7 @@ internal class BookBrush(pictures: OpeningPictures, private val book: ClosedBook
     private var glowColor = 0
 
     /** Black at the left edge, nothing at the right one. */
-    private val fade = ImageBitmap(64, 1).also { picture ->
+    val fade = ImageBitmap(64, 1).also { picture ->
         val paint = Paint()
         paint.shader = LinearGradientShader(Offset.Zero, Offset(64f, 0f), listOf(Color.Black, Color.Transparent))
         Canvas(picture).drawRect(0f, 0f, 64f, 1f, paint)

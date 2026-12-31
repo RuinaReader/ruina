@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -79,6 +79,9 @@ class LastBookScene(
 
     // By the light of a lamp paper has something of the room around it. Its own colour comes when it fills the screen
     private val litPaper = mixColor(paper, subject.glowColor, .055f)
+    private val blank = ImageBitmap(1, 1).also {
+        brush.box(Canvas(it), 0f, 0f, 1f, 1f, litPaper)
+    }.finish()
     private val paperEdge = mixColor(litPaper, subject.inkColor, .13f)
     private val paperGap = mixColor(litPaper, subject.inkColor, .34f)
     private val board = subject.clothColor
@@ -327,6 +330,7 @@ class LastBookScene(
             drawPage(canvas, turn, size)
             if (hasBookmark) drawBookmark(canvas, now, turn, body)
         }
+        below = null
         riffle.forEach(now) { turn, isLast -> drawTurned(canvas, turn, body, if (isLast) arrival else null) }
         if (restSince != NOT_YET && size < 1f) caption.draw(canvas, now - restSince, signals.loaded, resting.bottom, body)
         if (turn < .5f) drawLid(canvas, turn, open, dressed)
@@ -474,27 +478,33 @@ class LastBookScene(
         lastPage?.let { drawPhotographed(canvas, it, sheet, page, isLeft = true, body) }
     }
 
-    /** A leaf on its way, and its shadow on the page beside it. */
-    private fun drawTurned(canvas: Canvas, turn: Float, body: Float, arrival: ImageBitmap?) {
-        val front = rightPage ?: return
-        val back = arrival ?: leftPage ?: return
-        placeLeaf(turn, body)
-        val edge = brush.leaf.edgeX
-        val isRight = edge > sheet.left
-        val reach = sheet.width * .2f * if (isRight) 1f else -1f
-        val end = if (isRight) min(sheet.right, edge + reach) else max(sheet.left - sheet.width, edge + reach)
-        if (isRight == (end > edge)) brush.shade(canvas, edge, end, sheet.top, sheet.bottom, .26f * sin(turn * PI.toFloat()))
-        brush.leaf.draw(canvas, front, back, brush.picturePaint)
-    }
+    private val other = LeafMesh()
+    private var below: LeafMesh? = null
 
-    private fun placeLeaf(turn: Float, body: Float) =
-        brush.leaf.place(sheet, turn, 1.1f, .14f, brush.eye * scale, book.centerX, sheet.center.y, .75f * body)
+    private fun drawTurned(canvas: Canvas, turn: Float, body: Float, arrival: ImageBitmap?) {
+        val left = turn >= .5f
+        val picture = (if (left) arrival ?: leftPage else rightPage) ?: return
+        val leaf = if (below === brush.leaf) other else brush.leaf
+        leaf.placePage(sheet, turn, brush.eye * scale, body)
+        val under = below?.takeIf { it.isLeft == left }
+        val paint = brush.picturePaint
+        leaf.castShadow(canvas, sheet, under, brush.fade, paint)
+        // Seen edge on, first the print disappears, then the paper itself.
+        val width = abs(leaf.edgeX - sheet.left) / sheet.width
+        if (width > .035f) leaf.drawPage(canvas, picture, paint)
+        if (width < .32f) {
+            paint.alpha = if (width <= .035f) easeInOut(width / .035f) else 1f - easeInOut(progress(width, .035f, .285f))
+            leaf.drawPage(canvas, blank, paint)
+            paint.alpha = 1f
+        }
+        below = leaf
+    }
 
     /** A page that lies there. */
     private fun drawLying(canvas: Canvas, picture: ImageBitmap, isLeft: Boolean, body: Float, alpha: Float) {
-        placeLeaf(if (isLeft) 1f else 0f, body)
+        brush.leaf.placePage(sheet, if (isLeft) 1f else 0f, brush.eye * scale, body)
         brush.picturePaint.alpha = alpha
-        brush.leaf.draw(canvas, picture, picture, brush.picturePaint)
+        brush.leaf.drawPage(canvas, picture, brush.picturePaint)
         brush.picturePaint.alpha = 1f
     }
 

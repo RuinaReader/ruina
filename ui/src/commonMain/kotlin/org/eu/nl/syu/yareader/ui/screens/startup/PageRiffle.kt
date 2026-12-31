@@ -27,8 +27,14 @@ import kotlin.math.min
  * @param pace shorter than 1 for somebody in a hurry.
  */
 internal class PageRiffle(pace: Float) {
-    private class Leaf(val start: Float, val length: Float) {
-        fun turn(now: Float) = easeInOut(progress(now, start, length))
+    private class Leaf(val start: Float, val length: Float, val hurryFrom: Float = 0f, val slowerBy: Float = 0f) {
+        fun turn(now: Float): Float {
+            if (slowerBy == 0f) return angle(progress(now, start, length))
+            // The delay starts at the old speed and runs out smoothly.
+            val left = 1f - progress(now, hurryFrom, min(length * .5f, start + length - hurryFrom))
+            val delay = slowerBy * (now - hurryFrom) * left * left
+            return angle(progress(now - delay, start, length))
+        }
     }
 
     // Closer than this they would jump, there are only so many frames
@@ -70,7 +76,10 @@ internal class PageRiffle(pace: Float) {
         if (lastStart != null) return
         for (i in inTheAir.indices) {
             val leaf = inTheAir[i]
-            if (leaf.length > length) inTheAir[i] = Leaf(now - length * progress(now, leaf.start, leaf.length), length)
+            if (leaf.length > length) {
+                val start = now - length * progress(now, leaf.start, leaf.length)
+                inTheAir[i] = Leaf(start, length, now, 1f - length / leaf.length)
+            }
         }
         var at = maxOf(now, (inTheAir.lastOrNull()?.start ?: 0f) + every)
         repeat(count) {
@@ -81,7 +90,7 @@ internal class PageRiffle(pace: Float) {
     }
 
     /** How much of its way the last page has gone, 0..1. */
-    fun lastTurn(now: Float): Float = lastStart?.let { easeInOut(progress(now, it, length)) } ?: 0f
+    fun lastTurn(now: Float): Float = lastStart?.let { angle(progress(now, it, length)) } ?: 0f
 
     /** The last page is nearly there. */
     fun isEnding(now: Float): Boolean = lastStart.let { it != null && now >= it + length * .7f }
@@ -104,6 +113,15 @@ internal class PageRiffle(pace: Float) {
     }
 
     private companion object {
+        // The middle of the turn already looks fast because the page is seen edge on.
+        fun angle(t: Float): Float {
+            val ramp = .16f
+            val end = min(t, 1f - t)
+            val distance = if (end < ramp) end * end / (2f * ramp) else end - ramp / 2f
+            val turn = distance / (1f - ramp)
+            return if (t < .5f) turn else 1f - turn
+        }
+
         /** So many follow each other quickly before they get slower. */
         const val QUICK = 7
         const val MAX_PAUSE = 1250f
