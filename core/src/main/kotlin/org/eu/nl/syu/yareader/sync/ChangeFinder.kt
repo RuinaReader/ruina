@@ -59,36 +59,64 @@ object ChangeFinder {
 
     /** @param before what the database contained when it was last looked at, with its history. */
     fun next(before: BookState, now: BookFacts, device: String, time: Long): BookState {
-        val marks = LinkedHashMap(before.marks)
-        for ((key, mark) in now.marks) {
-            val known = before.marks[key]
-            if (known?.value != mark)
-                marks[key] = SyncMerge.change(known ?: Stamped<Mark?>(null), mark, device, time)
+        var marks: MutableMap<String, Stamped<Mark?>>? = null
+        if (now.marks.isNotEmpty() || before.marks.isNotEmpty()) {
+            for ((key, mark) in now.marks) {
+                val known = before.marks[key]
+                if (known?.value != mark) {
+                    val m = marks ?: LinkedHashMap(before.marks).also { marks = it }
+                    m[key] = SyncMerge.change(known ?: Stamped<Mark?>(null), mark, device, time)
+                }
+            }
+            for ((key, known) in before.marks) {
+                if (known.value != null && key !in now.marks) {
+                    val m = marks ?: LinkedHashMap(before.marks).also { marks = it }
+                    m[key] = SyncMerge.change(known, null, device, time)
+                }
+            }
         }
-        for ((key, known) in before.marks) {
-            if (known.value != null && key !in now.marks)
-                marks[key] = SyncMerge.change(known, null, device, time)
-        }
-        val sessions = HashMap(before.sessions)
-        sessions.putAll(now.sessions)
-        for ((start, duration) in before.sessions) {
-            if (duration != BookState.DELETED && start !in now.sessions) sessions[start] = BookState.DELETED
+        var sessions: MutableMap<Long, Long>? = null
+        if (now.sessions.isNotEmpty() || before.sessions.isNotEmpty()) {
+            for ((start, duration) in now.sessions) {
+                if (before.sessions[start] != duration) {
+                    val s = sessions ?: HashMap(before.sessions).also { sessions = it }
+                    s[start] = duration
+                }
+            }
+            for ((start, duration) in before.sessions) {
+                if (duration != BookState.DELETED && start !in now.sessions) {
+                    val s = sessions ?: HashMap(before.sessions).also { sessions = it }
+                    s[start] = BookState.DELETED
+                }
+            }
         }
         val read = now.readingTime - before.totalReadingTime
         val own = before.readingTime[device]
+        val newFileName = now.fileName ?: before.fileName
+        val aboutChanged = now.about != before.about.value
+        val placeMoved = isMoved(before.position.value, now.place)
+        val statusChanged = now.status != before.status.value
+        val ratingChanged = now.rating != before.rating.value
+        val updatedTime = if (read == 0L || now.place == null) (own?.duration ?: 0L) else ((own?.duration ?: 0L) + read).coerceAtLeast(0L)
+        val timeChanged = read != 0L && now.place != null && updatedTime != (own?.duration ?: 0L)
+        val unremoved = before.removed.value
+        if (newFileName == before.fileName && !aboutChanged && !placeMoved && !statusChanged && !ratingChanged &&
+            marks == null && !timeChanged && sessions == null && !unremoved
+        ) {
+            return before
+        }
         return before.copy(
-            fileName = now.fileName ?: before.fileName,
-            about = if (now.about == before.about.value) before.about else SyncMerge.change(before.about, now.about, device, time),
-            position = if (isMoved(before.position.value, now.place))
-                SyncMerge.change(before.position, now.place, device, time).copy(at = now.placeAt) else before.position,
-            status = if (now.status == before.status.value) before.status else SyncMerge.change(before.status, now.status, device, time),
-            rating = if (now.rating == before.rating.value) before.rating else SyncMerge.change(before.rating, now.rating, device, time),
-            marks = marks,
+            fileName = newFileName,
+            about = if (!aboutChanged) before.about else SyncMerge.change(before.about, now.about, device, time),
+            position = if (!placeMoved) before.position else SyncMerge.change(before.position, now.place, device, time).copy(at = now.placeAt),
+            status = if (!statusChanged) before.status else SyncMerge.change(before.status, now.status, device, time),
+            rating = if (!ratingChanged) before.rating else SyncMerge.change(before.rating, now.rating, device, time),
+            marks = marks ?: before.marks,
             // Without a place there is nothing the database could keep the time with
-            readingTime = if (read == 0L || now.place == null) before.readingTime
-                else before.readingTime + (device to ReadingShare((own?.duration ?: 0L) + read, maxOf(time, (own?.version ?: 0L) + 1))),
-            sessions = sessions,
-            removed = if (before.removed.value) SyncMerge.change(before.removed, false, device, time) else before.removed
+            readingTime = if (!timeChanged) before.readingTime
+                else before.readingTime + (device to ReadingShare(updatedTime, maxOf(time, (own?.version ?: 0L) + 1))),
+            sessions = sessions ?: before.sessions,
+            removed = if (!unremoved) before.removed else SyncMerge.change(before.removed, false, device, time)
         )
     }
 

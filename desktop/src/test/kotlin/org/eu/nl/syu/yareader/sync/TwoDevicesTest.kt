@@ -361,4 +361,140 @@ class TwoDevicesTest {
         assertEquals(3, computer.books().size)
         assertEquals("the original isn't touched", 1, outside.list()!!.size)
     }
+
+    @Test
+    fun threeDevicesWithTwoDifferentAboutEditsAskUser() {
+        write("Novel")
+        val laptop = Device("laptop")
+        try {
+            for (d in listOf(phone, computer, laptop)) d.lookForBooks()
+            laptop.enable()
+            await { laptop.sync.setName("Laptop") }
+            await { laptop.sync.state.first { it.name == "Laptop" } }
+            phone.change("Novel") { title = "Novel (Phone)" }
+            computer.change("Novel") { title = "Novel (Computer)" }
+            // laptop keeps original file title "Novel"
+            phone.exchange()
+            computer.exchange()
+            laptop.exchange()
+            // Re-exchange after all three status files exist
+            phone.exchange()
+            computer.exchange()
+            laptop.exchange()
+            assertTrue("phone must ask About", phone.sync.state.value.questions.any { SyncQuestionField.About in it.fields })
+            assertTrue("computer must ask About", computer.sync.state.value.questions.any { SyncQuestionField.About in it.fields })
+            assertTrue("laptop must ask About", laptop.sync.state.value.questions.any { SyncQuestionField.About in it.fields })
+        } finally {
+            laptop.close()
+        }
+    }
+
+    @Test
+    fun removedBookWithOnlyRatingAsksUser() {
+        write("Three")
+        phone.lookForBooks()
+        computer.lookForBooks()
+        computer.change("Two") { rating = 5 }
+        computer.exchange()
+        phone.exchange()
+        val two = phone.books().single { it.title == "Two" }
+        await {
+            phone.library.awaitRemoveMultipleBookInfo(listOf(two))
+            phone.sync.onBooksRemoved(listOf(two))
+        }
+        phone.storage.delete(two.fileInfo.address!!)
+        phone.exchange()
+        computer.lookForBooks()
+        computer.exchange()
+        assertTrue("rated book must not be silently deleted", computer.books().any { it.title == "Two" })
+        assertEquals(setOf(SyncQuestionField.Removed), computer.sync.state.value.questions.single().fields)
+    }
+
+    @Test
+    fun removedAndPositionConflictEmitSingleQuestion() {
+        write("Three")
+        val laptop = Device("laptop")
+        try {
+            for (d in listOf(phone, computer, laptop)) d.lookForBooks()
+            laptop.enable()
+            await { laptop.sync.setName("Laptop") }
+            await { laptop.sync.state.first { it.name == "Laptop" } }
+            computer.read("Two", 2000, at = 1_000_000)
+            laptop.read("Two", 8000, at = 1_500_000)
+            val two = phone.books().single { it.title == "Two" }
+            await {
+                phone.library.awaitRemoveMultipleBookInfo(listOf(two))
+                phone.sync.onBooksRemoved(listOf(two))
+            }
+            phone.storage.delete(two.fileInfo.address!!)
+            phone.exchange()
+            laptop.exchange()
+            computer.lookForBooks()
+            computer.exchange()
+            val qs = computer.sync.state.value.questions
+            assertEquals("must not emit duplicate fingerprint keys", qs.map { it.fingerprint }.distinct().size, qs.size)
+        } finally {
+            laptop.close()
+        }
+    }
+
+    @Test
+    fun sessionDurationGrowthPropagates() {
+        val bookId = phone.book("One").id!!
+        val start = 1_700_000_000_000L
+        await {
+            val done = java.util.concurrent.CountDownLatch(1)
+            phone.library.withLibrary { it.saveReadingSession(org.eu.nl.syu.yareader.reader.ReadingSession(bookId = bookId, startTime = start, duration = 60_000L)) { done.countDown() } }
+            done.await()
+        }
+        phone.exchange()
+        computer.exchange()
+        val compId = computer.book("One").id!!
+        fun compDuration(): Long = await {
+            var d = -1L
+            val done = java.util.concurrent.CountDownLatch(1)
+            computer.library.withLibrary { it.loadBookReadingHistory(compId) { list -> d = list.firstOrNull { it.startTime == start }?.duration ?: -1L; done.countDown() } }
+            done.await()
+            d
+        }
+        assertEquals(60_000L, compDuration())
+        // Grow session duration on phone
+        await {
+            val done = java.util.concurrent.CountDownLatch(1)
+            phone.library.withLibrary { it.deleteReadingSessionsByBookAndDay(bookId, start, start + 1) { done.countDown() } }
+            done.await()
+            val done2 = java.util.concurrent.CountDownLatch(1)
+            phone.library.withLibrary { it.saveReadingSession(org.eu.nl.syu.yareader.reader.ReadingSession(bookId = bookId, startTime = start, duration = 180_000L)) { done2.countDown() } }
+            done2.await()
+        }
+        phone.exchange()
+        computer.exchange()
+        assertEquals(180_000L, compDuration())
+    }
+
+    @Test
+    fun corruptedAndNewerFormatStatusFilesAreHandledSafely() {
+        val statusDir = File(shared, "files/.yareader")
+        File(statusDir, "deadbeefdeadbeef.json").writeText("{broken json")
+        File(statusDir, "cafebabecafebabe.json").writeText("""{"format":99,"device":"cafebabecafebabe","name":"Future","updatedAt":123}""")
+        phone.read("One", 3000, at = 1_000_000)
+        phone.exchange()
+        computer.exchange()
+        assertEquals(place(3000), computer.place("One"))
+        assertNull(computer.problem)
+        val future = computer.sync.state.value.devices.firstOrNull { it.id == "cafebabecafebabe" }
+        assertTrue("future device marked too new", future?.isTooNew == true)
+    }
+
+    @Test
+    fun renamedBookKeepsProgress() {
+        phone.read("One", 5000, at = 2_000_000)
+        phone.exchange()
+        computer.exchange()
+        assertEquals(place(5000), computer.place("One"))
+        assertTrue(File(shared, "files/One.fb2").renameTo(File(shared, "files/One-Renamed.fb2")))
+        computer.lookForBooks()
+        computer.exchange()
+        assertEquals(place(5000), computer.place("One"))
+    }
 }

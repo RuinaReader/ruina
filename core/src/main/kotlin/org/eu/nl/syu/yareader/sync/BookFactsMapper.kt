@@ -26,11 +26,25 @@ object BookFactsMapper {
     /** @param sessions start and duration. */
     fun read(book: BookInfo, sessions: Map<Long, Long>): BookFacts {
         val last = book.lastPosition
+        val rawAuthors = book.authors
+        val authors = when {
+            rawAuthors.isNullOrEmpty() -> emptyList()
+            rawAuthors.size == 1 -> rawAuthors.first().let { if (it.isBlank()) emptyList() else listOf(it) }
+            else -> rawAuthors.filter { it.isNotBlank() }.sorted()
+        }
+        val marks = if (book.bookmarkCount == 0) emptyMap() else {
+            val map = HashMap<String, Mark>(book.bookmarkCount)
+            for (i in 0 until book.bookmarkCount) {
+                val bm = book.getBookmark(i)
+                if (bm.type != Bookmark.TYPE_LAST_POSITION && !bm.startPos.isNullOrEmpty()) map[bm.uniqueKey] = mark(bm)
+            }
+            map
+        }
         return BookFacts(
             fileName = book.fileInfo.fileName.clean(),
             about = About(
                 title = book.title.clean(),
-                authors = book.authors.orEmpty().filter { it.isNotBlank() }.sorted(),
+                authors = authors,
                 series = book.series.clean(),
                 seriesNumber = book.seriesNumber?.takeIf { !book.series.isNullOrBlank() }
             ),
@@ -40,9 +54,7 @@ object BookFactsMapper {
             placeAt = last?.timeStamp ?: 0L,
             status = book.readingStatus.ordinal,
             rating = book.rating,
-            marks = (0 until book.bookmarkCount).map(book::getBookmark)
-                .filter { it.type != Bookmark.TYPE_LAST_POSITION && !it.startPos.isNullOrEmpty() }
-                .associate { it.uniqueKey to mark(it) },
+            marks = marks,
             readingTime = last?.readingTime ?: 0L,
             sessions = sessions,
             lastRead = book.fileInfo.lastAccessTime
@@ -61,13 +73,31 @@ object BookFactsMapper {
         comment = bookmark.commentText.clean()
     )
 
+    /** Whether [after] would write anything different into the database than [before]. */
+    fun hasChanges(before: BookState, after: BookState): Boolean {
+        if (before === after) return false
+        return after.position.value != before.position.value ||
+            after.totalReadingTime != before.totalReadingTime ||
+            after.status.value != before.status.value ||
+            after.rating.value != before.rating.value ||
+            after.about.value != before.about.value ||
+            marksChanged(before.marks, after.marks)
+    }
+
+    private fun marksChanged(before: Map<String, Stamped<Mark?>>, after: Map<String, Stamped<Mark?>>): Boolean {
+        if (before === after) return false
+        for ((key, mark) in after) if (mark.value != before[key]?.value) return true
+        return false
+    }
+
     /**
      * Puts into [book] what is different in [after].
      * @return whether anything was.
      */
     fun write(book: BookInfo, before: BookState, after: BookState): Boolean {
+        if (before === after) return false
         val hasNewPlace = after.position.value != before.position.value
-        val hasNewMarks = after.marks.any { (key, mark) -> mark.value != before.marks[key]?.value }
+        val hasNewMarks = marksChanged(before.marks, after.marks)
         val hasNewTime = after.totalReadingTime != before.totalReadingTime
         val isChanged = hasNewPlace || hasNewMarks || hasNewTime || after.status.value != before.status.value ||
             after.rating.value != before.rating.value || after.about.value != before.about.value

@@ -575,7 +575,8 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
             viewModelScope.launch {
                 // Whoever still has one of them to save, the reader or an exchange with other devices, would bring it back
                 val result = DeviceSync.current.holdingAll { dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks) }
-                forgetBooks(deletedBooks, isEverywhere)
+                val removedBooks = deletedBooks.filter { result[it] == true }
+                if (removedBooks.isNotEmpty()) forgetBooks(removedBooks, isEverywhere)
                 val infoDeleteFailed = ArrayList<BookInfo>()
                 result.forEach { (book, removed) ->
                     if (!removed) {

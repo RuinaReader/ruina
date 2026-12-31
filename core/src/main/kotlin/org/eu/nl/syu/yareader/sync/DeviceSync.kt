@@ -181,6 +181,10 @@ class DeviceSync(private val platform: SyncPlatform) {
     /** Without another app in between. */
     val direct = DirectSync(platform.direct, this)
 
+    private class CachedPeer(val stamp: String, val isShared: Boolean, val device: Device, val state: DeviceState?)
+
+    private val peerCache = HashMap<String, CachedPeer>()
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private var memory: Memory? = null
@@ -273,7 +277,7 @@ class DeviceSync(private val platform: SyncPlatform) {
     fun setName(name: String) {
         scope.launch {
             val clean = name.trim().take(MAX_NAME_LENGTH).ifEmpty { platform.defaultName }
-            mutex.withLock { keep(remember().copy(name = clean)) }
+            mutex.withLock { keep(remember().copy(name = clean, isUnshared = true)) }
             run(isForced = true)
         }
     }
@@ -511,35 +515,61 @@ class DeviceSync(private val platform: SyncPlatform) {
         answers: List<Answer>,
         isForced: Boolean
     ) {
-        if (platform.storage.hasLibrary) PrivateBooks.move(platform.storage, database, ::isOpen, platform.sources::moved)
-
         val own = fileName(before.device)
         val devices = ArrayList<Device>()
         val others = ArrayList<DeviceState>()
+        val liveNames = HashSet<String>()
+        var peersChanged = false
         for (file in files) {
             if (file.name == own || !file.isStatus) continue
+            liveNames.add(file.name)
+            val cached = peerCache[file.name]
+            if (cached != null && cached.stamp == file.stamp && cached.isShared == file.isShared) {
+                devices.add(cached.device)
+                cached.state?.let(others::add)
+                continue
+            }
+            peersChanged = true
             try {
                 val text = file.read() ?: continue
-                val device = SyncJson.decodeFromString<DeviceHeader>(text)
-                val isTooNew = device.format > DeviceState.FORMAT
-                devices.add(Device(device.device, device.name, device.updatedAt, isTooNew, isShared = file.isShared))
-                if (!isTooNew) others.add(SyncJson.decodeFromString<DeviceState>(text))
+                val parsed = try {
+                    SyncJson.decodeFromString<DeviceState>(text)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+                if (parsed != null && parsed.format <= DeviceState.FORMAT) {
+                    val device = Device(parsed.device, parsed.name, parsed.updatedAt, false, isShared = file.isShared)
+                    peerCache[file.name] = CachedPeer(file.stamp, file.isShared, device, parsed)
+                    devices.add(device)
+                    others.add(parsed)
+                } else {
+                    val header = parsed?.let { DeviceHeader(it.format, it.device, it.name, it.updatedAt) }
+                        ?: SyncJson.decodeFromString<DeviceHeader>(text)
+                    val isTooNew = header.format > DeviceState.FORMAT
+                    val device = Device(header.device, header.name, header.updatedAt, isTooNew, isShared = file.isShared)
+                    peerCache[file.name] = CachedPeer(file.stamp, file.isShared, device, null)
+                    devices.add(device)
+                }
             } catch (e: IllegalArgumentException) {
                 // It may have been caught while it was being written; the next change of it brings us back
                 log.warn("cannot read ${file.name}: ${e.message?.take(120)}")
             }
         }
+        if (peerCache.keys.retainAll(liveNames)) peersChanged = true
         others.sortBy { it.device }
 
         val sessions = database.awaitGlobalReadingHistory().groupBy { it.bookId }
         val icons = database.awaitLoadSeriesIcons()
-        val bookList = database.awaitBookList(BooksSorting(), BookFilters())
+        var bookList = database.awaitBookList(BooksSorting(), BookFilters())
+        if (platform.storage.hasLibrary && PrivateBooks.move(platform.storage, database, ::isOpen, platform.sources::moved, bookList)) {
+            bookList = database.awaitBookList(BooksSorting(), BookFilters())
+        }
         val known = HashMap(before.books)
         val records = HashMap(before.records)
         val iconExchange = SeriesIconExchange(database, store, files, before.device, ::isLibraryHeld)
         var iconMemory = before.icons
         // Without any books or icons they could not be read, rather than that there are none
-        if (icons != null && bookList.isNotEmpty()) {
+        if (icons != null && bookList.isNotEmpty() && (icons.isNotEmpty() || iconMemory.shared.isNotEmpty() || iconMemory.shown.isNotEmpty())) {
             val seriesBefore = before.books.filterValues { !it.removed.value }.mapValues { (_, book) -> normalizeSeriesName(book.about.value.series) }
             iconMemory = iconExchange.look(iconMemory, seriesBefore, icons, bookList, System.currentTimeMillis())
             // If a series gets another name below, its picture is gone from the database
@@ -549,17 +579,32 @@ class DeviceSync(private val platform: SyncPlatform) {
         val newSessions = ArrayList<ReadingHistoryEntry>()
         var arrival: Arrival? = null
         var changed = 0
+        var anyBookStateChanged = false
         val now = System.currentTimeMillis()
         // Where the books are whose files are there
         val shelf = HashMap<String, String>()
+        val byFingerprint = HashMap<String, MutableList<BookInfo>>(bookList.size)
+        for (item in bookList) {
+            val fp = item.fileInfo.fingerprint
+            if (!fp.isNullOrEmpty()) byFingerprint.getOrPut(fp) { ArrayList(1) }.add(item)
+        }
 
-        for ((fingerprint, copies) in bookList.filter { !it.fileInfo.fingerprint.isNullOrEmpty() }.groupBy { it.fileInfo.fingerprint!! }) {
-            val book = copies.firstOrNull { it.id == records[fingerprint] }
+        for ((fingerprint, copies) in byFingerprint) {
+            val book = if (copies.size == 1) copies[0]
+            else copies.firstOrNull { it.id == records[fingerprint] }
                 ?: copies.sortedWith(compareBy({ it.isFileMissing }, { -it.fileInfo.lastAccessTime })).first()
             val bookId = book.id ?: continue
-            val ids = copies.mapNotNullTo(HashSet()) { it.id }
+            val ids = if (copies.size == 1) null else copies.mapNotNullTo(HashSet()) { it.id }
             val old = known[fingerprint]
-            val history = ids.flatMap { sessions[it].orEmpty() }.associate { it.startTime to it.duration }
+            val history = when {
+                sessions.isEmpty() -> emptyMap()
+                ids == null -> sessions[bookId]?.associate { it.startTime to it.duration } ?: emptyMap()
+                else -> {
+                    val map = HashMap<Long, Long>()
+                    for (id in ids) sessions[id]?.forEach { map[it.startTime] = it.duration }
+                    map
+                }
+            }
             // No sessions at all means that they could not be read, rather than that all were deleted
             val facts = BookFactsMapper.read(book, if (sessions.isEmpty()) old?.sessions?.filterValues { it != BookState.DELETED }.orEmpty() else history)
             val wasHere = old != null && records[fingerprint] == bookId && !old.removed.value && (old.position.value == null || facts.place != null)
@@ -575,6 +620,9 @@ class DeviceSync(private val platform: SyncPlatform) {
             if (old == null) local = withoutCopiedTime(local, versions, before.device)
             var merged = local
             val open = HashSet<SyncQuestionField>()
+            val unversionedAbout = versions.filter { !it.book.removed.value && it.book.about.versions.isEmpty() }
+            val hasThreeWayAbout = unversionedAbout.isNotEmpty() && local.about.versions.isEmpty() &&
+                (unversionedAbout.map { it.book.about.value } + local.about.value).distinct().size > 2
             for (version in versions) {
                 if (version.book.removed.value && version.book.isBlank) {
                     // It has nothing to say but that, and where else the book has to go
@@ -583,7 +631,7 @@ class DeviceSync(private val platform: SyncPlatform) {
                     continue
                 }
                 var result = SyncMerge.merge(merged, version.book)
-                if (SyncQuestionField.About in result.questions && !isOpen(book)) {
+                if (SyncQuestionField.About in result.questions && !isOpen(book) && !hasThreeWayAbout) {
                     BookFiles.about(platform.storage, book)?.let { SyncMerge.edited(merged.about, before.device, version.book.about, version.deviceId, it) }
                         ?.let { result = SyncMerge.merge(merged.copy(about = it), version.book) }
                 }
@@ -617,9 +665,12 @@ class DeviceSync(private val platform: SyncPlatform) {
                 continue
             }
 
+            var removedQuestion: Question? = null
             if (merged.removed.value && !local.removed.value) {
                 val answer = answers.firstOrNull { it.fingerprint == fingerprint }
-                val hasReadingData = facts.place != null || facts.marks.isNotEmpty()
+                val hasReadingData = facts.place != null || facts.marks.isNotEmpty() ||
+                    facts.status != 0 || facts.rating != 0 || facts.readingTime > 0 ||
+                    old?.about?.versions?.isNotEmpty() == true
                 val removal = versions.firstOrNull { it.book.removed.value }
                 when {
                     // Its file may still be on the way out, or it is one that isn't shared
@@ -637,11 +688,9 @@ class DeviceSync(private val platform: SyncPlatform) {
                     }
                     else -> {
                         merged = merged.copy(removed = local.removed)
-                        questions.add(
-                            Question(
-                                fingerprint, facts.about.title ?: facts.fileName, setOf(SyncQuestionField.Removed),
-                                listOf(Version(before.device, before.name, true, local), removal!!)
-                            )
+                        removedQuestion = Question(
+                            fingerprint, facts.about.title ?: facts.fileName, setOf(SyncQuestionField.Removed),
+                            listOf(Version(before.device, before.name, true, local), removal!!)
                         )
                     }
                 }
@@ -652,6 +701,10 @@ class DeviceSync(private val platform: SyncPlatform) {
                 val chosen = answer?.let { given -> if (given.deviceId == before.device) merged else versions.firstOrNull { it.deviceId == given.deviceId }?.book }
                 if (chosen != null) {
                     merged = SyncMerge.resolve(merged, chosen, versions.map { it.book }, open, before.device, now)
+                } else if (removedQuestion != null) {
+                    // Keep one question per fingerprint; the UI uses fingerprint as its key
+                    questions.add(removedQuestion)
+                    removedQuestion = null
                 } else {
                     val differing = versions.filter { version ->
                         !version.book.removed.value && SyncMerge.merge(merged, version.book).questions.any { it in open }
@@ -661,27 +714,43 @@ class DeviceSync(private val platform: SyncPlatform) {
                     )
                 }
             }
+            if (removedQuestion != null) questions.add(removedQuestion)
 
             if (!apply(database, book, stored, merged)) continue
-            if (merged != stored) changed++
-            for ((start, duration) in merged.sessions) {
-                val here = facts.sessions[start]
-                if (duration == BookState.DELETED) {
-                    if (here != null) for (id in ids) database.awaitDeleteReadingSessionsByBookAndDay(id, start, start + 1)
-                } else if (here == null) {
-                    newSessions.add(ReadingHistoryEntry(fingerprint, start, duration))
+            if (merged !== stored && merged != stored) changed++
+            if (merged.sessions.isNotEmpty()) {
+                for ((start, duration) in merged.sessions) {
+                    val here = facts.sessions[start]
+                    if (duration == BookState.DELETED) {
+                        if (here != null) {
+                            if (ids == null) database.awaitDeleteReadingSessionsByBookAndDay(bookId, start, start + 1)
+                            else for (id in ids) database.awaitDeleteReadingSessionsByBookAndDay(id, start, start + 1)
+                        }
+                    } else if (here == null || here < duration) {
+                        newSessions.add(ReadingHistoryEntry(fingerprint, start, duration))
+                    }
                 }
             }
+            if (old !== merged && old != merged) anyBookStateChanged = true
             known[fingerprint] = merged
             records[fingerprint] = bookId
         }
-        val inLibrary = bookList.mapNotNullTo(HashSet()) { it.fileInfo.fingerprint }
+        val inLibrary = byFingerprint.keys
         for (other in others) for ((fingerprint, book) in other.books) {
             // So that it isn't taken from a third device that has not deleted it yet
-            if (before.device in book.deleteFrom.value && fingerprint !in known) known[fingerprint] = BookState(fileName = book.fileName, removed = book.removed)
+            if (before.device in book.deleteFrom.value && fingerprint !in known) {
+                known[fingerprint] = BookState(fileName = book.fileName, removed = book.removed)
+                anyBookStateChanged = true
+            }
         }
-        for (fingerprint in known.keys - inLibrary) {
-            known[fingerprint] = others.mapNotNull { it.books[fingerprint] }.fold(known.getValue(fingerprint), SyncMerge::mergeAway)
+        for (fingerprint in known.keys) {
+            if (fingerprint in inLibrary) continue
+            val prev = known.getValue(fingerprint)
+            val next = others.mapNotNull { it.books[fingerprint] }.fold(prev, SyncMerge::mergeAway)
+            if (next !== prev && next != prev) {
+                known[fingerprint] = next
+                anyBookStateChanged = true
+            }
         }
         if (newSessions.isNotEmpty()) {
             database.awaitRestoreReadingInfo(emptyList(), newSessions)
@@ -702,33 +771,57 @@ class DeviceSync(private val platform: SyncPlatform) {
         }
 
         val icon = platform.icon
-        val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared || icon != before.icon
-        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory, icon = icon)
+        val hasOwnFile = files.any { it.name == own }
+        val booksChanged = anyBookStateChanged || known.size != before.books.size
+        val isNews = (isForced && (!hasOwnFile || before.revision == 0L)) || before.isUnshared || booksChanged || iconMemory.shared != before.icons.shared || icon != before.icon
+        val memoryChanged = isNews || seen != before.seen || records != before.records || iconMemory != before.icons || icon != before.icon
+        val memory = if (memoryChanged) before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory, icon = icon) else before
         // First what is remembered: a file that is ahead of it would look like a change made by nobody
-        keep(memory)
+        if (memoryChanged) keep(memory)
         iconExchange.writePictures(iconMemory)
         if (isNews) {
             val revision = memory.revision + 1
             val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, kind = platform.kind, icon = icon, books = known, series = iconMemory.shared)
             store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
-            keep(memory.copy(isUnshared = false, revision = revision))
+            keepRevision(memory.copy(isUnshared = false, revision = revision))
             direct.onStatusWritten()
         }
         iconExchange.deleteOldPictures(iconMemory)
         // Without any books they could not be read, and then nothing is missing
-        if (bookList.isNotEmpty() || before.books.isEmpty()) direct.onLibraryKnown(BookDelivery.Shelf(shelf, HashMap(known)))
+        if ((bookList.isNotEmpty() || before.books.isEmpty()) && (booksChanged || changed > 0 || _state.value.lastRun == 0L))
+            direct.onLibraryKnown(BookDelivery.Shelf(shelf, known))
         log.info("${others.size} other devices, ${bookList.size} books, $changed changed here, ${questions.size} questions")
         _arrival.value = arrival?.takeIf { openInReader() }
-        val all = others.associateBy({ it.device }, { it.books }) + (before.device to known)
-        val described = devices.map { device ->
-            val own = all[device.id] ?: return@map device
-            val state = others.firstOrNull { it.device == device.id }
-            device.copy(
-                kind = state?.kind, icon = state?.icon, same = all.filter { (id, books) -> id != device.id && isSame(device.id, own, id, books) }.keys,
-                books = shares(known, own)
-            )
+        if (peersChanged || booksChanged || _state.value.lastRun == 0L || answers.isNotEmpty()) {
+            val all = others.associateBy({ it.device }, { it.books }) + (before.device to known)
+            val allIds = all.keys.toList()
+            val sameByDevice = HashMap<String, MutableSet<String>>(allIds.size)
+            for (id in allIds) sameByDevice[id] = HashSet()
+            for (i in allIds.indices) {
+                val idA = allIds[i]
+                val booksA = all.getValue(idA)
+                for (j in i + 1 until allIds.size) {
+                    val idB = allIds[j]
+                    val booksB = all.getValue(idB)
+                    if (isSame(idA, booksA, idB, booksB) && isSame(idB, booksB, idA, booksA)) {
+                        sameByDevice.getValue(idA).add(idB)
+                        sameByDevice.getValue(idB).add(idA)
+                    }
+                }
+            }
+            val mineActive = known.filterValues { !it.removed.value }.keys
+            val described = devices.map { device ->
+                val own = all[device.id] ?: return@map device
+                val state = others.firstOrNull { it.device == device.id }
+                device.copy(
+                    kind = state?.kind, icon = state?.icon, same = sameByDevice[device.id].orEmpty(),
+                    books = shares(mineActive, own)
+                )
+            }
+            _state.update { it.copy(devices = described.sortedBy { device -> device.name.lowercase() }, books = bookList.size, questions = questions, lastRun = now) }
+        } else {
+            _state.update { it.copy(books = bookList.size, questions = questions, lastRun = now) }
         }
-        _state.update { it.copy(devices = described.sortedBy { device -> device.name.lowercase() }, books = bookList.size, questions = questions, lastRun = now) }
         if (changed > 0) _libraryChanges.tryEmit(Unit)
     }
 
@@ -739,27 +832,36 @@ class DeviceSync(private val platform: SyncPlatform) {
     }
 
     /** A book that only one of them has makes no difference: the files of books don't go everywhere by themselves. */
-    private fun isSame(idA: String, a: Map<String, BookState>, idB: String, b: Map<String, BookState>): Boolean = a.all { (fingerprint, book) ->
-        val other = b[fingerprint] ?: return@all true
-        // It has still to be deleted
-        if ((!book.removed.value && idA in other.deleteFrom.value) || (!other.removed.value && idB in book.deleteFrom.value)) return@all false
-        book.removed.value || other.removed.value || SyncMerge.knowsAll(other, book) && SyncMerge.knowsAll(book, other)
+    private fun isSame(idA: String, a: Map<String, BookState>, idB: String, b: Map<String, BookState>): Boolean {
+        for ((fingerprint, book) in a) {
+            val other = b[fingerprint] ?: continue
+            if (book === other) continue
+            // It has still to be deleted
+            if ((!book.removed.value && idA in other.deleteFrom.value) || (!other.removed.value && idB in book.deleteFrom.value)) return false
+            if (!book.removed.value && !other.removed.value && !(SyncMerge.knowsAll(other, book) && SyncMerge.knowsAll(book, other))) return false
+        }
+        return true
     }
 
-    private fun shares(here: Map<String, BookState>, there: Map<String, BookState>): Shares {
-        val mine = here.filterValues { !it.removed.value }.keys
-        val theirs = there.filterValues { !it.removed.value }.keys
-        val both = mine.count { it in theirs }
-        val onlyThere = (theirs - mine).map { fingerprint ->
-            val book = there.getValue(fingerprint)
-            val about = book.about.value
-            Elsewhere(fingerprint, about.title?.ifBlank { null } ?: book.fileName.orEmpty(), about.authors.joinToString(", "))
+    private fun shares(mine: Set<String>, there: Map<String, BookState>): Shares {
+        var both = 0
+        var onlyThere: ArrayList<Elsewhere>? = null
+        for ((fingerprint, book) in there) {
+            if (book.removed.value) continue
+            if (fingerprint in mine) {
+                both++
+            } else {
+                val about = book.about.value
+                (onlyThere ?: ArrayList<Elsewhere>().also { onlyThere = it })
+                    .add(Elsewhere(fingerprint, about.title?.ifBlank { null } ?: book.fileName.orEmpty(), about.authors.joinToString(", ")))
+            }
         }
-        return Shares(both, mine.size - both, onlyThere.sortedBy { it.title.lowercase() })
+        return Shares(both, mine.size - both, onlyThere?.sortedBy { it.title.lowercase() }.orEmpty())
     }
 
     /** @return false if it could not be saved, or the book has been opened in the meantime. */
     private suspend fun apply(database: LibraryAccess, book: BookInfo, before: BookState, after: BookState): Boolean {
+        if (!BookFactsMapper.hasChanges(before, after)) return true
         val copy = BookInfo(book)
         if (!BookFactsMapper.write(copy, before, after)) return true
         // Books are opened on the main thread: there, no book can be opened between the question and the saving
@@ -820,6 +922,8 @@ class DeviceSync(private val platform: SyncPlatform) {
 
     private fun fileName(device: String) = "$device.json"
 
+    private val revisionFile get() = File(platform.memoryFile.path + ".rev")
+
     private fun remember(): Memory {
         memory?.let { return it }
         val file = platform.memoryFile
@@ -829,8 +933,31 @@ class DeviceSync(private val platform: SyncPlatform) {
             log.error("cannot read what is remembered about other devices", e)
             null
         } else null
-        return (stored ?: Memory(device = UUID.randomUUID().toString().replace("-", "").take(16), name = platform.defaultName))
+        val applied = stored?.let { mem ->
+            val rev = try {
+                if (revisionFile.exists()) revisionFile.readText().trim().toLongOrNull() else null
+            } catch (_: IOException) {
+                null
+            }
+            if (rev != null && rev > mem.revision) mem.copy(revision = rev, isUnshared = false) else mem
+        }
+        return (applied ?: Memory(device = UUID.randomUUID().toString().replace("-", "").take(16), name = platform.defaultName))
             .also(::show)
+    }
+
+    private fun keepRevision(new: Memory) {
+        try {
+            val part = File(revisionFile.path + ".tmp")
+            part.outputStream().use {
+                it.write(new.revision.toString().toByteArray())
+                it.fd.sync()
+            }
+            if (!part.renameTo(revisionFile)) throw IOException("cannot replace $revisionFile")
+        } catch (_: IOException) {
+            keep(new)
+            return
+        }
+        show(new)
     }
 
     private fun keep(new: Memory) {
@@ -842,6 +969,7 @@ class DeviceSync(private val platform: SyncPlatform) {
             it.fd.sync()
         }
         if (!part.renameTo(file)) throw IOException("cannot replace $file")
+        if (revisionFile.exists()) revisionFile.delete()
         show(new)
     }
 

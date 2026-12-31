@@ -381,4 +381,51 @@ class SyncMergeTest {
         // Removed and brought back there, without knowing of this
         assertEquals(true, SyncMerge.mergeAway(here, BookState(removed = Stamped(false, mapOf("a" to 7L)))).removed.value)
     }
+
+    @Test
+    fun negativeReadingTimeNeverCorruptsTotal() {
+        val phone = Tester("phone", facts(1000, 500L).copy(readingTime = 1_000L))
+        val tablet = Tester("tablet")
+        meet(phone, tablet)
+        // Tablet's DB has less reading time than merged total (e.g. older backup restored)
+        tablet.change { copy(readingTime = 200L) }
+        assertTrue("reading share must never be negative: ${tablet.book.readingTime}", tablet.book.readingTime.values.all { it.duration >= 0L })
+        meet(phone, tablet)
+        assertTrue(phone.facts.readingTime >= 1_000L)
+    }
+
+    @Test
+    fun differentAnswersOnTwoDevicesAskAgain() {
+        val phone = Tester("phone", facts(1000, 500L))
+        val tablet = Tester("tablet")
+        meet(phone, tablet)
+        phone.read(3000)
+        tablet.read(6000)
+        meet(phone, tablet)
+        val phoneBefore = phone.book
+        val tabletBefore = tablet.book
+        clock += 100
+        phone.book = SyncMerge.resolve(phoneBefore, phoneBefore, listOf(tabletBefore), phone.questions, "phone", clock)
+        phone.store()
+        clock += 100
+        tablet.book = SyncMerge.resolve(tabletBefore, tabletBefore, listOf(phoneBefore), tablet.questions, "tablet", clock)
+        tablet.store()
+        meet(phone, tablet)
+        assertEquals(setOf(SyncQuestionField.Position), phone.questions)
+        assertEquals(setOf(SyncQuestionField.Position), tablet.questions)
+    }
+
+    @Test
+    fun clockJumpBackwardDoesNotRegressSequentialRead() {
+        val phone = Tester("phone", facts(1000, 5000L))
+        val tablet = Tester("tablet")
+        meet(phone, tablet)
+        // Simulate tablet clock jumping far backward
+        clock = 100L
+        tablet.facts = tablet.facts.copy(place = place(4000), placeAt = 10L)
+        tablet.book = ChangeFinder.next(tablet.book, tablet.facts, "tablet", 10L)
+        meet(phone, tablet)
+        assertEquals(4000, phone.facts.place?.percent)
+        assertTrue(phone.questions.isEmpty())
+    }
 }
