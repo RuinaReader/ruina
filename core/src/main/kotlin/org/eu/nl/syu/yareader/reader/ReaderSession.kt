@@ -431,12 +431,20 @@ class ReaderSession(
 
     private fun useStyles(commands: Map<ReaderCommand, Int>) = commands.forEach { (command, value) -> document.processCommand(command, value) }
 
-    private val areStylesWanted: Boolean get() = settings.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1) != 0
+    private val areStylesWanted: Boolean
+        get() = when (settings.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)) {
+            0 -> false
+            1 -> true
+            else -> settings.getBool(PropNames.Engine.PROP_EMBEDDED_STYLES, true)
+        }
+
+    private val areFontsWanted: Boolean
+        get() = settings.getBool(PropNames.Engine.PROP_EMBEDDED_FONTS, true)
 
     private fun newBook(address: BookAddress) = BookInfo(address.toText()).apply {
         domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
         blockRenderingFlags = ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
-        BookStyles.useDefaults(this, areStylesWanted)
+        BookStyles.useDefaults(this, areStylesWanted, areFontsWanted)
     }
 
     /**

@@ -65,9 +65,11 @@ class BookStylesTest {
 
     @Test
     fun aNewBookLooksAsTheUserWantsAllOfThem() {
-        BookStyles.useDefaults(book, areStylesUsed = false)
+        BookStyles.useDefaults(book, areStylesUsed = false, areFontsUsed = false)
         assertTrue(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
-        BookStyles.useDefaults(book, areStylesUsed = true)
+        assertTrue(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG))
+        BookStyles.useDefaults(book, areStylesUsed = true, areFontsUsed = true)
         assertFalse(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
+        assertFalse(book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG))
     }
 }

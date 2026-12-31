@@ -42,7 +42,10 @@ object BookStyles {
     }
 
     /** For a book that nobody has read yet. */
-    fun useDefaults(book: BookInfo, areStylesUsed: Boolean) = book.set(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG, !areStylesUsed)
+    fun useDefaults(book: BookInfo, areStylesUsed: Boolean, areFontsUsed: Boolean = true) {
+        book.set(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG, !areStylesUsed)
+        book.set(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG, !areFontsUsed)
+    }
 
     /** As the page for the style of a book shows them. */
     fun write(book: BookInfo, to: SRProperties) {
