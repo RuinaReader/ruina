@@ -1063,6 +1063,9 @@ lUInt32 tinyNodeCollection::calcStyleHash(bool already_rendered) {
     res = res * 31 + _interlineScaleFactor;
 
     res = (res * 31 + globalHash) * 31 + docFlags;
+    // Books in the cache from when only the font files of a book could be switched off have to be laid out again
+    if (!getDocFlag(DOC_FLAG_ENABLE_DOC_FONTS))
+        res = res * 31 + 1;
     //    CRLog::info("Calculated style hash = %08x", res);
     CRLog::debug("calcStyleHash done");
     return res;

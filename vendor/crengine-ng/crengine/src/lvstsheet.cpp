@@ -2209,6 +2209,16 @@ bool LVCssDeclaration::parse(const char*& decl, lUInt32 domVersionRequested, boo
                     // a font)
                     if (n == -1)
                         n = css_ff_sans_serif;
+                    // When the reader doesn't want the fonts of the book, its choice of fonts doesn't count either.
+                    // Only text of fixed width stays, it may be code. Our own style sheet is the one with
+                    // a higher importance.
+                    if (!higher_importance && doc && !doc->getDocFlag(DOC_FLAG_ENABLE_DOC_FONTS)) {
+                        strValue.clear();
+                        if (n == css_ff_monospace)
+                            strValue = getGenericFontFamilyFace(css_ff_monospace);
+                        else if (n != css_ff_inherit)
+                            n = -1;
+                    }
                 } break;
                 case cssd_font_style:
                     n = parse_name(decl, css_fs_names, -1);

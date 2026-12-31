@@ -10,6 +10,8 @@ import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.settings.PropNames.Engine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -513,5 +515,27 @@ class EngineSettingsAuditTest {
             "Engine settings that no longer change rendering: ${failures.joinToString()}",
             failures.isEmpty()
         )
+    }
+
+    /** What a book says about fonts counts only with its own fonts, also if it has no files of fonts. */
+    @Test
+    fun withoutTheFontsOfTheBookOnlyTheChosenOneIsUsed() {
+        val text = "<h1>One Week</h1><p><span class='first'>THE FLIGHT</span> was <b style='font-family: Missing, sans-serif'>long</b>.</p>"
+        val sans = "h1, .first { font-family: 'Missing', sans-serif; }"
+        val faces = mapOf(Engine.PROP_GENERIC_SANS_SERIF_FONT_FACE to "Literata", Engine.PROP_GENERIC_MONOSPACE_FONT_FACE to "Literata")
+        val off = mapOf(ReaderCommand.DCMD_SET_DOC_FONTS to 0)
+        val on = mapOf(ReaderCommand.DCMD_SET_DOC_FONTS to 1)
+
+        val plain = renderWith(writeEpub("plain.epub", text.replace(Regex(" style='[^']*'"), "")), props = faces).hash
+        val book = writeEpub("fonts.epub", text, sans)
+        val own = renderWith(book, props = faces).hash
+        assertNotEquals(plain, own)
+        assertEquals("off when it is opened", plain, renderWith(book, props = faces, commands = off).hash)
+        assertEquals("switched off", plain, renderWith(book, props = faces, liveCommands = off).hash)
+        assertEquals("switched on", own, renderWith(book, props = faces, commands = off, liveCommands = on).hash)
+
+        val code = writeEpub("code.epub", "<p class='x'>if (a) return</p>", ".x { font-family: 'Missing', monospace; }")
+        val noCode = writeEpub("nocode.epub", "<p class='x'>if (a) return</p>")
+        assertNotEquals("text of fixed width stays", renderWith(noCode, props = faces).hash, renderWith(code, props = faces, commands = off).hash)
     }
 }

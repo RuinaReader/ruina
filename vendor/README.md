@@ -27,6 +27,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - The chapters of a book that is opened from the cache have their page numbers: the table of contents was saved before it had them (`LVDocView::getToc`).
 - The background color a book sets for its `body` covers the whole page, as CSS wants it, and not only the box of the text. The status bar stays legible on it. Tests: `BookBackgroundTests`.
 - `LVDocView::LoadDocumentPart` loads only the chapters around a page, so that a long EPUB can be read at once while the rest is still loaded. The cache is written later, by `updateCache()`, and never for such a part. Tests: `tests_loading.cpp`.
+- Without the fonts of the book (`PROP_EMBEDDED_FONTS`), the `font-family` of its styles doesn't count either, except for text of fixed width (`lvstsheet.cpp`). Upstream only leaves out the font files. Test: `EngineSettingsAuditTest` of `:desktop`.
 - A book is read faster: SHA-256 and CRC32 with the instructions of the processor (`lvfasthash.cpp`), the shapes of words are kept (`lvshapedwords.cpp`), Latin text needs fewer questions to the Unicode tables (`lvtextfm.cpp`), and the files of an EPUB are looked up by a table instead of one by one.
 - For the metadata alone no CRC32 is calculated, and `LVStream::setKnownSha256` takes a hash that the app knows already.
 - A document frees its nodes while it is still registered (`tinyNodeCollection::destroyNodes`). Before, a part of each closed book stayed in memory.
