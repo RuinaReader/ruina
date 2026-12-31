@@ -37,7 +37,7 @@ ruinaKeystorePassword=…
 ruinaKeyAlias=ruina
 ```
 
-A CI can give the same as `ORG_GRADLE_PROJECT_ruinaKeystore`, `ORG_GRADLE_PROJECT_ruinaKeystorePassword` and `ORG_GRADLE_PROJECT_ruinaKeyAlias`.
+GitHub has it too, see "Publishing a version".
 
 - **Publish only release builds**, also as betas. A debug build lets anyone with USB access read the app's data.
 - **Never lose or replace the key**: installed apps can only be updated with it. Keep a copy away from this machine.
@@ -76,7 +76,16 @@ cp make.conf.example make.conf # once; set the paths of the Android SDK and NDK 
 ARCH_LIST=arm64-v8a ./build-all.sh release
 ```
 
-The libraries that it needs come from `tools/thirdparty-bldtool`. Without `ARCH_LIST` it is built for all four ABIs.
+Without `ARCH_LIST` it is built for all four ABIs. The libraries that it needs have to be there first, for each of them:
+
+```bash
+cd tools/thirdparty-bldtool
+cp make.conf.sample make.conf # once, as above
+./build.sh aarch64-linux-android libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd libiconv
+POPPLER_ABI=arm64-v8a POPPLER_TRIPLET=aarch64-linux-android ../engine-build/build-poppler.sh # for PDF, needs CMake 3.28 and Ninja
+```
+
+The other three are `arm-linux-androideabi`, `x86_64-linux-android` and `i686-linux-android`. `.github/actions/android-engine` does all of this on GitHub.
 
 ## Linux
 
@@ -93,36 +102,39 @@ script-host/build.sh                # runs extensions; without it, their pages a
 ## Testing
 
 ```bash
-./gradlew test
-./gradlew :app:defaultDebugUnitTest
-./gradlew connectedAndroidTest
+./gradlew :core:check :engine:check :ui:check :desktop:check :app:testDefaultDebugUnitTest
 ```
 
-## Local CI
+Tests that need the engine are skipped until `tools/engine-build/build-desktop.sh` has built it. For those on Android see `tools/device-tests.sh`.
+
+## On GitHub
+
+Two workflows do the same on GitHub, see `.github/workflows`:
+
+| Workflow | When | What |
+|---|---|---|
+| **Check** | each push to `main`, each pull request | Builds the engine and the Android app, runs the tests with the real engine |
+| **Release** | a tag such as `825-beta` is pushed | Builds and signs all files of a release, and puts them into a **draft** |
+
+The engine takes long, so it is only built again after a change in it.
+
+### Publishing a version
+
+The number of a version is the number of commits of `main`, so the tag has to fit the commit:
 
 ```bash
-./tools/local-ci.sh
-./tools/local-ci.sh --engine docker
-./tools/local-ci.sh --reset
-./tools/local-ci.sh --export-apk ./export/apk
-./tools/local-ci.sh --release --env-file tools/local-ci.env
-./tools/build-and-push-ci-image.sh --push
+git switch main && git pull
+tag="$(git rev-list --count HEAD)-beta" # without -beta for a stable version
+git tag -s "$tag" -m "Ruina ${tag/-/ }" && git push github "$tag"
 ```
 
-The runner uses the same Ubuntu 22.04 toolchain packages, installs the Android SDK/NDK, builds third-party native libs, builds crengine-ng, and then runs `./gradlew assembleDefaultDebug`.
-It keeps the Android SDK and Gradle cache in `~/.cache/yareader-local-ci` by default so the repository tree stays clean, and mounts the repo at `/workspace` inside the container.
-Use `--reset` to delete that cache directory and rebuild the local CI image before retrying from scratch.
-Use `--export-apk` to copy the built APK into a host folder. Use `--release` with `--env-file tools/local-ci.env` to upload the APK to GitLab Packages and create a GitLab Release from inside the container.
-If `GITLAB_RELEASE_TAG` is unset or empty, the runner defaults to `<commit-count>-beta`, matching the project build numbering scheme.
-For `--release`, set `GITLAB_JOB_TOKEN` only when running inside GitLab CI, or set `GITLAB_PRIVATE_TOKEN` for local runs using a GitLab personal, project, or group access token with `api` scope.
-Use `--features pdf` or `LOCAL_CI_FEATURES=pdf` to build Poppler and enable PDF support in crengine-ng.
+About half an hour later there is a draft under *Releases*. Write what is new and publish it, as a normal release and not as a pre-release. Nothing is public before that. If a build fails for a reason that has nothing to do with the app, *Re-run failed jobs* is enough.
 
-## GitLab CI
+*Actions > Release > Run workflow* builds the same files without a release, to try them.
 
-Pushing a commit builds nothing, to save CI minutes. GitLab builds when a release tag is pushed, or when you choose *Build > Pipelines > Run pipeline*. For everything else, build locally.
+The signing key is in two secrets of the repository, without which nothing can be released:
 
-## CI Image
-
-`tools/build-and-push-ci-image.sh` builds the custom Android CI image from `tools/local-ci/Containerfile`.
-Use `--push` locally after logging in to your registry, or run the `build-ci-image` job in GitLab CI to publish `registry.gitlab.com/<group>/<project>/android-ci:latest`.
-The image includes `tools/local-ci/fetch-cmdline-tools.sh`, which installs the latest Android command-line tools into `/opt/android-sdk` during image build.
+```bash
+base64 -w0 ruina-release.jks | gh secret set RUINA_KEYSTORE
+gh secret set RUINA_KEYSTORE_PASSWORD # asks for it
+```

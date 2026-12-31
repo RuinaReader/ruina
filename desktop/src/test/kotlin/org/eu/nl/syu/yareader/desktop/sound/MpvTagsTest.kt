@@ -57,7 +57,8 @@ class MpvTagsTest {
                     "-metadata", "track=2/12", file
                 )
                 val tags = (reader.read(AudioSource(file)) as AudioTagsResult.Found).tags
-                assertEquals(3_000.0, tags.durationMillis!!.toDouble(), 100.0)
+                // Some versions of ffmpeg count the silence that an MP3 begins and ends with
+                assertEquals(3_000.0, tags.durationMillis!!.toDouble(), 200.0)
                 assertEquals(
                     AudioFileTags("Глава 2 = ; #", "Reader", "The Book", "Writer", "Audiobook", 2, tags.durationMillis, hasCover = true), tags
                 )
