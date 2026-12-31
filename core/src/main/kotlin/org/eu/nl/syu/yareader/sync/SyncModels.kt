@@ -76,6 +76,10 @@ data class About(
 @Serializable
 data class ReadingShare(val duration: Long, val version: Long)
 
+/** How much was read in a session, see [org.eu.nl.syu.yareader.reader.ReadingSession]. */
+@Serializable
+data class Pace(val words: Int, val time: Long)
+
 /** Everything that is shared about one book. */
 @Serializable
 data class BookState(
@@ -90,6 +94,8 @@ data class BookState(
     val readingTime: Map<String, ReadingShare> = emptyMap(),
     /** Start and duration; [DELETED] for one that has been deleted. */
     val sessions: Map<Long, Long> = emptyMap(),
+    /** By the start of the session, for those where it is known. Not there in files of versions up to 870. */
+    val pace: Map<Long, Pace> = emptyMap(),
     /** Whether the user has removed the book from the library. */
     val removed: Stamped<Boolean> = Stamped(false),
     /** The user has picked the book, to be on all devices. */

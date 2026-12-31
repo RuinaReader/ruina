@@ -643,8 +643,10 @@ class DeviceSync(private val platform: SyncPlatform) {
                     map
                 }
             }
+            val pace = HashMap<Long, Pace>()
+            for (id in ids ?: setOf(bookId)) sessions[id]?.forEach { if (it.wordsTime > 0) pace[it.startTime] = Pace(it.words, it.wordsTime) }
             // No sessions at all means that they could not be read, rather than that all were deleted
-            val facts = BookFactsMapper.read(book, if (sessions.isEmpty()) old?.sessions?.filterValues { it != BookState.DELETED }.orEmpty() else history)
+            val facts = BookFactsMapper.read(book, if (sessions.isEmpty()) old?.sessions?.filterValues { it != BookState.DELETED }.orEmpty() else history, pace)
             val wasHere = old != null && records[fingerprint] == bookId && !old.removed.value && (old.position.value == null || facts.place != null)
             var local = when {
                 old == null -> ChangeFinder.first(facts, before.device)
@@ -764,8 +766,10 @@ class DeviceSync(private val platform: SyncPlatform) {
                             if (ids == null) database.awaitDeleteReadingSessionsByBookAndDay(bookId, start, start + 1)
                             else for (id in ids) database.awaitDeleteReadingSessionsByBookAndDay(id, start, start + 1)
                         }
-                    } else if (here == null || here < duration) {
-                        newSessions.add(ReadingHistoryEntry(fingerprint, start, duration))
+                    } else {
+                        val read = merged.pace[start]
+                        if (here == null || here < duration || (read?.time ?: 0L) > (facts.pace[start]?.time ?: 0L))
+                            newSessions.add(ReadingHistoryEntry(fingerprint, start, duration, read?.words ?: 0, read?.time ?: 0L))
                     }
                 }
             }

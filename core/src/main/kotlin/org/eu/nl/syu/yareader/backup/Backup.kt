@@ -64,7 +64,7 @@ class Backup(
         val books = library.awaitLoadAllReadingInfo()
         val fingerprints = books.mapNotNull { book -> book.fileInfo.fingerprint?.ifBlank { null }?.let { book.id to it } }.toMap()
         val sessions = library.awaitGlobalReadingHistory().mapNotNull { session ->
-            fingerprints[session.bookId]?.let { ReadingHistoryEntry(it, session.startTime, session.duration) }
+            fingerprints[session.bookId]?.let { ReadingHistoryEntry(it, session.startTime, session.duration, session.words, session.wordsTime) }
         }
         return BackupContents(books, sessions, BackupSettings.of(settings, device), seriesIcons())
     }

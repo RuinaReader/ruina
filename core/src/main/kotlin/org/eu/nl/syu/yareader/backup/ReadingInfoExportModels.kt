@@ -30,6 +30,8 @@ data class ReadingHistoryEntry(
     val fingerprint: String,
     val startTime: Long,
     val duration: Long,
+    val words: Int = 0,
+    val wordsTime: Long = 0L,
 )
 
 data class ReadingInfoExportOptions(

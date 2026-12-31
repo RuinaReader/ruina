@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.awaitBookList
@@ -466,12 +467,14 @@ class TwoDevicesTest {
             phone.library.withLibrary { it.deleteReadingSessionsByBookAndDay(bookId, start, start + 1) { done.countDown() } }
             done.await()
             val done2 = java.util.concurrent.CountDownLatch(1)
-            phone.library.withLibrary { it.saveReadingSession(org.eu.nl.syu.yareader.reader.ReadingSession(bookId = bookId, startTime = start, duration = 180_000L)) { done2.countDown() } }
+            phone.library.withLibrary { it.saveReadingSession(org.eu.nl.syu.yareader.reader.ReadingSession(bookId = bookId, startTime = start, duration = 180_000L, words = 700, wordsTime = 150_000L)) { done2.countDown() } }
             done2.await()
         }
         phone.exchange()
         computer.exchange()
         assertEquals(180_000L, compDuration())
+        val there = await { computer.library.awaitBookReadingHistory(compId) }.single()
+        assertEquals("how much was read comes along", 700 to 150_000L, there.words to there.wordsTime)
     }
 
     @Test

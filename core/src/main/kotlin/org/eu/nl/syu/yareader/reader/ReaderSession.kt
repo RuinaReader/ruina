@@ -81,6 +81,7 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
  * [PageSurface]. The same on all systems.
  *
  * @param release takes the memory of a page back, where that has to be done
+ * @param now for the reading time, in milliseconds
  * @param onNotCopied there was no room for the app's own copy of a book, so it isn't opened. On the main thread
  *
  * Functions are for the main thread, unless something else is said. The [document] is only for the thread of the engine.
@@ -97,6 +98,7 @@ class ReaderSession(
     private val genres: () -> GenresCollection? = { null },
     private val isIncognito: () -> Boolean = { false },
     private val onNotCopied: () -> Unit = {},
+    now: () -> Long = Utils::uptime,
 ) {
     /** What the engine writes on pages in the language of the user. */
     interface Texts {
@@ -112,7 +114,7 @@ class ReaderSession(
     val document: EngineDocument = ReaderEngines.active.createDocument()
     val images = PageImages(document, allocator, release) { document.setBatteryState(battery.state, battery.charger, battery.level) }
     val selection = TextSelection(this)
-    val clock = ReadingClock(isCounted = { !isIncognito() }, mayBegin = ::isTimeOfInterest, onRead = ::saveReadTime)
+    val clock = ReadingClock(isCounted = { !isIncognito() }, mayBegin = ::isTimeOfInterest, now = now, onRead = ::saveSitting)
 
     private val _state = MutableStateFlow(ReaderState())
     val state: StateFlow<ReaderState> = _state.asStateFlow()
@@ -967,9 +969,16 @@ class ReaderSession(
         BackgroundThread.ensureBackground()
         if (!isOpen) return null
         val place = document.getCurrentPageBookmark() ?: return null
+        val position = document.getPositionProps(null)
+        position?.let(::showToClock)
         clock.update()
-        ReadingPlace.describe(place, document.getPositionProps(null), contents, book, clock.total, Utils.timeStamp())
+        ReadingPlace.describe(place, position, contents, book, clock.total, Utils.timeStamp())
         return place
+    }
+
+    private fun showToClock(position: PositionProperties) {
+        val page = PageOnScreen(position.pageNo, position.pageMode, position.pageCount, position.y, position.pageHeight)
+        clock.show(page, if (clock.knows(page)) null else document.getPageText(MOST_TEXT)?.let(Words::count))
     }
 
     /** The same, for those who can't wait for it in another way. Can take as long as the engine is busy. */
@@ -1007,6 +1016,7 @@ class ReaderSession(
 
     /** A moment after the last page turn: who turns many pages needs only the last one. */
     private fun savePlaceSoon() {
+        clock.turn()
         val id = synchronized(this) { ++lastSaveRequest }
         BackgroundThread.postBackground({ if (id == lastSaveRequest) makePlace()?.let(::savePlace) }, SAVE_DELAY)
     }
@@ -1145,11 +1155,10 @@ class ReaderSession(
 
     private fun isTimeOfInterest() = !isTimeKeptWhenFinished || book?.readingStatus != BookInfo.ReadingStatus.DONE
 
-    private fun saveReadTime(millis: Long) {
-        if (millis < MIN_READ_TIME) return
-        val id = book?.id?.takeIf { it > 0 } ?: return log.warn("the book has no id yet, $millis ms are lost for the history")
-        val session = ReadingSession(bookId = id, startTime = Utils.timeStamp() - millis, duration = millis)
-        library.withLibrary { it.saveReadingSession(session) }
+    private fun saveSitting(sitting: ReadingSession) {
+        // Without an id it comes again when it has grown
+        val id = book?.id?.takeIf { it > 0 } ?: return log.warn("the book has no id yet, its reading time isn't in the history")
+        library.withLibrary { it.saveReadingSession(sitting.copy(bookId = id)) }
     }
 
     // ---- The cache of the engine
@@ -1183,9 +1192,11 @@ class ReaderSession(
         /** In pixels, for each side of a page. */
         const val MIN_SIZE = 100
 
+        /** Of one page, in characters. */
+        private const val MOST_TEXT = 50_000
+
         /** In milliseconds. */
         private const val SAVE_DELAY = 2_000L
-        private const val MIN_READ_TIME = 1_000L
         private const val CACHE_DELAY = 2_000L
         private const val FIRST_CACHE_STEP = 500L
 

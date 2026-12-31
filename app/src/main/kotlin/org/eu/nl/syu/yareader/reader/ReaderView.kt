@@ -346,6 +346,10 @@ class ReaderView(
     // TTS stuff
     private var mTTSControlServiceAccessor: TTSControlServiceAccessor? = null
     private var mTTSIsSpeaking = false
+        set(value) {
+            field = value
+            session.clock.isAloud = value
+        }
     private var mTTSEngine = ""
     private var mTTSVoice = ""
     private var mTTSForceLang = ""

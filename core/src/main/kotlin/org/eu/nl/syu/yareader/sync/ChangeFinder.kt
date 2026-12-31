@@ -30,7 +30,8 @@ data class BookFacts(
     val marks: Map<String, Mark>,
     val readingTime: Long,
     val sessions: Map<Long, Long>,
-    val lastRead: Long
+    val lastRead: Long,
+    val pace: Map<Long, Pace> = emptyMap()
 )
 
 /**
@@ -53,7 +54,8 @@ object ChangeFinder {
             rating = stamp(now.rating, now.rating != 0, lastRead),
             marks = now.marks.mapValues { (_, mark) -> stamp<Mark?>(mark, true, mark.timeStamp) },
             readingTime = if (now.readingTime > 0) mapOf(device to ReadingShare(now.readingTime, lastRead.coerceAtLeast(1L))) else emptyMap(),
-            sessions = now.sessions
+            sessions = now.sessions,
+            pace = now.pace
         )
     }
 
@@ -90,6 +92,7 @@ object ChangeFinder {
                 }
             }
         }
+        val isPaceNew = now.pace.any { (start, pace) -> before.pace[start] != pace }
         val read = now.readingTime - before.totalReadingTime
         val own = before.readingTime[device]
         val newFileName = now.fileName ?: before.fileName
@@ -101,7 +104,7 @@ object ChangeFinder {
         val timeChanged = read != 0L && now.place != null && updatedTime != (own?.duration ?: 0L)
         val unremoved = before.removed.value
         if (newFileName == before.fileName && !aboutChanged && !placeMoved && !statusChanged && !ratingChanged &&
-            marks == null && !timeChanged && sessions == null && !unremoved
+            marks == null && !timeChanged && sessions == null && !isPaceNew && !unremoved
         ) {
             return before
         }
@@ -116,6 +119,7 @@ object ChangeFinder {
             readingTime = if (!timeChanged) before.readingTime
                 else before.readingTime + (device to ReadingShare(updatedTime, maxOf(time, (own?.version ?: 0L) + 1))),
             sessions = sessions ?: before.sessions,
+            pace = if (isPaceNew) before.pace + now.pace else before.pace,
             removed = if (!unremoved) before.removed else SyncMerge.change(before.removed, false, device, time)
         )
     }

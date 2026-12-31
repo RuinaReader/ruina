@@ -70,7 +70,7 @@ class BackupFileTest {
         ))
     }
     private val contents = BackupContents(
-        listOf(book), listOf(ReadingHistoryEntry("abc", 1_700_000_000_000, 60_000), ReadingHistoryEntry("gone", 1, 1)),
+        listOf(book), listOf(ReadingHistoryEntry("abc", 1_700_000_000_000, 60_000, 200, 50_000), ReadingHistoryEntry("gone", 1, 1)),
         BackupSettings(mapOf("app.night.mode" to "1", "app.library.filters" to setOf("a", "b")), mapOf("crengine.font.size" to 18.5f)),
         listOf(SeriesIconEntry("Series", 7, listOf("abc"), cover = "abc"), SeriesIconEntry("Other", 8, picture = "AAEC"), SeriesIconEntry("Default", 9)),
     )

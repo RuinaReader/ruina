@@ -102,6 +102,7 @@ object SyncMerge {
             marks = mergeMarks(mine.marks, theirs.marks),
             readingTime = mergeReadingTime(mine.readingTime, theirs.readingTime),
             sessions = mergeSessions(mine.sessions, theirs.sessions),
+            pace = mergePace(mine.pace, theirs.pace),
             // Whoever still has the book is asked about it
             removed = merge(mine.removed, theirs.removed) { a, b -> if (a.value) b else a } ?: mine.removed,
             chosen = mergeChosen(mine.chosen, theirs.chosen),
@@ -194,6 +195,14 @@ object SyncMerge {
             if (devices.size > 1) for (device in devices - devices.min()) result[device] = ReadingShare(0L, share.version + 1)
         }
         return result
+    }
+
+    /** A session only grows, so the one with more time is newer. */
+    private fun mergePace(mine: Map<Long, Pace>, theirs: Map<Long, Pace>): Map<Long, Pace> {
+        if (theirs.isEmpty()) return mine
+        val merged = HashMap(mine)
+        for ((start, pace) in theirs) if (pace.time > (merged[start]?.time ?: 0L)) merged[start] = pace
+        return merged
     }
 
     private fun mergeSessions(mine: Map<Long, Long>, theirs: Map<Long, Long>): Map<Long, Long> {

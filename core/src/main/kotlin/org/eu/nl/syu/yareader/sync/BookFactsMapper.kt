@@ -23,8 +23,11 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 /** Between the records of the database and what is shared of them. */
 object BookFactsMapper {
 
-    /** @param sessions start and duration. */
-    fun read(book: BookInfo, sessions: Map<Long, Long>): BookFacts {
+    /**
+     * @param sessions start and duration.
+     * @param pace by the start of the session.
+     */
+    fun read(book: BookInfo, sessions: Map<Long, Long>, pace: Map<Long, Pace> = emptyMap()): BookFacts {
         val last = book.lastPosition
         val rawAuthors = book.authors
         val authors = when {
@@ -57,6 +60,7 @@ object BookFactsMapper {
             marks = marks,
             readingTime = last?.readingTime ?: 0L,
             sessions = sessions,
+            pace = pace,
             lastRead = book.fileInfo.lastAccessTime
         )
     }

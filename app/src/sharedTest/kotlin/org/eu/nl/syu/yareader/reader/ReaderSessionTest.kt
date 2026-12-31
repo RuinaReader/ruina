@@ -35,6 +35,7 @@ import kotlinx.coroutines.withTimeout
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.asDispatcher
+import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.awaitBookList
@@ -92,6 +93,10 @@ class ReaderSessionTest {
     private var allocated = 0
     private var released = 0
 
+    /** Goes by when a test wants it. */
+    @Volatile
+    private var clockTime = 0L
+
     @Before
     fun prepare() {
         TestEngine.engine
@@ -137,6 +142,7 @@ class ReaderSessionTest {
             allocator = { width, height -> TestEngine.allocator.allocate(width, height)?.also { allocated++ } },
             release = { _: PixelTarget -> released++ },
             isIncognito = { isIncognito },
+            now = { clockTime },
         ).also {
             sessions += it
             it.start(ReaderSession.MIN_SIZE, ReaderSession.MIN_SIZE, '.')
@@ -196,6 +202,36 @@ class ReaderSessionTest {
             assertEquals(pages, again.pages())
             again.end()
         }
+    }
+
+    @Test
+    fun wordsOfPagesThatWereReadAreInTheHistory() {
+        val session = session().open()
+        onMain { session.clock.start() }
+        val first = session.goToPageWithMostText()
+        fun look() {
+            onMain { session.savePlace() }
+            settle()
+        }
+        look()
+        val words = await { BackgroundThread.await { Words.count(session.document.getPageText(50_000).orEmpty()) } }
+        assertTrue("$words words", words > 20)
+        // The first one may have been begun before, so it is the second that tells how fast the user reads
+        session.goToPage(first - 1)
+        look()
+        clockTime += 60_000
+        session.goToPage(first)
+        look()
+        clockTime += 40_000
+        session.goToPage(first + 1)
+        look()
+        // Drawn again, such as for the time in the status bar
+        onMain { session.redraw() }
+        look()
+        session.end()
+        val sitting = await { place.database.awaitBookReadingHistory(books().single().id!!) }.single()
+        assertEquals(listOf(100_000L, words.toLong(), 40_000L), listOf(sitting.duration, sitting.words.toLong(), sitting.wordsTime))
+        assertEquals(100_000L, stored().lastPosition?.readingTime)
     }
 
     /** So long that its first page comes before the rest. Another one each time, or the engine would have it in its cache. */

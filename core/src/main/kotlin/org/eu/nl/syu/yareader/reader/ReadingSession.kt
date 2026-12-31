@@ -18,9 +18,18 @@
 
 package org.eu.nl.syu.yareader.reader
 
+/**
+ * One sitting with a book.
+ *
+ * @property duration in milliseconds, like [wordsTime]
+ * @property words on the pages that were read from their first to their last word, without pauses
+ * @property wordsTime what these pages have taken; 0 if nothing is known about them, as for all sittings up to version 870
+ */
 data class ReadingSession(
     val id: Long = 0,
     val bookId: Long,
     val startTime: Long,
-    val duration: Long
+    val duration: Long,
+    val words: Int = 0,
+    val wordsTime: Long = 0
 )

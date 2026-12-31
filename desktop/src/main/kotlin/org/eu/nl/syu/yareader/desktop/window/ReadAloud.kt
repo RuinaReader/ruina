@@ -114,6 +114,7 @@ internal class ReadAloud(
 
     private fun show(state: SentenceFlowState) {
         model.isReadingAloud.value = isPlaying
+        session.clock.isAloud = isPlaying
         state.problem?.let(::tell)
         val book = session.book ?: return
         program.sound.show(
@@ -233,6 +234,7 @@ internal class ReadAloud(
         jobs.forEach { it.cancel() }
         jobs.clear()
         model.isReadingAloud.value = false
+        session.clock.isAloud = false
         program.sound.leave(this)
         cover?.delete()
         cover = null

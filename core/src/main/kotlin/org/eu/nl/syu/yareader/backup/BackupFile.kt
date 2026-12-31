@@ -196,6 +196,10 @@ object BackupFile {
         put("fingerprint", session.fingerprint)
         put("startTime", session.startTime)
         put("duration", session.duration)
+        if (session.wordsTime > 0) {
+            put("words", session.words)
+            put("wordsTime", session.wordsTime)
+        }
     }
 
     /** Older apps would take a null for the word "null". */
@@ -260,7 +264,10 @@ object BackupFile {
 
     private fun sessionsOf(list: JsonElement?): List<ReadingHistoryEntry> = objectsOf(list).mapNotNull { item ->
         val fingerprint = item.text("fingerprint") ?: return@mapNotNull null
-        ReadingHistoryEntry(fingerprint, item.number("startTime")?.toLong() ?: 0L, item.number("duration")?.toLong() ?: 0L)
+        ReadingHistoryEntry(
+            fingerprint, item.number("startTime")?.toLong() ?: 0L, item.number("duration")?.toLong() ?: 0L,
+            item.number("words")?.toInt() ?: 0, item.number("wordsTime")?.toLong() ?: 0L
+        )
     }
 
     private fun iconsOf(list: JsonElement?): List<SeriesIconEntry> = objectsOf(list).mapNotNull { item ->

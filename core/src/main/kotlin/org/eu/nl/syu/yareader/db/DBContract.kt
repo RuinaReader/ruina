@@ -741,6 +741,36 @@ object DBContract {
                 " FROM $TABLE_NAME"
     }
 
+    /**
+     * How much was read in a session, for those where it is known. A table of its own, so that older versions of the app
+     * can still open the database.
+     */
+    object ReadingPaceTable {
+        const val TABLE_NAME = "reading_pace"
+
+        // Foreign key to the book
+        const val COLUMN_NAME_BOOK_ID = "book_id"
+
+        // Of the session (timestamp in milliseconds)
+        const val COLUMN_NAME_START_TIME = "start_time"
+
+        // On the pages that were read as a whole
+        const val COLUMN_NAME_WORDS = "words"
+
+        // What these pages have taken (milliseconds)
+        const val COLUMN_NAME_WORDS_TIME = "words_time"
+
+        val SQL_CREATE = arrayOf(
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "$COLUMN_NAME_BOOK_ID INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_START_TIME INTEGER NOT NULL, " +
+                    "$COLUMN_NAME_WORDS INTEGER NOT NULL, " +
+                    "$COLUMN_NAME_WORDS_TIME INTEGER NOT NULL, " +
+                    "PRIMARY KEY ($COLUMN_NAME_BOOK_ID, $COLUMN_NAME_START_TIME)" +
+                    ")"
+        )
+    }
+
     object AudioSeriesTable {
         const val TABLE_NAME = "audio_series"
 

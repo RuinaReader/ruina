@@ -705,6 +705,9 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
                 " WHERE ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?",
             listOf(targetBookId, sourceBookId)
         )
+        with(DBContract.ReadingPaceTable) {
+            db.executeUpdate("UPDATE OR IGNORE $TABLE_NAME SET $COLUMN_NAME_BOOK_ID=? WHERE $COLUMN_NAME_BOOK_ID=?", listOf(targetBookId, sourceBookId))
+        }
         // Its cover may stand for its series
         db.executeUpdate(
             "UPDATE ${DBContract.SeriesCoverTable.TABLE_NAME} SET ${DBContract.SeriesCoverTable.COLUMN_NAME_BOOK}=?" +
@@ -2305,16 +2308,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
     private fun restoreReadingSessions(sessions: Collection<ReadingHistoryEntry>) {
         if (sessions.isEmpty())
             return
-        val known = HashMap<Pair<Long, Long>, Long>()
-        db.query(
-            "SELECT ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}," +
-                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}," +
-                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_DURATION}" +
-                    " FROM ${DBContract.ReadingSessionTable.TABLE_NAME}"
-        ).use { rs ->
-            while (rs.next())
-                known[Pair(rs.long(0), rs.long(1))] = rs.long(2)
-        }
+        val known = loadGlobalReadingHistory().associateByTo(HashMap()) { it.bookId to it.startTime }
         var added = 0
         for ((fingerprint, ofBook) in sessions.groupBy { it.fingerprint }) {
             val bookId = findBooksByFingerprint(fingerprint)?.firstOrNull()?.id
@@ -2323,27 +2317,18 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
                 continue
             }
             for (session in ofBook) {
-                val key = Pair(bookId, session.startTime)
-                val existing = known[key]
-                if (existing == null) {
-                    if (saveReadingSession(
-                            ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
-                        )
-                    ) {
-                        known[key] = session.duration
-                        added++
-                    }
-                } else if (session.duration > existing) {
-                    val updated = db.update(
-                        DBContract.ReadingSessionTable.TABLE_NAME,
-                        mapOf(DBContract.ReadingSessionTable.COLUMN_NAME_DURATION to session.duration),
-                        "${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=? AND ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}=?",
-                        listOf(bookId, session.startTime)
-                    )
-                    if (updated > 0) {
-                        known[key] = session.duration
-                        added++
-                    }
+                val key = bookId to session.startTime
+                val here = known[key]
+                if (here != null && session.duration <= here.duration && session.wordsTime <= here.wordsTime) continue
+                val isPaceNewer = session.wordsTime > (here?.wordsTime ?: 0L)
+                val longest = ReadingSession(
+                    bookId = bookId, startTime = session.startTime, duration = maxOf(session.duration, here?.duration ?: 0L),
+                    words = if (isPaceNewer) session.words else here?.words ?: 0,
+                    wordsTime = if (isPaceNewer) session.wordsTime else here?.wordsTime ?: 0L,
+                )
+                if (saveReadingSession(longest)) {
+                    known[key] = longest
+                    added++
                 }
             }
         }
@@ -2460,34 +2445,58 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
         bookmark.readingTime = rs.long(11)
     }
 
-    fun saveReadingSession(session: ReadingSession): Boolean {
-        try {
-            val cv = mapOf(
-                DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID to session.bookId,
-                DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME to session.startTime,
-                DBContract.ReadingSessionTable.COLUMN_NAME_DURATION to session.duration,
-            )
-            val id = db.insert(DBContract.ReadingSessionTable.TABLE_NAME, cv)
-            if (id > 0) return true
-        } catch (e: Exception) {
-            log.error("saveReadingSession() failed", e)
+    /** Adds a session, or replaces the one of the same book with the same start: it grows while the user reads. */
+    fun saveReadingSession(session: ReadingSession): Boolean = try {
+        db.transaction {
+            with(DBContract.ReadingSessionTable) {
+                val updated = db.update(
+                    TABLE_NAME, mapOf(COLUMN_NAME_DURATION to session.duration),
+                    "$COLUMN_NAME_BOOK_ID=? AND $COLUMN_NAME_START_TIME=?", listOf(session.bookId, session.startTime)
+                )
+                if (updated == 0) db.insert(
+                    TABLE_NAME,
+                    mapOf(COLUMN_NAME_BOOK_ID to session.bookId, COLUMN_NAME_START_TIME to session.startTime, COLUMN_NAME_DURATION to session.duration)
+                )
+            }
+            if (session.wordsTime > 0) with(DBContract.ReadingPaceTable) {
+                db.insert(
+                    TABLE_NAME,
+                    mapOf(
+                        COLUMN_NAME_BOOK_ID to session.bookId, COLUMN_NAME_START_TIME to session.startTime,
+                        COLUMN_NAME_WORDS to session.words, COLUMN_NAME_WORDS_TIME to session.wordsTime
+                    ),
+                    OnConflict.REPLACE
+                )
+            }
+            commit()
         }
-        return false
+        true
+    } catch (e: Exception) {
+        log.error("saveReadingSession() failed", e)
+        false
     }
 
     fun loadGlobalReadingHistory(): List<ReadingSession> = loadReadingSessions("1")
 
     /** The newest first. */
     private fun loadReadingSessions(where: String, vararg args: Any?): List<ReadingSession> = try {
+        val pace = DBContract.ReadingPaceTable
         with(DBContract.ReadingSessionTable) {
             db.query(
-                "SELECT ${DBContract.ID}, $COLUMN_NAME_BOOK_ID, $COLUMN_NAME_START_TIME, $COLUMN_NAME_DURATION" +
-                        " FROM $TABLE_NAME WHERE $where ORDER BY $COLUMN_NAME_START_TIME DESC",
+                "SELECT s.${DBContract.ID}, s.$COLUMN_NAME_BOOK_ID, s.$COLUMN_NAME_START_TIME, s.$COLUMN_NAME_DURATION," +
+                        " p.${pace.COLUMN_NAME_WORDS}, p.${pace.COLUMN_NAME_WORDS_TIME}" +
+                        " FROM $TABLE_NAME s LEFT JOIN ${pace.TABLE_NAME} p" +
+                        " ON p.${pace.COLUMN_NAME_BOOK_ID}=s.$COLUMN_NAME_BOOK_ID AND p.${pace.COLUMN_NAME_START_TIME}=s.$COLUMN_NAME_START_TIME" +
+                        " WHERE $where ORDER BY s.$COLUMN_NAME_START_TIME DESC",
                 args.toList()
             ).use { rs ->
                 buildList {
-                    while (rs.next())
-                        add(ReadingSession(id = rs.long(0), bookId = rs.long(1), startTime = rs.long(2), duration = rs.long(3)))
+                    while (rs.next()) add(
+                        ReadingSession(
+                            id = rs.long(0), bookId = rs.long(1), startTime = rs.long(2), duration = rs.long(3),
+                            words = rs.intOrNull(4) ?: 0, wordsTime = rs.longOrNull(5) ?: 0L
+                        )
+                    )
                 }
             }
         }
@@ -2499,11 +2508,13 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
     fun deleteReadingSessionsByBookAndDay(bookId: Long, dayStart: Long, dayEnd: Long): Boolean {
         var res = false
         try {
-            db.delete(
-                DBContract.ReadingSessionTable.TABLE_NAME,
-                "${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID} = ? AND ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME} >= ? AND ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME} < ?",
-                listOf(bookId, dayStart, dayEnd)
-            )
+            with(DBContract.ReadingSessionTable) {
+                // Both tables have the same names for these columns
+                for (table in listOf(TABLE_NAME, DBContract.ReadingPaceTable.TABLE_NAME)) db.delete(
+                    table, "$COLUMN_NAME_BOOK_ID = ? AND $COLUMN_NAME_START_TIME >= ? AND $COLUMN_NAME_START_TIME < ?",
+                    listOf(bookId, dayStart, dayEnd)
+                )
+            }
             res = true
         } catch (e: Exception) {
             log.error("deleteReadingSessionsByBookAndDay() failed", e)
@@ -2512,7 +2523,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
     }
 
     fun loadBookReadingHistory(bookId: Long): List<ReadingSession> =
-        loadReadingSessions("${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?", bookId)
+        loadReadingSessions("s.${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?", bookId)
 
     fun saveAudiobooks(audiobooks: Collection<AudiobookInfo>): Boolean = try {
         db.transaction {

@@ -37,6 +37,7 @@ import org.eu.nl.syu.yareader.db.DBContract.DefinitionHistoryTable
 import org.eu.nl.syu.yareader.db.DBContract.DirectoryTable
 import org.eu.nl.syu.yareader.db.DBContract.KeywordTable
 import org.eu.nl.syu.yareader.db.DBContract.OverviewCacheTable
+import org.eu.nl.syu.yareader.db.DBContract.ReadingPaceTable
 import org.eu.nl.syu.yareader.db.DBContract.ReadingSessionTable
 import org.eu.nl.syu.yareader.db.DBContract.SeriesCoverTable
 import org.eu.nl.syu.yareader.db.DBContract.SeriesTable
@@ -86,7 +87,10 @@ object LibrarySchema : SqlSchema {
      * Tables that nothing else depends on are created here, without a new database version: a new version
      * could not be opened by older builds any more.
      */
-    override fun opened(database: SqlDatabase) = database.create(SeriesCoverTable.SQL_CREATE)
+    override fun opened(database: SqlDatabase) {
+        database.create(SeriesCoverTable.SQL_CREATE)
+        database.create(ReadingPaceTable.SQL_CREATE)
+    }
 
     override fun upgrade(database: SqlDatabase, oldVersion: Int) {
         log.info("Upgrading database from version $oldVersion to $version")

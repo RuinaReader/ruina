@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.db
 
+import org.eu.nl.syu.yareader.backup.ReadingHistoryEntry
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudioSeries
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
@@ -398,6 +399,25 @@ class LibraryTest {
         assertTrue(books.portBookInfo(first, second))
         assertEquals(listOf(20L, 10L), books.loadBookReadingHistory(second).map { it.startTime })
         assertNull(find(1))
+    }
+
+    @Test
+    fun aSessionGrowsAndKeepsWhatWasReadInIt() {
+        save(book(1), book(2))
+        val (first, second) = listOf(find(1)!!.id!!, find(2)!!.id!!)
+        assertTrue(books.saveReadingSession(ReadingSession(bookId = first, startTime = 10, duration = 30_000)))
+        assertTrue(books.saveReadingSession(ReadingSession(bookId = first, startTime = 10, duration = 90_000, words = 250, wordsTime = 60_000)))
+        fun ReadingSession.values() = listOf(startTime, duration, words.toLong(), wordsTime)
+        assertEquals(listOf(listOf(10L, 90_000L, 250L, 60_000L)), books.loadBookReadingHistory(first).map { it.values() })
+        // From another device: one that knows more, and one that knows less
+        val entry = ReadingHistoryEntry("fingerprint1", 10, 120_000, 500, 100_000)
+        books.restoreReadingInfo(emptyList(), sessions = listOf(entry, entry.copy(duration = 50_000, words = 0, wordsTime = 0)))
+        assertEquals(listOf(listOf(10L, 120_000L, 500L, 100_000L)), books.loadBookReadingHistory(first).map { it.values() })
+        assertTrue(books.portBookInfo(first, second))
+        assertEquals(listOf(500), books.loadBookReadingHistory(second).map { it.words })
+        assertTrue(books.deleteReadingSessionsByBookAndDay(second, 0, 20))
+        assertTrue(books.saveReadingSession(ReadingSession(bookId = second, startTime = 10, duration = 1)))
+        assertEquals("nothing is left of a deleted one", listOf(0), books.loadBookReadingHistory(second).map { it.words })
     }
 
     @Test

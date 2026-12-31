@@ -247,6 +247,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `ReaderView` of `:app` shows the pages on Android and has the gestures, keys and the voice. What it wants of the window is in `ReaderHost`: navigation, messages, device
 - `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
 - `ReaderSessionTest` runs with the real engine on both systems
+- `ReadingClock` counts the reading time by pages: skimmed pages, short looks into a book and hours on one page don't count. A sitting is one `ReadingSession` that grows; `words` and `wordsTime` of it give the reading speed. Never count time by how long a book is open
 - Links, pictures and bookmarks in the text answer to a long press. On Linux links and bookmarks to a click, pictures to holding
 - Tap zones are only for fingers. With a mouse the left and right third turn pages, a click between them and the right or middle button anywhere open the menu
 - On Linux a click that turns pages or opens a panel acts when the button is let go, and doesn't wait for a second one. Text is selected by dragging or holding, and by a double click where a click doesn't turn pages
