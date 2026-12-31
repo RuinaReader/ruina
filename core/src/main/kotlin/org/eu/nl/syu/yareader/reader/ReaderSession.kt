@@ -365,6 +365,7 @@ class ReaderSession(
             return withEngine {
                 book = found
                 placeOfUser = null
+                isEstimatedPlace = false
                 clock.reset(found.lastPosition?.readingTime ?: 0L)
                 document.setBookmarks(found)
                 showDetails(found)
@@ -569,7 +570,12 @@ class ReaderSession(
      * Where the user was before the size has changed, until they move. A page of another size begins earlier, so
      * without this the book would go back a bit with each change. On the thread of the engine.
      */
+    @Volatile
     private var placeOfUser: String? = null
+
+    /** True while showing an approximate page from a percent fallback; don't overwrite the saved place until the user moves. */
+    @Volatile
+    private var isEstimatedPlace = false
 
     /**
      * The surface has another size. The place in the book stays.
@@ -584,9 +590,11 @@ class ReaderSession(
             // Only the last size counts
             if (size != requested || size == images.width to images.height) return@onEngine
             val place = placeOfUser ?: document.getCurrentPageBookmark()?.startPos?.takeIf { isOpen }
+            val wasEstimated = isEstimatedPlace
             setPageSize(size.first, size.second)
             place?.let(::moveTo)
             placeOfUser = place
+            isEstimatedPlace = wasEstimated
         }) { draw(onDrawn) }
     }
 
@@ -628,12 +636,14 @@ class ReaderSession(
     /** @param isDrawn false if the page is about to get another size, and is drawn then */
     fun setScreenShape(shape: ScreenShape, isDrawn: Boolean) = BackgroundThread.executeBackground {
         val place = placeOfUser ?: document.getCurrentPageBookmark()?.startPos?.takeIf { isOpen }
+        val wasEstimated = isEstimatedPlace
         val before = insets
         this.shape = shape
         document.setScreenShape(shape)
         keepClearOfCamera()
         if (insets != before) place?.let(::moveTo)
         placeOfUser = place
+        isEstimatedPlace = wasEstimated
         images.invalidate()
         if (isDrawn) draw()
     }
@@ -846,6 +856,7 @@ class ReaderSession(
             isDone = document.processCommand(command, param)
             if (isDone && command in MOVES && isOpen) {
                 placeOfUser = null
+                isEstimatedPlace = false
                 surface.stopTurning()
                 if (isDrawn) images.invalidate()
             }
@@ -872,13 +883,23 @@ class ReaderSession(
         BackgroundThread.postBackground {
             placeOfUser = null
             val moved = !place.isNullOrEmpty() && document.goToPosition(place, isBackPossible)
-            if (!moved && percent != null && percent > 0) moveToPercent(percent, isBackPossible)
+            if (moved) {
+                isEstimatedPlace = false
+            } else if (percent != null && percent > 0) {
+                moveToPercent(percent, isBackPossible)
+                isEstimatedPlace = true
+            }
             draw()
         }
     }
 
     private fun moveTo(place: String, percent: Int? = null) {
-        if (!document.goToPosition(place, false) && percent != null && percent > 0) moveToPercent(percent, false)
+        if (document.goToPosition(place, false)) {
+            isEstimatedPlace = false
+        } else if (percent != null && percent > 0) {
+            moveToPercent(percent, false)
+            isEstimatedPlace = true
+        }
         images.invalidate()
     }
 
@@ -901,6 +922,7 @@ class ReaderSession(
             from = makePlace()
             placeOfUser = null
             isFollowed = document.goLink(link)
+            if (isFollowed) isEstimatedPlace = false
         }) {
             if (!isFollowed) return@onEngine
             draw()
@@ -910,6 +932,7 @@ class ReaderSession(
 
     fun showSearchResult(result: SearchResultItem) = onEngine({
         placeOfUser = null
+        isEstimatedPlace = false
         document.selectSearchResult(result)
     }, ::redraw)
 
@@ -989,7 +1012,7 @@ class ReaderSession(
 
     private fun savePlace(place: Bookmark) {
         val current = book ?: return
-        if (isIncognito() || lastSaved?.isSamePlaceAs(place) == true) return
+        if (isIncognito() || isEstimatedPlace || lastSaved?.isSamePlaceAs(place) == true) return
         lastSaved = place
         current.setLastPosition(place)
         library.withLibrary { it.saveBookInfo(current) }
@@ -1008,7 +1031,7 @@ class ReaderSession(
         updateReadingTime()
         BackgroundThread.postBackground {
             val current = book ?: return@postBackground
-            makePlace()?.let {
+            if (!isEstimatedPlace) makePlace()?.let {
                 current.setLastPosition(it)
                 lastSaved = it
             }
