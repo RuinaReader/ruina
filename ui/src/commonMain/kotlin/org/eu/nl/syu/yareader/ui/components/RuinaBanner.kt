@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -57,24 +58,27 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.image.drawBent
 import org.eu.nl.syu.yareader.image.finish
 import org.eu.nl.syu.yareader.image.release
 import org.eu.nl.syu.yareader.ui.theme.draw
+import org.eu.nl.syu.yareader.ui.theme.gray
 
 /**
  * The banner of the chosen icon: a ribbon slides out of the book, and the name is written on it while the pages get
- * their drawings. Then the ribbon goes on swaying.
+ * their drawings. Then the ribbon goes on swaying. In incognito it is gray, if the marbled paper is.
  *
  * @param progress how much of the name is written, 0 to 1. Without it, it is written at once.
  * @param isCovered it waits as long as something is in front of it.
- * @param isStill it is finished from the start, and does not move.
+ * @param isStill it is finished from the start, and does not move. The other two mean nothing then.
  */
 @Composable
 fun RuinaBanner(
@@ -84,17 +88,22 @@ fun RuinaBanner(
     isStill: Boolean = false
 ) {
     val icon = LocalAppIcon.current
+    val isGray = LocalIncognito.current.let { it.isOn && it.isGray }
+    if (isStill) {
+        StillBanner(icon, isGray, modifier)
+        return
+    }
     val written by rememberUpdatedState(progress)
     val covered by rememberUpdatedState(isCovered)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val moves = remember { !isStill && AppServices.current.areAnimationsOn }
+    val moves = remember { AppServices.current.areAnimationsOn }
     var width by remember { mutableIntStateOf(0) }
     var drawing by remember { mutableStateOf<BannerDrawing?>(null) }
     var time by remember { mutableFloatStateOf(if (moves) 0f else STILL) }
-    var pen by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(icon, width) {
+    var pen by remember { mutableFloatStateOf(if (moves || progress != null) 0f else 1f) }
+    LaunchedEffect(icon, isGray, width) {
         if (width > 0) {
-            val next = withContext(Dispatchers.Default) { BannerDrawing(icon.readBanner(), width / WIDTH) }
+            val next = withContext(Dispatchers.Default) { BannerDrawing(icon.readBanner(), width / WIDTH, isGray) }
             val previous = drawing
             drawing = next
             previous?.release()
@@ -132,6 +141,50 @@ fun RuinaBanner(
             .onSizeChanged { width = it.width }
             .drawBehind { drawing?.run { draw(time, pen) } }
     )
+}
+
+/**
+ * One picture, which is kept: who comes back to a page with it sees all of it from the first moment, also while the
+ * page still moves in.
+ */
+@Composable
+private fun StillBanner(icon: AppIcon, isGray: Boolean, modifier: Modifier) {
+    var width by remember { mutableIntStateOf(0) }
+    // The previous one stays until the next one is there
+    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(icon, isGray, width) {
+        if (width > 0) shown = StillBanners.load(StillBanners.Key(icon, isGray, width))
+    }
+    Box(
+        modifier
+            .aspectRatio(WIDTH / HEIGHT)
+            .onSizeChanged { width = it.width }
+            .drawBehind {
+                (StillBanners.kept(StillBanners.Key(icon, isGray, size.width.roundToInt())) ?: shown)?.let { picture ->
+                    drawImage(picture, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                }
+            }
+    )
+}
+
+/** The still banners shown last, that of a page and that of the sidebar. Only used on the main thread. */
+private object StillBanners {
+    data class Key(val icon: AppIcon, val isGray: Boolean, val width: Int)
+
+    private val pictures = LinkedHashMap<Key, ImageBitmap>()
+
+    fun kept(key: Key) = pictures[key]
+
+    suspend fun load(key: Key): ImageBitmap = pictures[key] ?: withContext(Dispatchers.Default) {
+        val drawing = BannerDrawing(key.icon.readBanner(), key.width / WIDTH, key.isGray)
+        val picture = ImageBitmap(key.width, ceil(key.width * HEIGHT / WIDTH).toInt())
+        picture.draw { drawing.run { draw(STILL, 1f) } }
+        drawing.release()
+        picture.finish()
+    }.also {
+        pictures[key] = it
+        while (pictures.size > 2) pictures.remove(pictures.keys.first())
+    }
 }
 
 // The part of the drawing that is shown: all of its width, without the empty stripes above and below
@@ -186,7 +239,7 @@ internal object Motion {
  * The pictures it is made of. The ribbon and the name are painted on a straight ribbon, and only bent for each frame,
  * which costs a slow device next to nothing.
  */
-private class BannerDrawing(parts: List<List<String>>, private val scale: Float) {
+private class BannerDrawing(parts: List<List<String>>, private val scale: Float, isGray: Boolean) {
     private class Line(val part: String, val fill: Color?, val stroke: Color?, val width: Float, val data: String)
 
     /** A stroke of the pen, and which part of the time it takes. */
@@ -207,7 +260,7 @@ private class BannerDrawing(parts: List<List<String>>, private val scale: Float)
         }
     }
 
-    private val lines = parts.map { (part, fill, stroke, width, data) -> Line(part, colorOf(fill), colorOf(stroke), width.toFloat(), data) }
+    private val lines = parts.map { (part, fill, stroke, width, data) -> Line(part, colorOf(fill, isGray), colorOf(stroke, isGray), width.toFloat(), data) }
 
     private val ribbon = paint(RIBBON_WIDTH, RIBBON_HEIGHT, RIBBON_LEFT, RIBBON_TOP) {
         for (it in lines) if (it.part == "ribbon") draw(it, straight(it.data))
@@ -314,7 +367,11 @@ private class BannerDrawing(parts: List<List<String>>, private val scale: Float)
 
     private fun path(data: String) = PathParser().parsePathString(data).toPath()
 
-    private fun colorOf(text: String) = if (text == "none") null else Color(text.removePrefix("#").toLong(16) or 0xFF000000)
+    private fun colorOf(text: String, isGray: Boolean): Color? {
+        if (text == "none") return null
+        val color = Color(text.removePrefix("#").toLong(16) or 0xFF000000)
+        return if (isGray) color.gray() else color
+    }
 
     private companion object {
         // Where the ribbon is when it is straight, and the book with the star and the corner

@@ -75,10 +75,13 @@ fun ColorScheme.marble(): IntArray = listOf(
 ).map { it.toArgb() }.toIntArray()
 
 /** The same paper without colour. */
-internal fun IntArray.gray(): IntArray = map { color ->
-    val light = (Color(color).luminance().pow(1 / 2.2f) * 255).roundToInt()
-    Color(light, light, light).toArgb()
-}.toIntArray()
+internal fun IntArray.gray(): IntArray = map { Color(it).gray().toArgb() }.toIntArray()
+
+/** The gray that is as light as this color. */
+internal fun Color.gray(): Color {
+    val light = (luminance().pow(1 / 2.2f) * 255).roundToInt()
+    return Color(light, light, light)
+}
 
 /** The marbled paper of the pages that aren't about a book. It is empty if the user wants none. */
 val LocalMarble = staticCompositionLocalOf { intArrayOf() }
