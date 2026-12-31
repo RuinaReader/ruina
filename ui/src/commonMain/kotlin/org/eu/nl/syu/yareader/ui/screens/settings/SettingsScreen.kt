@@ -412,6 +412,8 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
             SettingsSubScreen.General, general, stringResource(Res.string.settings_section_importing)
         ),
         entry(stringResource(Res.string.fullscreen_mode), SettingsSubScreen.General, general),
+        entry(stringResource(if (hasMouse) Res.string.library_item_click_action else Res.string.library_item_single_tap_action), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.home_last_read), SettingsSubScreen.General, general),
         entry(stringResource(Res.string.remember_library_filter), stringResource(Res.string.remember_library_filter_summary), SettingsSubScreen.General, general),
         entry(stringResource(Res.string.remember_library_search_query), SettingsSubScreen.General, general),
         entry(stringResource(Res.string.remember_library_last_tab), SettingsSubScreen.General, general),
@@ -469,7 +471,6 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
 
         entry(stringResource(Res.string.double_tap_mode), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.long_tap_mode), SettingsSubScreen.Controls, control),
-        entry(stringResource(if (hasMouse) Res.string.library_item_click_action else Res.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.dictionary), if (parts.has(SettingsSubScreen.Dictionary)) SettingsSubScreen.Dictionary else SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(Res.string.touch_screen_actions_double_tap)),
@@ -578,6 +579,13 @@ private fun GeneralSettings(viewModel: SettingsModel, parts: SettingsParts, show
 
             ChapterSection(stringResource(Res.string.settings_section_library))
             Column {
+                SegmentedPreference(
+                    title = stringResource(if (hasMouse) Res.string.library_item_click_action else Res.string.library_item_single_tap_action),
+                    currentValue = properties.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION, "1"),
+                    entries = SettingChoices.libraryItemTap.names(),
+                    onValueChange = { viewModel.setSetting(PropNames.App.LIBRARY_ITEM_TAP_ACTION, it) }
+                )
+                LastBookPreference(viewModel)
                 SwitchPreference(
                     title = stringResource(Res.string.remember_library_filter),
                     checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, false),
@@ -821,9 +829,10 @@ private fun ControlsSettings(
 
     ChapterScreen(stringResource(Res.string.control), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            ChapterSection(stringResource(if (hasMouse) Res.string.settings_section_clicks else Res.string.settings_section_taps))
-            Column {
-                if (!hasMouse) {
+            // With a mouse there is only left, right and the menu
+            if (!hasMouse) {
+                ChapterSection(stringResource(Res.string.settings_section_taps))
+                Column {
                     val doubleTapActions = properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)
                     val doubleTapSelection = properties.getBool(PropNames.App.DOUBLE_TAP_SELECTION, false)
                     val doubleTapMode = when {
@@ -866,14 +875,6 @@ private fun ControlsSettings(
                             viewModel.setSetting(PropNames.App.LONG_TAP_SELECTION, selection)
                         }
                     )
-                }
-                SegmentedPreference(
-                    title = stringResource(if (hasMouse) Res.string.library_item_click_action else Res.string.library_item_single_tap_action),
-                    currentValue = properties.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION, "1"),
-                    entries = SettingChoices.libraryItemTap.names(),
-                    onValueChange = { viewModel.setSetting(PropNames.App.LIBRARY_ITEM_TAP_ACTION, it) }
-                )
-                if (!hasMouse) {
                     SegmentedPreference(
                         title = stringResource(Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen),
                         currentValue = properties.getProperty(PropNames.App.FLICK_BACKLIGHT_CONTROL) ?: "0",
