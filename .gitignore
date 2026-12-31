@@ -37,3 +37,6 @@ ebooks
 /tools/crengine-ng-build
 # Written by the tests of the engine
 /crengine-ng.log
+# Signing keys
+*.jks
+*.keystore

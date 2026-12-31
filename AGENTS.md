@@ -34,6 +34,7 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 - Testing UI and logic changes: `tools/dev-build.sh` (`fast` build type, no R8).
 - `tools/dev-build.sh --release` only for measuring smoothness, checking R8 problems, or publishing a beta. It skips lintVital.
 - Stable releases: `tools/dev-build.sh --release --lint`. lintVital is required there, and only there.
+- Published APKs are release builds signed with Ruina's key ("Signing" in `BUILDING.md`), betas too. Never publish one signed with a debug key.
 - Tests that need Android are in `app/src/androidTest`: `tools/device-tests.sh -s emulator-5554`. It uses an app of its own.
   To look at the screens by hand, `PrepareLook` fills that app with a few books.
   **Never run Gradle's `connected…AndroidTest`** (it is blocked): it installs on every connected phone and then removes the app with its library.

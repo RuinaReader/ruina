@@ -25,6 +25,8 @@ readonly LAUNCH_COMPONENT="${APP_ID}/org.eu.nl.syu.yareader.MainActivity"
 # The Gradle daemon grows to about 5 GB (4 GB heap), the Kotlin daemon to about 1 GB.
 readonly DAEMON_MEM_MB=7000
 readonly LOW_MEM_THRESHOLD_MB=5000
+# The certificate of Ruina's key (public). A release signed with another one could not update installed apps.
+readonly RELEASE_CERT_SHA256="f4bbd7f79acb85ae0e22f1a4c43030c5a33eee5e20c639ab52bad7a6e9ec2553"
 
 usage() {
     cat <<'EOF'
@@ -37,18 +39,19 @@ Options:
   -s, --serial SERIAL   Target adb device serial (required if >1 device connected)
   -P, --port PORT       adb server port (e.g. 5098 for an emulator's adb server)
   --abi ABI             Override target ABI instead of querying the device
-  --release             Build assembleDefaultRelease and sign with debug.keystore
-                        (default: assembleDefaultFast, already debug-signed).
+  --release             Build assembleDefaultRelease, signed with Ruina's key, and
+                        check its certificate (see "Signing" in BUILDING.md;
+                        default: assembleDefaultFast).
                         Skips lintVital; enough for test builds and betas
   --lint                With --release: also run lintVital, Android's check for
                         fatal mistakes. Always use it for a stable release
   --start               Launch the app after installing
-  --no-install          Build (and sign if --release) only; skip adb install/start
+  --no-install          Build only; skip adb install/start
   --no-daemon           Pass --no-daemon to Gradle (default: daemon, kept for 30 minutes,
                         when there are 7 GB RAM for it, counting what a running
                         daemon already uses)
   --dry-run             Resolve device/ABI and print commands without building,
-                        signing, installing, or starting
+                        installing, or starting
   -h, --help            Show this help
 
 Examples:
@@ -249,8 +252,7 @@ running_daemons_mem_mb() {
 
 if [ "${build_release}" -eq 1 ]; then
     gradle_task=":app:assembleDefaultRelease"
-    unsigned_apk="${repo_root}/app/build/outputs/apk/default/release/app-default-release-unsigned.apk"
-    apk_path="${repo_root}/app/build/outputs/apk/default/release/app-default-release-debugsigned.apk"
+    apk_path="${repo_root}/app/build/outputs/apk/default/release/app-default-release.apk"
 else
     gradle_task=":app:assembleDefaultFast"
     apk_path="${repo_root}/app/build/outputs/apk/default/fast/app-default-fast.apk"
@@ -323,12 +325,6 @@ echo "APK:        ${apk_path}"
 
 if [ "${dry_run}" -eq 1 ]; then
     echo "[dry-run] build:   (cd $(printf '%q' "${repo_root}") && $(format_cmd "${build_cmd[@]}"))"
-    if [ "${build_release}" -eq 1 ]; then
-        bt_dir="$(find_build_tools || printf '<build-tools>')"
-        keystore="${HOME}/.android/debug.keystore"
-        echo "[dry-run] align:   $(format_cmd "${bt_dir}/zipalign" -f -P 16 4 "${unsigned_apk}" "${apk_path}.aligned")"
-        echo "[dry-run] sign:    $(format_cmd "${bt_dir}/apksigner" sign --ks "${keystore}" --ks-pass pass:android --key-pass pass:android --out "${apk_path}" "${apk_path}.aligned")"
-    fi
     if [ "${do_install}" -eq 1 ]; then
         echo "[dry-run] install: $(format_cmd "${adb_target[@]}" install -r "${apk_path}")"
     fi
@@ -344,32 +340,31 @@ while pgrep -f '[G]radleWrapperMain' >/dev/null 2>&1; do
     sleep 4
 done
 
+# An APK of an earlier build must not pass for this one
+rm -f "${apk_path}"
+
 (
     cd "${repo_root}"
     "${build_cmd[@]}"
 )
 
 if [ "${build_release}" -eq 1 ]; then
-    bt_dir="$(find_build_tools)" || {
-        echo "Error: Android build-tools (zipalign/apksigner) not found" >&2
-        exit 1
-    }
-    keystore="${HOME}/.android/debug.keystore"
-    if [ ! -f "${keystore}" ]; then
-        echo "Error: debug keystore not found at ${keystore}" >&2
+    if [ ! -f "${apk_path}" ]; then
+        echo "Error: no signed release APK. Is Ruina's key set up? See \"Signing\" in BUILDING.md" >&2
         exit 1
     fi
-    aligned_tmp="${apk_path}.aligned"
-    trap 'rm -f "${aligned_tmp}" "${apk_path}.idsig"' EXIT
-    "${bt_dir}/zipalign" -f -P 16 4 "${unsigned_apk}" "${aligned_tmp}"
-    "${bt_dir}/apksigner" sign \
-        --ks "${keystore}" \
-        --ks-pass pass:android \
-        --key-pass pass:android \
-        --out "${apk_path}" \
-        "${aligned_tmp}"
-    rm -f "${aligned_tmp}" "${apk_path}.idsig"
-    trap - EXIT
+    bt_dir="$(find_build_tools)" || {
+        echo "Error: Android build-tools (apksigner) not found" >&2
+        exit 1
+    }
+    cert="$("${bt_dir}/apksigner" verify --print-certs "${apk_path}" 2>/dev/null \
+        | awk '/certificate SHA-256 digest:/ { print $NF; exit }')"
+    if [ "${cert}" != "${RELEASE_CERT_SHA256}" ]; then
+        echo "Error: ${apk_path} is signed with another key than Ruina's (${cert:-none}), don't publish it" >&2
+        rm -f "${apk_path}"
+        exit 1
+    fi
+    echo "Signed with Ruina's key"
 fi
 
 if [ ! -f "${apk_path}" ]; then

@@ -13,7 +13,7 @@
 
 ## Fast local builds
 
-`tools/dev-build.sh` builds for one device, signs with the debug key, installs, and optionally starts the app (`--help` lists everything). It also limits the memory a build may use.
+`tools/dev-build.sh` builds for one device, installs, and optionally starts the app (`--help` lists everything). It also limits the memory a build may use.
 
 | What for | Command | Time after a one-line change |
 |---|---|---|
@@ -24,6 +24,24 @@
 - **lintVital** (Android's check for fatal mistakes, it does not change the APK) is only required for stable releases. `--release` alone skips it, `--lint` turns it on, for example for a final beta. Calling `./gradlew :app:assembleDefaultRelease` directly always runs it.
 - For a release with several APKs, build them one after the other from the same commit: R8 is reused, so after the `arm64-v8a` one, `--abi arm64-v8a,armeabi-v7a,x86,x86_64` takes about 10 s. ABI splits are not needed for this.
 - Do not build next to a running emulator, there is not enough memory for both.
+
+### Signing
+
+Debug, fast and release builds are signed with Ruina's own key when the machine has it, so each can be installed over the others (Android still refuses an older version). Without it, debug and fast builds use Android's debug key and release builds stay unsigned.
+
+The key is not in the repository; who publishes gets the keystore file and its password from a maintainer. Set it up in `~/.gradle/gradle.properties` (readable only by you):
+
+```properties
+ruinaKeystore=/path/to/ruina-release.jks
+ruinaKeystorePassword=…
+ruinaKeyAlias=ruina
+```
+
+A CI can give the same as `ORG_GRADLE_PROJECT_ruinaKeystore`, `ORG_GRADLE_PROJECT_ruinaKeystorePassword` and `ORG_GRADLE_PROJECT_ruinaKeyAlias`.
+
+- **Publish only release builds**, also as betas. A debug build lets anyone with USB access read the app's data.
+- **Never lose or replace the key**: installed apps can only be updated with it. Keep a copy away from this machine.
+- The version code is the number of commits, so publish from the history of `main`.
 
 ### Reader engine
 

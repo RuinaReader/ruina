@@ -44,6 +44,20 @@ android {
 
     val abiFilterProp = project.findProperty("android.injected.abiFilters") as? String
 
+    // The key of Ruina, never in the repository: see "Signing" in BUILDING.md. All builds that have it use it,
+    // so each installs over the others. The app of the device tests doesn't need it.
+    val ruinaSigning = providers.gradleProperty("ruinaKeystore").orNull
+        ?.takeUnless { isForDeviceTests }
+        ?.let { path ->
+            signingConfigs.create("ruina") {
+                val password = providers.gradleProperty("ruinaKeystorePassword").get()
+                storeFile = file(path)
+                storePassword = password
+                keyAlias = providers.gradleProperty("ruinaKeyAlias").getOrElse("ruina")
+                keyPassword = password
+            }
+        }
+
     defaultConfig {
         applicationId = if (isForDeviceTests) "org.eu.nl.syu.yareader.devicetest" else "org.eu.nl.syu.yareader"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -62,6 +76,8 @@ android {
 
     buildTypes {
         release {
+            // Without the key, release builds stay unsigned
+            signingConfig = ruinaSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -78,6 +94,7 @@ android {
             }
         }
         debug {
+            signingConfig = ruinaSigning ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             isShrinkResources = false
             isJniDebuggable = true
@@ -137,7 +154,7 @@ android {
             vcsInfo {
                 include = false
             }
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = ruinaSigning ?: signingConfigs.getByName("debug")
             if (abiFilterProp.isNullOrEmpty()) {
                 ndk {
                     abiFilters += "arm64-v8a"
