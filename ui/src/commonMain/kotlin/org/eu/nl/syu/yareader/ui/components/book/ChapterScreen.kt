@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -269,10 +270,10 @@ fun ChapterSection(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
         modifier = modifier
-            .padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 28.dp, bottom = 6.dp)
+            .padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 26.dp, bottom = 4.dp)
             .semantics { heading() },
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+        fontStyle = FontStyle.Italic,
         color = MaterialTheme.colorScheme.primary
     )
 }

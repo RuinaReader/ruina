@@ -517,16 +517,6 @@
     <string name="series_change_failed">Не удалось изменить серию</string>
     <!-- Settings -->
     <string name="settings_search_hint">Поиск по настройкам</string>
-    <string name="settings_general_summary">Запуск, библиотека и аудиокниги</string>
-    <string name="settings_general_summary_computer">Язык, библиотека и аудиокниги</string>
-    <string name="settings_appearance_summary">Тема, цвета, значок и главная</string>
-    <string name="settings_appearance_summary_computer">Тема, цвета, значок и масштаб</string>
-    <string name="settings_rendering_summary">Шрифт, отступы, страницы и сноски</string>
-    <string name="settings_control_summary">Касания, клавиши и словарь</string>
-    <string name="settings_control_summary_computer">Нажатия и словарь</string>
-    <string name="settings_read_aloud_summary">Голос, скорость и язык</string>
-    <string name="settings_backup_summary">Папка, расписание и экспорт</string>
-    <string name="settings_debug_summary">Журнал и кэш</string>
     <string name="settings_section_library">Библиотека</string>
     <string name="settings_section_reading">Чтение</string>
     <string name="settings_section_start">Запуск</string>

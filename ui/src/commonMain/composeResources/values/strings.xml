@@ -103,7 +103,7 @@
     <string name="font_face">Font face</string>
     <string name="default_font_weight">Default font weight</string>
     <string name="text_shaping">Ligatures and scripts</string>
-    <string name="text_shaping_summary">Joins letters like fi, and shapes right-to-left text</string>
+    <string name="text_shaping_summary">Joined letters like fi, and right-to-left text</string>
     <string name="kerning">Kerning</string>
     <string name="kerning_summary">Moves pairs like AV and To closer together</string>
     <string name="hanging_punctuation">Hanging punctuation</string>
@@ -125,7 +125,7 @@
     <string name="font_gamma">Text weight</string>
     <string name="font_gamma_summary">Makes letters look slightly lighter or darker on your screen</string>
     <string name="font_hinting">Fit letters to pixels</string>
-    <string name="font_hinting_summary">Crisper on screens with large pixels. On a phone you won’t see it</string>
+    <string name="font_hinting_summary">Crisper on screens with large pixels</string>
     <string name="line_spacing">Line spacing</string>
     <string name="minimum_space_width">Minimum word gap</string>
     <string name="minimum_space_width_summary">How far spaces may shrink to fit another word</string>
@@ -853,16 +853,6 @@
     <string name="series_change_failed">The series could not be changed</string>
     <!-- Settings -->
     <string name="settings_search_hint">Search settings</string>
-    <string name="settings_general_summary">Start, library, and audiobooks</string>
-    <string name="settings_general_summary_computer">Language, library, and audiobooks</string>
-    <string name="settings_appearance_summary">Theme, colors, icon, and home</string>
-    <string name="settings_appearance_summary_computer">Theme, colors, icon, and scale</string>
-    <string name="settings_rendering_summary">Type, spacing, pages, and notes</string>
-    <string name="settings_control_summary">Taps, keys, and dictionary</string>
-    <string name="settings_control_summary_computer">Clicks and dictionary</string>
-    <string name="settings_read_aloud_summary">Voice, speed, and language</string>
-    <string name="settings_backup_summary">Folder, schedule, and export</string>
-    <string name="settings_debug_summary">Log and caches</string>
     <string name="settings_section_library">Library</string>
     <string name="settings_section_importing">Importing</string>
     <string name="settings_section_reading">Reading</string>
