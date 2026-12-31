@@ -73,16 +73,7 @@ fun HomeSettings(viewModel: SettingsModel, showIncognitoStrip: Boolean, onBack: 
     ) {
         item {
             PartSwitch(layout, HomePart.CurrentBook, onChange = ::save)
-            if (sync.isEnabled) ListPreference(
-                title = stringResource(Res.string.home_last_read),
-                currentValue = properties.getProperty(PropNames.App.HOME_LAST_READ) ?: PropNames.LastRead.ANYWHERE,
-                entries = mapOf(
-                    PropNames.LastRead.ANYWHERE to stringResource(Res.string.home_last_read_anywhere),
-                    PropNames.LastRead.HERE to stringResource(Res.string.home_last_read_here)
-                ),
-                enabled = layout.shows(HomePart.CurrentBook),
-                onValueChange = { viewModel.setSetting(PropNames.App.HOME_LAST_READ, it) }
-            )
+            LastBookPreference(viewModel, enabled = layout.shows(HomePart.CurrentBook))
             PartSwitch(
                 layout, HomePart.Passage,
                 summary = stringResource(Res.string.home_passage_summary),
@@ -135,6 +126,26 @@ fun HomeSettings(viewModel: SettingsModel, showIncognitoStrip: Boolean, onBack: 
             }
         }
     }
+}
+
+/** Whose last book stands on Home. With a single device there is nothing to choose. */
+@Composable
+internal fun LastBookPreference(viewModel: SettingsModel, enabled: Boolean = true) {
+    val properties by viewModel.properties.collectAsState()
+    val sync by DeviceSync.current.state.collectAsState()
+    LaunchedEffect(Unit) { DeviceSync.current.load() }
+    if (!sync.isEnabled) return
+
+    SegmentedPreference(
+        title = stringResource(Res.string.home_last_read),
+        currentValue = properties.getProperty(PropNames.App.HOME_LAST_READ) ?: PropNames.LastRead.ANYWHERE,
+        entries = mapOf(
+            PropNames.LastRead.ANYWHERE to stringResource(Res.string.home_last_read_anywhere),
+            PropNames.LastRead.HERE to stringResource(Res.string.home_last_read_here)
+        ),
+        enabled = enabled,
+        onValueChange = { viewModel.setSetting(PropNames.App.HOME_LAST_READ, it) }
+    )
 }
 
 @Composable

@@ -664,9 +664,9 @@
     <string name="home_new_books">New in your library</string>
     <string name="home_new_books_summary">Books you haven’t started yet, newest first</string>
     <string name="home_current_book">Current book</string>
-    <string name="home_last_read">The book you last read</string>
-    <string name="home_last_read_anywhere">On any of your devices</string>
-    <string name="home_last_read_here">On this device</string>
+    <string name="home_last_read">Last book on Home</string>
+    <string name="home_last_read_anywhere">From any device</string>
+    <string name="home_last_read_here">From this device</string>
     <string name="home_passage">Lines from the page</string>
     <string name="home_passage_summary">Where you stopped reading, next to the cover</string>
     <string name="home_sync_status">Sync status</string>
@@ -858,7 +858,6 @@
     <string name="settings_section_reading">Reading</string>
     <string name="settings_section_start">Start</string>
     <string name="settings_section_taps">Taps</string>
-    <string name="settings_section_clicks">Clicks</string>
     <string name="settings_section_selection">Selected text</string>
     <string name="settings_section_zones">Tap zones</string>
     <string name="settings_section_menu">Keys</string>
