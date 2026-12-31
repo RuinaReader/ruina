@@ -107,6 +107,17 @@ class OpeningBookTest {
     }
 
     @Test
+    fun itLiesInTheMiddleOfALowWindow() {
+        val low = ClosedBook(1f, 329f, 470f, 963, 637)
+        val scene = scene(low, WHITE, BLACK, shelf)
+        for (now in 0 until LYING_STILL step 20) scene.draw(Canvas(ImageBitmap(1, 1)), now.toFloat())
+        val pixels = scene.at(LYING_STILL.toFloat(), low, "low").toPixelMap()
+        val page = (0 until 637).filter { pixels[low.width / 2 + 230, it].red > .5f }
+        assertTrue("it is there", page.size > 300)
+        assertEquals("as much above as below", page.first().toFloat(), 636f - page.last(), 6f)
+    }
+
+    @Test
     fun aBookThatIsThereQuicklyIsOpenInHalfASecond() {
         val phone = ClosedBook(2.625f, 570f, 814f, 1080, 2340)
         val scene = scene(phone, WHITE, BLACK, Rect(60f, 900f, 360f, 1350f))

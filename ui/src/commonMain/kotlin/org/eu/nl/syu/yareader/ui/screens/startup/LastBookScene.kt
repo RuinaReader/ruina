@@ -297,7 +297,7 @@ class LastBookScene(
         val turn = if (openSince == NOT_YET) 0f else easeInOut(progress(now, openSince, lidLength))
         val size = if (growSince == NOT_YET) 0f else grow.transform(progress(now, growSince, growLength))
         val dressed = if (jacketSince == NOT_YET) 0f else progress(now, jacketSince, 180f)
-        placeRestingBook()
+        placeRestingBook(now)
         placeClosedBook(now)
         if (subject.isLaunch) {
             // While it waits for the reader, an open book has its spine in the middle.
@@ -414,11 +414,17 @@ class LastBookScene(
         closed = between(from, resting, easeInOut(progress(now, 0f, MOVE_LENGTH * pace)))
     }
 
-    /** Open, with the spine in the middle and room for the caption below. Both pages have to fit on a phone. */
-    private fun placeRestingBook() {
-        val room = book.height - caption.height - book.dp(32f)
-        val height = min(min(book.bookWidth, book.width * .44f) * book.bookHeight / book.bookWidth, room)
-        val top = min(book.centerY - height / 2f, book.dp(16f) + (room - height) * .5f)
+    /**
+     * Open, in the middle of the screen: it grows from there to all sides alike. Both pages have to fit on a phone.
+     * Where there is little room it is smaller, so that the caption fits below it without moving it.
+     */
+    private fun placeRestingBook(now: Float) {
+        val largest = min(book.bookWidth, book.width * .44f) * book.bookHeight / book.bookWidth
+        val height = min(largest, max(book.height - 2f * caption.height, book.height * .6f))
+        // On a phone that lies on its side it isn't enough: there the book moves, but only for those who have to wait
+        val missing = max(0f, book.centerY + height / 2f + caption.height - book.height)
+        val lift = if (restSince == NOT_YET) 0f else easeInOut(progress(now, restSince, REST_LENGTH))
+        val top = book.centerY - height / 2f - min(missing, book.centerY - height / 2f - book.dp(8f)) * lift
         resting = Rect(book.centerX, top, book.centerX + height * book.bookWidth / book.bookHeight, top + height)
     }
 
