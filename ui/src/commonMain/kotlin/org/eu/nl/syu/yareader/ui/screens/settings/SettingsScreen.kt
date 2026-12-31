@@ -152,10 +152,14 @@ fun SettingsScreen(
     viewModel: SettingsModel,
     parts: SettingsParts,
     showIncognitoStrip: Boolean = false,
+    initialScreen: SettingsSubScreen = SettingsSubScreen.Main,
     onBack: () -> Unit
 ) {
+    val start = remember {
+        if (initialScreen != SettingsSubScreen.Main && parts.has(initialScreen)) initialScreen else SettingsSubScreen.Main
+    }
     // The way that led here, the open screen last
-    var way by rememberSaveable { mutableStateOf(listOf(SettingsSubScreen.Main.key)) }
+    var way by rememberSaveable { mutableStateOf(listOf(start.key)) }
     val current = SettingsSubScreen.of(way.last())
     var searchQuery by rememberSaveable { mutableStateOf("") }
 

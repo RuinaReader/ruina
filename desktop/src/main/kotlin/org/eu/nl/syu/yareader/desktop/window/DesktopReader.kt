@@ -97,6 +97,7 @@ class DesktopReader(
     private val library: LibraryViewModel,
     private val opening: WindowOpening,
     private val covers: () -> BookCovers,
+    private val openReadAloudSettings: () -> Unit = {},
 ) {
     /** Where to begin the book that is opened next. Only once: whoever comes back to the reader wants to go on. */
     internal class Beginning(val place: String?, val chapter: Int, val isReadAloud: Boolean = false)
@@ -353,7 +354,7 @@ class DesktopReader(
                 onTtsSetSpeechRate = book.readAloud::useRate,
                 onTtsOpenOptions = {
                     if (book.readAloud.isActive) pausedAloud = route.filePath to Beginning(book.readAloud.place, -1, isReadAloud = true)
-                    navController.navigate(LibraryRoutes.Settings)
+                    openReadAloudSettings()
                 },
                 onTtsStopAndClose = book.readAloud::stop,
                 onRequestTtsState = { book.readAloud.state },
