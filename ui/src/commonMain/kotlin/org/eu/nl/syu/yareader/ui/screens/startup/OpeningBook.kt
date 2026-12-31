@@ -20,6 +20,8 @@ package org.eu.nl.syu.yareader.ui.screens.startup
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
+import org.eu.nl.syu.yareader.reader.areTwoPagesShown
+import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
@@ -45,6 +47,10 @@ interface OpeningBook {
     val isLaunch: Boolean
         get() = false
 
+    /** How much of it has been read, 0..1: so many of its pages lie on the left. */
+    val read: Float
+        get() = 0f
+
     /** What to call it while it loads; empty if that isn't known. */
     val title: String
         get() = ""
@@ -52,6 +58,9 @@ interface OpeningBook {
     /** Said below the title when loading takes long. */
     val note: String
         get() = ""
+
+    /** Whether the reader will show two pages next to each other on such a screen. */
+    fun showsTwoPages(screenWidth: Int, screenHeight: Int): Boolean = false
 
     fun loadCover(): ImageBitmap?
 
@@ -68,7 +77,9 @@ class TappedBook(
     override val paperColor: Int,
     override val inkColor: Int,
     override val title: String,
-    override val note: String
+    override val note: String,
+    override val read: Float,
+    private val settings: SRProperties
 ) : OpeningBook {
     private val colors = look.colors
     override val deskColor = colors.ground(.5f, .085f)
@@ -76,6 +87,7 @@ class TappedBook(
     override val clothColor = colors.ground(.55f, .2f)
     override val ribbonColor = colors.accent
 
+    override fun showsTwoPages(screenWidth: Int, screenHeight: Int) = areTwoPagesShown(settings, screenWidth, screenHeight)
     override fun loadCover(): ImageBitmap = look.cover
     override fun loadEndpaper(): ImageBitmap = MarbledPaper.paint(colors.marble, colors.seed, 480, 684)
     override fun loadPage(screenWidth: Int, screenHeight: Int): Pair<ImageBitmap, Rect>? = null

@@ -493,7 +493,7 @@ open class LibraryActivity : AppCompatActivity() {
         applyReaderCutoutModeSetting()
 
         // The theme takes its colours from here
-        val lastBook = LastBookSnapshot.read(this)
+        val lastBook = LastBookSnapshot.read(this)?.also { it.settings = mSettingsManager?.properties }
         ribbonScale = SettingsManager.BookmarkWidth.fromCode(mSettingsManager?.properties?.getProperty(PropNames.App.BOOKMARK_WIDTH)).scale
         // Not after a rotation or when the system brings the app back: that is no new start
         if (savedInstanceState == null) {
@@ -2038,7 +2038,9 @@ open class LibraryActivity : AppCompatActivity() {
                 paperColor = readerPaperColor(),
                 inkColor = readerInkColor(),
                 title = bookInfo.title?.ifBlank { null } ?: bookInfo.fileInfo.fileName.orEmpty(),
-                note = if (bookInfo.lastPosition == null) textOf(Res.string.book_opening_first_time) else ""
+                note = if (bookInfo.lastPosition == null) textOf(Res.string.book_opening_first_time) else "",
+                read = (bookInfo.lastPosition?.percent ?: 0) / 10000f,
+                settings = mSettingsManager?.properties ?: SRProperties()
             )
             val opening = StartupOpening.create(this@LibraryActivity, tapped)
             mStartupOpening = opening
