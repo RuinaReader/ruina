@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Paint
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import org.eu.nl.syu.yareader.image.drawMesh
 
@@ -38,6 +40,7 @@ internal class LeafMesh {
     private val xs = FloatArray(POINTS)
     private val ys = FloatArray(POINTS)
     private val angles = FloatArray(COLUMNS + 1)
+    private val folds = IntArray(ROWS + 1)
     private val vertices = FloatArray(POINTS * 2)
     private val shades = IntArray(POINTS)
 
@@ -76,7 +79,8 @@ internal class LeafMesh {
         val base = turn.coerceIn(0f, 1f) * PI.toFloat()
         val lift = sin(base)
         val strip = page.width / COLUMNS
-        val lying = bend * cos(base)
+        // Only near the ends of its way: a leaf in the air has no fold to rise from
+        val lying = bend * cos(base) * cos(base) * cos(base)
         for (row in 0..ROWS) {
             val v = row / ROWS.toFloat()
             val y = page.top + page.height * v
@@ -102,19 +106,28 @@ internal class LeafMesh {
 
     /** Draws it where it was placed. */
     fun draw(canvas: Canvas, front: ImageBitmap, back: ImageBitmap, paint: Paint) {
-        // Up to this strip the front is visible, after it the back.
-        var fold = 0
-        while (fold < COLUMNS && angles[fold + 1] < HALF_PI) fold++
-        if (fold > 0) drawSide(canvas, front, 0, fold, false, paint)
-        if (fold < COLUMNS) drawSide(canvas, back, fold, COLUMNS, true, paint)
+        // Paper that is held at the spine goes over there first: from below, its back is seen up to a strip that is
+        // another one in each row, and above it the front of what lags behind.
+        var least = COLUMNS
+        var most = 0
+        for (row in 0..ROWS) {
+            val first = row * (COLUMNS + 1)
+            var strips = 0
+            while (strips < COLUMNS && xs[first + strips + 1] < xs[first + strips]) strips++
+            folds[row] = strips
+            least = min(least, strips)
+            most = max(most, strips)
+        }
+        if (most > 0) drawSide(canvas, back, true, paint)
+        if (least < COLUMNS) drawSide(canvas, front, false, paint)
     }
 
-    private fun drawSide(canvas: Canvas, picture: ImageBitmap, from: Int, to: Int, back: Boolean, paint: Paint) {
+    private fun drawSide(canvas: Canvas, picture: ImageBitmap, back: Boolean, paint: Paint) {
         for (row in 0..ROWS) {
+            val fold = folds[row]
             for (column in 0..COLUMNS) {
                 // The back is read from its free edge towards the spine.
-                val source = if (back) COLUMNS - column else column
-                val shown = source.coerceIn(from, to)
+                val shown = if (back) min(COLUMNS - column, fold) else max(column, fold)
                 val i = row * (COLUMNS + 1) + column
                 val s = row * (COLUMNS + 1) + shown
                 vertices[i * 2] = xs[s]
@@ -131,7 +144,6 @@ internal class LeafMesh {
         const val COLUMNS = 14
         const val ROWS = 4
         const val POINTS = (COLUMNS + 1) * (ROWS + 1)
-        const val HALF_PI = (PI / 2).toFloat()
 
         /** The slope of a page in an open book: steep at the fold, and falling a little towards its edge. */
         val RISE = FloatArray(COLUMNS + 1) { (it / COLUMNS.toFloat()).let { u -> 1.1f * exp(-u / .1f) - .15f * u } }
