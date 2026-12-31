@@ -373,7 +373,7 @@ class ReaderSession(
                 document.requestRender()
                 contents = document.getTOC()
                 val place = opening.position ?: found.lastPosition?.startPos
-                if (place != null) moveTo(place)
+                if (place != null) moveTo(place, if (opening.position == null) found.lastPosition?.percent else null)
                 updateState()
                 place != null
             }
@@ -863,19 +863,30 @@ class ReaderSession(
     /** Back to where a link was, or forward again. */
     fun goThroughHistory(isBack: Boolean) = run(if (isBack) ReaderCommand.DCMD_LINK_BACK else ReaderCommand.DCMD_LINK_FORWARD)
 
-    /** @param place as in [Bookmark.startPos] */
-    fun goTo(place: String?, isBackPossible: Boolean = false) {
-        if (place.isNullOrEmpty()) return
+    /**
+     * @param place as in [Bookmark.startPos]
+     * @param percent fallback in hundredths of a percent when [place] isn't found in this version of the book.
+     */
+    fun goTo(place: String?, isBackPossible: Boolean = false, percent: Int? = null) {
+        if (place.isNullOrEmpty() && (percent == null || percent <= 0)) return
         BackgroundThread.postBackground {
             placeOfUser = null
-            document.goToPosition(place, isBackPossible)
+            val moved = !place.isNullOrEmpty() && document.goToPosition(place, isBackPossible)
+            if (!moved && percent != null && percent > 0) moveToPercent(percent, isBackPossible)
             draw()
         }
     }
 
-    private fun moveTo(place: String) {
-        document.goToPosition(place, false)
+    private fun moveTo(place: String, percent: Int? = null) {
+        if (!document.goToPosition(place, false) && percent != null && percent > 0) moveToPercent(percent, false)
         images.invalidate()
+    }
+
+    private fun moveToPercent(percent: Int, saveToHistory: Boolean) {
+        val count = document.getPositionProps(null)?.pageCount ?: return
+        if (count <= 1) return
+        val page = ((percent.coerceIn(0, 10000).toLong() * (count - 1)) / 10000L).toInt()
+        document.processCommand(if (saveToHistory) ReaderCommand.DCMD_GO_PAGE else ReaderCommand.DCMD_GO_PAGE_DONT_SAVE_HISTORY, page)
     }
 
     /**

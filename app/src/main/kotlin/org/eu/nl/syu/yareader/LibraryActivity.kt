@@ -1950,7 +1950,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun answerArrival(arrival: DeviceSync.Arrival, isWanted: Boolean) {
         val readerView = mRouteReaderView
         if (isWanted && readerView != null) {
-            readerView.restorePosition(arrival.place.startPos)
+            readerView.restorePosition(arrival.place.startPos, arrival.place.percent)
             // The new place has to be in the database before the answer, or the old one would look like a change
             readerView.snapshotCurrentPositionStartPos(persist = true)
         }
