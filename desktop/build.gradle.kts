@@ -94,4 +94,6 @@ tasks.test {
     // Whoever runs the tests may be listening to something. From the start: a player that is there already keeps its output
     systemProperty("ruina.audio.output", "null")
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // About 155 s instead of 240. More don't help: LibraryWindowTest alone takes 110 s, and a class isn't divided
+    maxParallelForks = 3
 }
