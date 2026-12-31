@@ -36,7 +36,7 @@ import org.eu.nl.syu.yareader.ui.textOf
 /** What stands below a book that takes long to load: its title and how far it is. */
 internal class OpeningCaption(private val book: ClosedBook, private val subject: OpeningBook) {
     /** The room it needs below the book. */
-    val height = book.dp(138f)
+    val height = book.dp(84f + 28f * book.fontScale.coerceIn(.85f, 1.3f))
 
     private val light = mixColor(subject.deskColor, 0xFFFFFFFF.toInt(), .9f)
     private val quiet = mixColor(subject.deskColor, 0xFFFFFFFF.toInt(), .62f)

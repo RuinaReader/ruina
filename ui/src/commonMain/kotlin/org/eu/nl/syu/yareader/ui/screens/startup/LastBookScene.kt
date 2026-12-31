@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -71,12 +71,17 @@ class LastBookScene(
     private var rightPage: ImageBitmap? = null
     @Volatile
     private var leftPage: ImageBitmap? = null
+    @Volatile
+    private var arrival: ImageBitmap? = null
 
     private val paper = subject.paperColor
     private val desk = subject.deskColor
 
     // By the light of a lamp paper has something of the room around it. Its own colour comes when it fills the screen
     private val litPaper = mixColor(paper, subject.glowColor, .055f)
+    private val blank = ImageBitmap(1, 1).also {
+        brush.box(Canvas(it), 0f, 0f, 1f, 1f, litPaper)
+    }.finish()
     private val paperEdge = mixColor(litPaper, subject.inkColor, .13f)
     private val paperGap = mixColor(litPaper, subject.inkColor, .34f)
     private val board = subject.clothColor
@@ -97,19 +102,18 @@ class LastBookScene(
     private var ribbonLength = 0f
     private var tugSince = NOT_YET
 
-    /** When the leaf begins to turn under which the bookmark lies. */
-    private var lastLeafSince = NOT_YET
     private val hasBookmark = subject.read > 0f && !subject.isLaunch
     private val origin = subject.origin
     private var closed = Rect.Zero
     private var resting = Rect.Zero
     private var sheet = Rect.Zero
     private val ribbonTail = Path()
-    private val grow = CubicBezierEasing(.5f, 0f, .15f, 1f)
+    private val grow = CubicBezierEasing(.45f, 0f, .3f, 1f)
 
     private val pace = if (subject.isLaunch) 1f else HURRY
     private val lidLength = 480f * pace
-    private val growLength = 400f * pace
+    private val growLength = if (subject.isLaunch) 480f else 340f
+    private val riffle = PageRiffle(pace)
     private val fadeLength = 130f * pace
 
     /** When the first pages have fallen and the book still isn't loaded. */
@@ -125,8 +129,10 @@ class LastBookScene(
         prepared = true
         subject.loadPage(book.width, book.height)?.let { (picture, place) ->
             pageOnScreen = place
+            if (isSpread) arrival = paintArrival(picture)
             lastPage = picture
         }
+        if (isSpread && arrival == null) arrival = paintArrival(null)
         pageKnown = true
     }
 
@@ -176,13 +182,34 @@ class LastBookScene(
             if (isLast) untilNext = 3 + random.nextInt(6)
         }
         shadeFold(canvas, 0f, width.toFloat(), height.toFloat(), isLeft, 1f)
+        softenEdges(canvas, width, height, isLeft)
+        return picture.finish()
+    }
+
+    /** The left one of two pages that are read. It comes with the last leaf, as its back. */
+    private fun paintArrival(photograph: ImageBitmap?): ImageBitmap {
+        val width = min(pageWidth, if (photograph != null) 1200f else 320f).toInt()
+        val height = (width * fullPage.height / pageWidth).toInt()
+        val picture = ImageBitmap(width, height)
+        val canvas = Canvas(picture)
+        val ink = Paint()
+        ink.color = Color(paper)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ink)
+        if (photograph != null) {
+            val page = Rect(0f, 0f, width.toFloat(), height.toFloat())
+            drawPhotographed(canvas, photograph, page.translate(page.width, 0f), page, isLeft = true, body = 0f)
+        }
+        softenEdges(canvas, width, height, isLeft = true)
+        return picture.finish()
+    }
+
+    private fun softenEdges(canvas: Canvas, width: Int, height: Int, isLeft: Boolean) {
         // A mesh has hard steps at its edges. Where the picture ends before it, they can't be seen
         val soft = SOFT_EDGE * width / book.bookWidth
         val away = if (isLeft) 0f else width - soft
         canvas.drawRect(0f, 0f, width.toFloat(), soft, brush.punch)
         canvas.drawRect(0f, height - soft, width.toFloat(), height.toFloat(), brush.punch)
         canvas.drawRect(away, 0f, away + soft, height.toFloat(), brush.punch)
-        return picture.finish()
     }
 
     private val foldPaint = Paint()
@@ -235,27 +262,29 @@ class LastBookScene(
         if (openSince == NOT_YET) {
             val still = subject.isLaunch && now < OpeningSignals.LAUNCH_WINDOW
             val dressed = jacketSince != NOT_YET && now >= jacketSince + 90f
-            if (!still && (dressed || (prepared && jacket == null) || now > 400f)) openSince = now
+            if (!still && (dressed || (prepared && jacket == null) || now > 400f)) {
+                openSince = now
+                riffle.begin(now + lidLength * .38f)
+            }
             return
         }
+        riffle.advance(now)
         if (growSince == NOT_YET) {
             val opened = now >= openSince + lidLength * .42f
-            if (lastLeafSince == NOT_YET && signals.ready) {
-                // The last one that falls anyway will do, if it hasn't shown yet what is below it
-                val start = leafStart(LEAVES - 1)
-                lastLeafSince = if (fallen(now, LEAVES - 1) < .15f) start else now
+            if (opened && pageKnown && (lastPage != null || signals.ready)) {
+                // The pages go on turning while it grows
+                growSince = now
                 leafedBefore = leafed
+                riffle.finish(now, if (subject.isLaunch) 7 else 3)
             }
-            val arrived = !hasBookmark || lastLeafSince != NOT_YET && now >= lastLeafSince + LEAF_LENGTH * pace * .25f
-            if (opened && pageKnown && (lastPage != null || signals.ready && arrived)) growSince = now
             if (growSince == NOT_YET) {
                 if (restSince == NOT_YET && pageKnown && now >= openSince + restAfter) restSince = now
                 if (!(signals.ready && signals.skip)) return
             }
         }
         // An empty page has nothing to show once it is big: the real one takes over on the way
-        val grown = growSince + if (lastPage != null) growLength else growLength * .5f
-        if (fadeSince == NOT_YET && signals.ready && (signals.skip || now >= grown)) {
+        val grown = growSince + if (lastPage != null) growLength else growLength * .62f
+        if (fadeSince == NOT_YET && signals.ready && (signals.skip || now >= grown && riffle.isEnding(now))) {
             fadeSince = now
             signals.leaving = true
         }
@@ -264,14 +293,14 @@ class LastBookScene(
     private fun drawBook(canvas: Canvas, now: Float) {
         leafed = when {
             openSince == NOT_YET -> 0f
-            lastLeafSince != NOT_YET -> mix(leafedBefore, 1f, progress(now, lastLeafSince, LEAF_LENGTH * pace))
+            growSince != NOT_YET -> mix(leafedBefore, 1f, progress(now, growSince, growLength))
             // Nobody knows how long it takes: always further, and never quite there
             else -> .75f * (1f - exp(-(now - openSince) / 2500f))
         }
         val turn = if (openSince == NOT_YET) 0f else easeInOut(progress(now, openSince, lidLength))
         val size = if (growSince == NOT_YET) 0f else grow.transform(progress(now, growSince, growLength))
         val dressed = if (jacketSince == NOT_YET) 0f else progress(now, jacketSince, 180f)
-        placeRestingBook()
+        placeRestingBook(now)
         placeClosedBook(now)
         if (subject.isLaunch) {
             // While it waits for the reader, an open book has its spine in the middle.
@@ -296,14 +325,13 @@ class LastBookScene(
             drawBody(canvas, turn, open, body, dressed)
         }
         if (turn >= .5f) drawLid(canvas, turn, open, dressed)
-        val landed = landedLeaves(now)
-        if (landed > 0 && (size < 1f || isSpread)) drawLeftPage(canvas, landed / LEAVES.toFloat(), size)
+        if (riffle.landed > 0 && (size < 1f || isSpread)) drawLeftPage(canvas, min(1f, riffle.landed / 5f), size, hasArrived = isSpread && riffle.lastTurn(now) >= 1f)
         if (turn > 0f) {
             drawPage(canvas, turn, size)
             if (hasBookmark) drawBookmark(canvas, now, turn, body)
         }
-        drawFallingLeaves(canvas, now, body)
-        if (restSince != NOT_YET) drawTurningLeaf(canvas, now, body)
+        below = null
+        riffle.forEach(now) { turn, isLast -> drawTurned(canvas, turn, body, if (isLast) arrival else null) }
         if (restSince != NOT_YET && size < 1f) caption.draw(canvas, now - restSince, signals.loaded, resting.bottom, body)
         if (turn < .5f) drawLid(canvas, turn, open, dressed)
         if (size >= 1f) {
@@ -390,11 +418,17 @@ class LastBookScene(
         closed = between(from, resting, easeInOut(progress(now, 0f, MOVE_LENGTH * pace)))
     }
 
-    /** Open, with the spine in the middle and room for the caption below. Both pages have to fit on a phone. */
-    private fun placeRestingBook() {
-        val room = book.height - caption.height - book.dp(32f)
-        val height = min(min(book.bookWidth, book.width * .44f) * book.bookHeight / book.bookWidth, room)
-        val top = min(book.centerY - height / 2f, book.dp(16f) + (room - height) * .5f)
+    /**
+     * Open, in the middle of the screen: it grows from there to all sides alike. Both pages have to fit on a phone.
+     * Where there is little room it is smaller, so that the caption fits below it without moving it.
+     */
+    private fun placeRestingBook(now: Float) {
+        val largest = min(book.bookWidth, book.width * .44f) * book.bookHeight / book.bookWidth
+        val height = min(largest, max(book.height - 2f * caption.height, book.height * .6f))
+        // On a phone that lies on its side it isn't enough: there the book moves, but only for those who have to wait
+        val missing = max(0f, book.centerY + height / 2f + caption.height - book.height)
+        val lift = if (restSince == NOT_YET) 0f else easeInOut(progress(now, restSince, REST_LENGTH))
+        val top = book.centerY - height / 2f - min(missing, book.centerY - height / 2f - book.dp(8f)) * lift
         resting = Rect(book.centerX, top, book.centerX + height * book.bookWidth / book.bookHeight, top + height)
     }
 
@@ -406,7 +440,7 @@ class LastBookScene(
             brush.box(canvas, sheet.left, sheet.top, sheet.right, sheet.bottom, mixColor(litPaper, paper, if (picture != null) 1f else size))
         }
         if (picture != null) {
-            drawPhotographed(canvas, picture, sheet, isLeft = false, body)
+            drawPhotographed(canvas, picture, sheet, sheet, isLeft = false, body)
         } else if (size < 1f) {
             rightPage?.let { drawLying(canvas, it, isLeft = false, body, alpha = body) }
         }
@@ -415,7 +449,7 @@ class LastBookScene(
     }
 
     /** What the last page looked like, taken at full size: it is scaled to the width that a page has now. */
-    private fun drawPhotographed(canvas: Canvas, picture: ImageBitmap, page: Rect, isLeft: Boolean, body: Float) {
+    private fun drawPhotographed(canvas: Canvas, picture: ImageBitmap, sheet: Rect, page: Rect, isLeft: Boolean, body: Float) {
         val scale = sheet.width / pageWidth
         val x = sheet.left - fullPage.left * scale
         val part = Rect(
@@ -431,74 +465,46 @@ class LastBookScene(
     }
 
     /** The pages that have fallen, on the left. */
-    private fun drawLeftPage(canvas: Canvas, amount: Float, size: Float) {
+    private fun drawLeftPage(canvas: Canvas, amount: Float, size: Float, hasArrived: Boolean) {
         val body = 1f - size
         val picture = leftPage ?: return
         val stack = thickness(isLeft = true) * amount * body
         val left = sheet.left - sheet.width
         brush.box(canvas, left - stack, sheet.top, sheet.left, sheet.bottom, paperEdge)
         drawEdges(canvas, left, -stack, body)
-        if (!isSpread) return drawLying(canvas, picture, isLeft = true, body, alpha = 1f)
-        // It is read as well, so the same happens to it as to the one on the right
+        if (!hasArrived) return drawLying(canvas, picture, isLeft = true, body, alpha = 1f)
         val page = Rect(left, sheet.top, sheet.left, sheet.bottom)
-        val photograph = lastPage
-        brush.box(canvas, page.left, page.top, page.right, page.bottom, mixColor(litPaper, paper, if (photograph != null) 1f else size))
-        if (photograph != null) drawPhotographed(canvas, photograph, page, isLeft = true, body)
-        else if (size < 1f) drawLying(canvas, picture, isLeft = true, body, alpha = body)
+        brush.box(canvas, page.left, page.top, page.right, page.bottom, paper)
+        lastPage?.let { drawPhotographed(canvas, it, sheet, page, isLeft = true, body) }
     }
 
-    /** How many of the leaves that fall at first lie on the left. */
-    private fun landedLeaves(now: Float): Int = if (openSince == NOT_YET) 0 else (0 until LEAVES).count { fallen(now, it) >= 1f }
+    private val other = LeafMesh()
+    private var below: LeafMesh? = null
 
-    private fun leafStart(leaf: Int) = openSince + lidLength * .38f + leaf * 58f * pace
-
-    private fun fallen(now: Float, leaf: Int) = easeInOut(progress(now, leafStart(leaf), LEAF_LENGTH * pace))
-
-    private fun drawFallingLeaves(canvas: Canvas, now: Float, body: Float) {
-        if (openSince == NOT_YET) return
-        // First those on the left, from the bottom up, then those on the right
-        for (i in 0 until LEAVES) fallen(now, i).let { if (it >= .5f && it < 1f) drawTurned(canvas, it, body) }
-        for (i in LEAVES - 1 downTo 0) fallen(now, i).let { if (it > 0f && it < .5f) drawTurned(canvas, it, body) }
-        // If the book took longer than these, there is one more for the bookmark
-        if (hasBookmark && lastLeafSince > leafStart(LEAVES - 1)) {
-            easeInOut(progress(now, lastLeafSince, LEAF_LENGTH * pace)).let { if (it > 0f && it < 1f) drawTurned(canvas, it, body) }
+    private fun drawTurned(canvas: Canvas, turn: Float, body: Float, arrival: ImageBitmap?) {
+        val left = turn >= .5f
+        val picture = (if (left) arrival ?: leftPage else rightPage) ?: return
+        val leaf = if (below === brush.leaf) other else brush.leaf
+        leaf.placePage(sheet, turn, brush.eye * scale, body)
+        val under = below?.takeIf { it.isLeft == left }
+        val paint = brush.picturePaint
+        leaf.castShadow(canvas, sheet, under, brush.fade, paint)
+        // Seen edge on, first the print disappears, then the paper itself.
+        val width = abs(leaf.edgeX - sheet.left) / sheet.width
+        if (width > .035f) leaf.drawPage(canvas, picture, paint)
+        if (width < .32f) {
+            paint.alpha = if (width <= .035f) easeInOut(width / .035f) else 1f - easeInOut(progress(width, .035f, .285f))
+            leaf.drawPage(canvas, blank, paint)
+            paint.alpha = 1f
         }
+        below = leaf
     }
-
-    /** Page after page, as long as it takes. The last one still lands when the book is ready. */
-    private fun drawTurningLeaf(canvas: Canvas, now: Float, body: Float) {
-        val since = now - restSince - TURN_PAUSE
-        if (since < 0f) return
-        val started = now - since % TURN_EVERY
-        if (growSince != NOT_YET && started > growSince || lastLeafSince != NOT_YET && started > lastLeafSince) return
-        val turn = easeInOut(progress(now, started, TURN_LENGTH))
-        if (turn > 0f && turn < 1f) drawTurned(canvas, turn, body)
-    }
-
-    /** A leaf on its way, and its shadow on the page beside it. */
-    private fun drawTurned(canvas: Canvas, turn: Float, body: Float) {
-        val front = rightPage ?: return
-        val back = leftPage ?: return
-        placeLeaf(turn, body)
-        val edge = brush.leaf.edgeX
-        val isRight = edge > sheet.left
-        val reach = sheet.width * .2f * if (isRight) 1f else -1f
-        val end = if (isRight) min(sheet.right, edge + reach) else max(sheet.left - sheet.width, edge + reach)
-        if (isRight == (end > edge)) brush.shade(canvas, edge, end, sheet.top, sheet.bottom, .26f * sin(turn * PI.toFloat()))
-        // Where it lands is the page that is read, and that has lost its grey words by then
-        if (isSpread && turn > .8f) brush.picturePaint.alpha = mix(1f, body, (turn - .8f) * 5f)
-        brush.leaf.draw(canvas, front, back, brush.picturePaint)
-        brush.picturePaint.alpha = 1f
-    }
-
-    private fun placeLeaf(turn: Float, body: Float) =
-        brush.leaf.place(sheet, turn, 1.1f, .14f, brush.eye * scale, book.centerX, sheet.center.y, .75f * body)
 
     /** A page that lies there. */
     private fun drawLying(canvas: Canvas, picture: ImageBitmap, isLeft: Boolean, body: Float, alpha: Float) {
-        placeLeaf(if (isLeft) 1f else 0f, body)
+        brush.leaf.placePage(sheet, if (isLeft) 1f else 0f, brush.eye * scale, body)
         brush.picturePaint.alpha = alpha
-        brush.leaf.draw(canvas, picture, picture, brush.picturePaint)
+        brush.leaf.drawPage(canvas, picture, brush.picturePaint)
         brush.picturePaint.alpha = 1f
     }
 
@@ -520,9 +526,9 @@ class LastBookScene(
 
     /** It lies in the margin of the page where the reader has stopped. Until that is there, only its end looks out below the pages. */
     private fun drawBookmark(canvas: Canvas, now: Float, turn: Float, body: Float) {
-        val visible = (body * 1.6f - .6f).coerceIn(0f, 1f)
+        val visible = min(1f, body * 2f)
         if (visible <= 0f) return
-        val isUncovered = lastLeafSince != NOT_YET && now > lastLeafSince
+        val isUncovered = riffle.lastStart.let { it != null && now > it }
         val width = book.dp(9f) * scale
         val left = sheet.right - sheet.width * .068f - width / 2f
         val right = left + width
@@ -581,16 +587,11 @@ class LastBookScene(
 
     private companion object {
         const val NOT_YET = -1f
-        const val LEAVES = 5
-        const val LEAF_LENGTH = 340f
         const val LINES = 30
         const val SOFT_EDGE = 1.5f
         /** Who has tapped a book wants to read: from the shelf to the page all of it has to take less than half a second. */
         const val HURRY = .5f
         const val MOVE_LENGTH = 420f
         const val REST_LENGTH = 420f
-        const val TURN_PAUSE = 250f
-        const val TURN_LENGTH = 760f
-        const val TURN_EVERY = 1250f
     }
 }
