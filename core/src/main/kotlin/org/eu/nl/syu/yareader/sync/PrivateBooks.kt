@@ -54,28 +54,43 @@ object PrivateBooks {
      * @param isOpen whether somebody uses the book. It is asked on the main thread, where books are opened.
      * @param onMoved from one address to the other, before the original is deleted
      */
-    suspend fun move(storage: BookStorage, database: LibraryAccess, isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit) {
-        val books = database.awaitBookList(BooksSorting(), BookFilters()).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
+    suspend fun move(
+        storage: BookStorage,
+        database: LibraryAccess,
+        isOpen: (BookInfo) -> Boolean,
+        onMoved: (BookAddress, BookAddress) -> Unit,
+        allBooks: List<BookInfo>? = null
+    ): Boolean {
+        val books = (allBooks ?: database.awaitBookList(BooksSorting(), BookFilters())).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
+        if (books.isEmpty()) return false
+        val fpCounts = HashMap<String, Int>(books.size)
+        val fileCounts = HashMap<BookAddress, Int>(books.size)
+        for (book in books) {
+            book.fileInfo.fingerprint?.ifEmpty { null }?.let { fpCounts[it] = (fpCounts[it] ?: 0) + 1 }
+            book.fileInfo.address?.file?.let { fileCounts[it] = (fileCounts[it] ?: 0) + 1 }
+        }
+        var moved = false
         for (book in books) {
             val address = book.fileInfo.address ?: continue
             val fingerprint = book.fileInfo.fingerprint?.ifEmpty { null } ?: continue
             if (isOpen(book) || storage.find(address) != FileState.FOUND) continue
             // Several records of one file would get the same path, and those of one archive would lose it
-            if (books.count { it.fileInfo.fingerprint == fingerprint || it.fileInfo.address?.file == address.file } > 1) continue
+            if ((fpCounts[fingerprint] ?: 0) > 1 || (fileCounts[address.file] ?: 0) > 1) continue
             try {
                 // Being stopped halfway would leave two files
-                withContext(NonCancellable) { moveBook(storage, database, book, address, fingerprint, isOpen, onMoved) }
+                if (withContext(NonCancellable) { moveBook(storage, database, book, address, fingerprint, isOpen, onMoved) }) moved = true
             } catch (e: IOException) {
                 log.error("cannot move '$address' to the shared folder", e)
             }
         }
+        return moved
     }
 
     @Throws(IOException::class)
     private suspend fun moveBook(
         storage: BookStorage, database: LibraryAccess, book: BookInfo, address: BookAddress, fingerprint: String,
         isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit,
-    ) {
+    ): Boolean {
         val copy = storage.use(address) { storage.add(it.stream(), nameFor(book, it.name), BookStorage.Target.Library(), it.parts().size) }
         val new = address.entryInArchive?.let(copy::withEntry) ?: copy
         var isMoved = false
@@ -95,11 +110,12 @@ object PrivateBooks {
                 storage.undoAdd(copy)
             }
         }
-        if (!isMoved) return
+        if (!isMoved) return false
         if (database.awaitCurrentBook() == address.toText()) database.awaitSetCurrentBook(new.toText())
         onMoved(address, new)
         if (storage.delete(address) != DeleteResult.DONE) log.warn("cannot delete '$address'")
         log.info("'$address' is in the shared folder now, as '$new'")
+        return true
     }
 
     @Throws(IOException::class)
@@ -127,7 +143,10 @@ object PrivateBooks {
         val clean = stem.replace(FORBIDDEN, " ").replace(Regex("\\s+"), " ").trim(' ', '.')
         // Names may have 255 bytes, and other programs add something to them
         var short = clean
-        while (short.toByteArray().size > MAX_NAME_BYTES) short = short.dropLast(1)
+        while (short.toByteArray().size > MAX_NAME_BYTES) {
+            val drop = if (short.length >= 2 && short.last().isLowSurrogate() && short[short.length - 2].isHighSurrogate()) 2 else 1
+            short = short.dropLast(drop)
+        }
         return short.trimEnd().ifEmpty { "book" } + ending
     }
 

@@ -253,6 +253,43 @@ class BookDeliveryTest {
         assertArrayEquals(here, tablet.file("Book.epub").readBytes())
         assertArrayEquals(there, tablet.file("Book (2).epub").readBytes())
     }
+
+    @Test
+    fun manualFetchOverridesStaleTakenPath() {
+        phone.add("Dune.epub")
+        connected { tablet.arrived.isNotEmpty() }
+        // User replaced Dune.epub with another file and removed Dune from library
+        tablet.add("Dune.epub", size = 1234, seed = 99)
+        tablet.delivery.shelf = BookDelivery.Shelf(emptyMap(), emptyMap())
+        tablet.delivery.fetch(listOf("Dune"))
+        assertEquals(listOf("Dune"), tablet.wants(SharedBook("Dune", "Dune.epub", isFree = true)))
+    }
+
+    @Test
+    fun cleanPathRejectsTrailingDotSpaceAndReservedWindowsNames() {
+        for (path in listOf("Dune.epub ", "Dune.epub.", "folder./Dune.epub", "folder /Dune.epub", "CON.epub", "PRN.fb2", "NUL.txt", "COM1.epub", "LPT9.epub")) {
+            assertNull(path, BookDelivery.cleanPath(path))
+        }
+        assertEquals("Cafe.epub", BookDelivery.cleanPath("Cafe.epub"))
+    }
+
+    @Test
+    fun freeNameDetectsUnicodeNormalizationCollision() {
+        val nfc = "caf\u00e9.epub"
+        val nfd = "cafe\u0301.epub"
+        assertEquals("cafe\u0301 (2).epub", org.eu.nl.syu.yareader.library.freeName(nfd, listOf(nfc)))
+    }
+
+    @Test
+    fun privateBookNameTruncationKeepsSurrogatePairsIntact() {
+        val emoji = "\uD83D\uDCDA".repeat(60)
+        val result = org.eu.nl.syu.yareader.sync.PrivateBooks.fileName(null, emoji, emptyList(), "abc.epub")
+        for (i in result.indices) {
+            val c = result[i]
+            if (c.isHighSurrogate()) assertTrue("lone high surrogate at $i", i + 1 < result.length && result[i + 1].isLowSurrogate())
+            if (c.isLowSurrogate()) assertTrue("lone low surrogate at $i", i > 0 && result[i - 1].isHighSurrogate())
+        }
+    }
 }
 
 private typealias BookFilePath = SharedBook

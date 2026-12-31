@@ -28,6 +28,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.EngineInput
@@ -130,14 +131,15 @@ internal fun File.canonicalOrNull(): String? = try {
     null
 }
 
-/** "Dune.epub", "Dune (2).epub", … Names that only differ in capital letters are the same: they are on Android's storage. */
+/** "Dune.epub", "Dune (2).epub", … Names that only differ in capital letters or Unicode form are the same on shared storage. */
 fun freeName(name: String, taken: Collection<String>): String {
-    val names = taken.mapTo(HashSet()) { it.lowercase() }
-    if (name.lowercase() !in names) return name
+    fun key(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).lowercase()
+    val names = taken.mapTo(HashSet(), ::key)
+    if (key(name) !in names) return name
     val ending = listOf(".fb2.zip", ".fb2.epub").firstOrNull { name.endsWith(it, ignoreCase = true) }?.length
         ?: name.lastIndexOf('.').takeIf { it > 0 }?.let { name.length - it } ?: 0
     val stem = name.dropLast(ending)
-    return generateSequence(2) { it + 1 }.map { "$stem ($it)${name.takeLast(ending)}" }.first { it.lowercase() !in names }
+    return generateSequence(2) { it + 1 }.map { "$stem ($it)${name.takeLast(ending)}" }.first { key(it) !in names }
 }
 
 /** A name with a folder in it could lead out of the folder. */
