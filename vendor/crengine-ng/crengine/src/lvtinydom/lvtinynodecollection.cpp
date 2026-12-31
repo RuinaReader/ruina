@@ -219,6 +219,7 @@ tinyNodeCollection::tinyNodeCollection()
         , _renderBlockRenderingFlags(BLOCK_RENDERING_FLAGS_DEFAULT)
         , _DOMVersionRequested(DOM_VERSION_CURRENT)
         , _interlineScaleFactor(INTERLINE_SCALE_FACTOR_NO_SCALE)
+        , _paragraphSpacePercent(0)
         , _saveNodeDataPart(0)
         , _saveNodeDataSubStage(0) {
     _textStorage = new ldomDataStorageManager(this, 't', TEXT_CACHE_UNPACKED_SPACE, TEXT_CACHE_CHUNK_SIZE);    // persistent text node data storage
@@ -263,7 +264,8 @@ tinyNodeCollection::tinyNodeCollection(tinyNodeCollection& v)
         , _hangingPunctuationEnabled(v._hangingPunctuationEnabled)
         , _renderBlockRenderingFlags(v._renderBlockRenderingFlags)
         , _DOMVersionRequested(v._DOMVersionRequested)
-        , _interlineScaleFactor(v._interlineScaleFactor) {
+        , _interlineScaleFactor(v._interlineScaleFactor)
+        , _paragraphSpacePercent(v._paragraphSpacePercent) {
     _textStorage = new ldomDataStorageManager(this, 't', TEXT_CACHE_UNPACKED_SPACE, TEXT_CACHE_CHUNK_SIZE);    // persistent text node data storage
     _elemStorage = new ldomDataStorageManager(this, 'e', ELEM_CACHE_UNPACKED_SPACE, ELEM_CACHE_CHUNK_SIZE);    // persistent element data storage
     _rectStorage = new ldomDataStorageManager(this, 'r', RECT_CACHE_UNPACKED_SPACE, RECT_CACHE_CHUNK_SIZE);    // element render rect storage
@@ -1061,6 +1063,9 @@ lUInt32 tinyNodeCollection::calcStyleHash(bool already_rendered) {
 
     res = res * 31 + _renderBlockRenderingFlags;
     res = res * 31 + _interlineScaleFactor;
+    // Without it the hash stays the same, so that books in the cache can still be used
+    if (_paragraphSpacePercent)
+        res = res * 31 + _paragraphSpacePercent;
 
     res = (res * 31 + globalHash) * 31 + docFlags;
     // Books in the cache from when only the font files of a book could be switched off have to be laid out again

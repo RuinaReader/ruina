@@ -127,6 +127,9 @@
     <string name="font_hinting">Fit letters to pixels</string>
     <string name="font_hinting_summary">Crisper on screens with large pixels</string>
     <string name="line_spacing">Line spacing</string>
+    <string name="paragraph_spacing">Paragraph spacing</string>
+    <string name="paragraph_spacing_of_book">As in the book</string>
+    <string name="paragraph_spacing_least">At least %1$d % of a line</string>
     <string name="minimum_space_width">Minimum word gap</string>
     <string name="minimum_space_width_summary">How far spaces may shrink to fit another word</string>
     <string name="max_letter_spacing">Letter spacing limit</string>

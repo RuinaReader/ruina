@@ -189,6 +189,7 @@ protected:
     lUInt32 _renderBlockRenderingFlags;
     lUInt32 _DOMVersionRequested;
     int _interlineScaleFactor;
+    int _paragraphSpacePercent;
 
     ldomDataStorageManager* _textStorage;  // persistent text node data storage
     ldomDataStorageManager* _elemStorage;  // persistent element data storage
@@ -323,6 +324,14 @@ public:
         return _interlineScaleFactor;
     }
     bool setInterlineScaleFactor(int value);
+
+    /// the least space between two paragraphs, in percent of a line; 0 leaves it to the book
+    int getParagraphSpacePercent() const {
+        return _paragraphSpacePercent;
+    }
+    void setParagraphSpacePercent(int value) {
+        _paragraphSpacePercent = value < 0 ? 0 : value > 500 ? 500 : value;
+    }
 
     inline bool getDocFlag(lUInt32 mask) {
         return (_docFlags & mask) != 0;

@@ -477,6 +477,15 @@ private fun IndentsTab(props: SRProperties, scroll: ScrollState, onCommit: (SRPr
             values = LINE_SPACE_VALUES,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_INTERLINE_SPACE, v) } }
         )
+        val paragraphSpace = props.getInt(PropNames.Engine.PROP_PARAGRAPH_SPACE, 0)
+        DiscreteNumberControl(
+            label = stringResource(Res.string.paragraph_spacing),
+            value = paragraphSpace,
+            valueDisplay = if (paragraphSpace == 0) stringResource(Res.string.paragraph_spacing_of_book)
+            else stringResource(Res.string.paragraph_spacing_least, paragraphSpace),
+            values = PARAGRAPH_SPACE_VALUES,
+            onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PARAGRAPH_SPACE, v) } }
+        )
     }
 }
 
@@ -1132,6 +1141,8 @@ private val GAMMA_VALUES = floatArrayOf(
     2.10f, 2.20f, 2.30f, 2.40f, 2.50f, 2.60f, 2.70f, 2.80f,
     2.90f, 3.00f, 3.10f, 3.20f, 3.40f, 3.60f, 3.80f, 4.00f
 )
+
+private val PARAGRAPH_SPACE_VALUES = (0..200 step 10).toList()
 
 private val LINE_SPACE_VALUES = listOf(
     80, 81, 82, 83, 84, 85, 86, 87, 88, 89,

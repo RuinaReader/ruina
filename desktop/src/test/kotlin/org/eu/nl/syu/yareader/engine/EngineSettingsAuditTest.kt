@@ -538,4 +538,36 @@ class EngineSettingsAuditTest {
         val noCode = writeEpub("nocode.epub", "<p class='x'>if (a) return</p>")
         assertNotEquals("text of fixed width stays", renderWith(noCode, props = faces).hash, renderWith(code, props = faces, commands = off).hash)
     }
+
+    /** The space between paragraphs is a minimum: a book with more of it keeps its own. */
+    @Test
+    fun paragraphsHaveTheSpaceThatIsWanted() {
+        val paragraphs = (1..5).joinToString("") { "<p>Paragraph $it</p>" }
+        val line = mapOf(Engine.PROP_PARAGRAPH_SPACE to "100")
+        val none = mapOf(Engine.PROP_PARAGRAPH_SPACE to "0")
+        // As the app does, which always sends all settings
+        fun all(change: Map<String, String>) = baseProps(change).entries.associate { it.key.toString() to it.value.toString() }
+        val legacy = ReaderEngines.active.legacyRenderingMode!!.let {
+            mapOf(ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION to it.domVersion, ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to it.blockRenderingFlags)
+        }
+
+        val tight = writeEpub("tight.epub", paragraphs, "p { margin: 0; }")
+        for ((name, mode) in mapOf("normal" to emptyMap(), "legacy" to legacy)) {
+            val before = renderWith(tight, commands = mode)
+            val after = renderWith(tight, props = line, commands = mode)
+            assertTrue("$name: 4 lines more, not ${after.fullHeight - before.fullHeight}", after.fullHeight - before.fullHeight in 4 * 30..4 * 60)
+            assertEquals("$name: changed in the open book", after, renderWith(tight, commands = mode, liveChange = all(line)))
+            assertEquals("$name: and back", before, renderWith(tight, props = line, commands = mode, liveChange = all(none)))
+        }
+
+        val unchanged = mapOf(
+            "more space" to writeEpub("wide.epub", paragraphs, "p { margin: 3em 0; }"),
+            "blank paragraphs" to writeEpub("blank.epub", paragraphs.replace("</p>", "</p><p><span>&#160;</span></p>"), "p { margin: 0; }"),
+            "headings" to writeEpub("heading.epub", "<h2>One</h2><p>Text</p><h2>Two</h2><p>Text</p>", "h2, p { margin: 0; }"),
+        )
+        for ((name, book) in unchanged) assertEquals(name, renderWith(book), renderWith(book, props = line))
+
+        val divs = writeEpub("divs.epub", paragraphs.replace("p>", "div>"), "div { margin: 0; }")
+        assertTrue("paragraphs that are div", renderWith(divs, props = line).fullHeight > renderWith(divs).fullHeight)
+    }
 }

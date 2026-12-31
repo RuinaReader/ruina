@@ -5439,6 +5439,7 @@ void LVDocView::createEmptyDocument() {
         m_doc->setInterlineScaleFactor(INTERLINE_SCALE_FACTOR_NO_SCALE);
     else
         m_doc->setInterlineScaleFactor(INTERLINE_SCALE_FACTOR_NO_SCALE * m_def_interline_space / 100);
+    m_doc->setParagraphSpacePercent(m_props->getIntDef(PROP_PARAGRAPH_SPACE, 0));
 
     m_doc->setContainer(m_container);
     // This sets the element names default style (display, whitespace)
@@ -7640,6 +7641,10 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
                                                   cr_interline_spaces[20]);
             setDefaultInterlineSpace(interlineSpace); //cr_font_sizes
             value = lString32::itoa(m_def_interline_space);
+        } else if (name == PROP_PARAGRAPH_SPACE) {
+            if (m_doc) // not when noDefaultDocument=true
+                getDocument()->setParagraphSpacePercent(props->getIntDef(PROP_PARAGRAPH_SPACE, 0));
+            REQUEST_RENDER("propsApply paragraph space")
 #if CR_INTERNAL_PAGE_ORIENTATION == 1
         } else if (name == PROP_ROTATE_ANGLE) {
             cr_rotate_angle_t angle = (cr_rotate_angle_t)(props->getIntDef(PROP_ROTATE_ANGLE, 0) & 3);

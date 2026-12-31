@@ -47,6 +47,7 @@
 #define PROP_PAGE_MARGIN_RIGHT       "crengine.page.margin.right"
 #define PROP_PAGE_VIEW_MODE          "crengine.page.view.mode" // pages/scroll
 #define PROP_INTERLINE_SPACE         "crengine.interline.space"
+#define PROP_PARAGRAPH_SPACE         "crengine.paragraph.space" // at least, in percent of a line
 #if CR_INTERNAL_PAGE_ORIENTATION == 1
 #define PROP_ROTATE_ANGLE "window.rotate.angle"
 #endif

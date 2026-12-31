@@ -49,6 +49,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 
 // Note about box model/sizing in crengine:
 // https://quirksmode.org/css/user-interface/boxsizing.html says:
@@ -4423,6 +4424,52 @@ int measureBorder(ldomNode* enode, int border) {
         return 0;
 }
 
+/// whether it has nothing to see, as the paragraphs that some books put between others for the space
+static bool isBlankParagraph(ldomNode* node) {
+    while (node->isElement()) {
+        if (node->getChildCount() == 0)
+            return node->getNodeId() != el_img && node->getNodeId() != el_image;
+        if (node->getChildCount() > 1)
+            return false;
+        node = node->getChildNode(0);
+    }
+    lString32 text = node->getText();
+    for (int i = 0; i < text.length(); i++) {
+        if (text[i] > ' ' && text[i] != 0x00A0)
+            return false;
+    }
+    return true;
+}
+
+static bool isParagraph(ldomNode* node) {
+    return (node->getNodeId() == el_p || node->getNodeId() == el_div) && node->getRendMethod() == erm_final &&
+           node->getStyle()->float_ <= css_f_none && !isBlankParagraph(node);
+}
+
+/// The space the reader wants to have above enode at least: only between two paragraphs that follow each other.
+/// 0 if the book decides. The largest of the margins between them counts, so a book with more space keeps it.
+static int getLeastParagraphSpace(ldomNode* enode) {
+    const int percent = enode->getDocument()->getParagraphSpacePercent();
+    if (percent == 0 || !isParagraph(enode))
+        return 0;
+    ldomNode* previous = enode->getUnboxedPrevSibling(true);
+    if (!previous || !isParagraph(previous))
+        return 0;
+    css_style_ref_t style = enode->getStyle();
+    int line_h;
+    if (style->line_height.type == css_val_unspecified && style->line_height.value == css_generic_normal) {
+        line_h = enode->getFont()->getHeight(); // line-height: normal
+    } else {
+        int em = enode->getFont()->getSize();
+        line_h = lengthToPx(enode, style->line_height, em, em, true);
+    }
+    // In screen_px it has already been scaled (in setNodeStyle() when inherited)
+    int interline_scale_factor = enode->getDocument()->getInterlineScaleFactor();
+    if (style->line_height.type != css_val_screen_px && interline_scale_factor != INTERLINE_SCALE_FACTOR_NO_SCALE)
+        line_h = (line_h * interline_scale_factor) >> INTERLINE_SCALE_FACTOR_SHIFT;
+    return line_h * percent / 100;
+}
+
 // Only used by renderBlockElementLegacy()
 //calculate total margin+padding before node,if >0 don't do compulsory page split
 int pagebreakhelper(ldomNode* enode, int width) {
@@ -4566,6 +4613,14 @@ int renderBlockElementLegacy(LVRendPageContext& context, ldomNode* enode, int x,
             margin_top = 0;
         if (margin_bottom < 0)
             margin_bottom = 0;
+
+        int paragraph_space = getLeastParagraphSpace(enode);
+        if (paragraph_space > 0) {
+            // Margins don't collapse here
+            ldomNode* previous = enode->getUnboxedPrevSibling(true);
+            int margin_above = lengthToPx(previous, previous->getStyle()->margin[3], width);
+            margin_top = std::max(margin_top, paragraph_space - std::max(margin_above, 0));
+        }
 
         if (margin_left > 0)
             x += margin_left;
@@ -6972,6 +7027,8 @@ void renderBlockElementEnhanced(FlowState* flow, ldomNode* enode, int x, int con
         if (margin_bottom < 0)
             margin_bottom = 0;
     }
+    // Collapses with the margin of the paragraph above
+    margin_top = std::max(margin_top, getLeastParagraphSpace(enode));
     bool margin_left_auto = css_margin_left.type == css_val_unspecified && css_margin_left.value == css_generic_auto;
     bool margin_right_auto = css_margin_right.type == css_val_unspecified && css_margin_right.value == css_generic_auto;
 

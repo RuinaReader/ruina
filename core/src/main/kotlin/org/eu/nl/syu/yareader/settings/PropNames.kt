@@ -434,6 +434,9 @@ object PropNames {
         // Interline spacing: integer, in percents, 100% means default spacing
         const val PROP_INTERLINE_SPACE = "crengine.interline.space"
 
+        // Space between two paragraphs, at least: integer, in percents of a line, 0 means as the book has it
+        const val PROP_PARAGRAPH_SPACE = "crengine.paragraph.space"
+
         // Allow to use embedded into document styles: boolean
         const val PROP_EMBEDDED_STYLES = "crengine.doc.embedded.styles.enabled"
 
