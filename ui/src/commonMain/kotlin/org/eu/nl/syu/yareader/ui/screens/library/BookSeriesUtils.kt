@@ -34,6 +34,7 @@ import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.audio.naturalCompare
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
+import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import kotlin.math.roundToInt
 
 data class SeriesProgress(
@@ -121,7 +122,9 @@ fun calculateSeriesProgress(seriesBooks: List<BookInfo>): SeriesProgress {
     }
 
     val totalBooks = seriesBooks.size
-    val pageCounters = seriesBooks.mapNotNull { parsePageCounter(it.lastPosition?.posText) }
+    val pageCounters = seriesBooks.mapNotNull { book ->
+        parsePageCounter(book.lastPosition?.posText)?.let { if (book.readingStatus == BookInfo.ReadingStatus.DONE) it.copy(first = it.second) else it }
+    }
     if (pageCounters.size == totalBooks) {
         val totalReadPages = pageCounters.sumOf { it.first }
         val totalPages = pageCounters.sumOf { it.second }.coerceAtLeast(1)
@@ -131,7 +134,7 @@ fun calculateSeriesProgress(seriesBooks: List<BookInfo>): SeriesProgress {
         return SeriesProgress(percentHundredths, true)
     }
 
-    val fallbackPercentHundredths = (seriesBooks.sumOf { it.lastPosition?.percent ?: 0 }.toFloat() / totalBooks.toFloat())
+    val fallbackPercentHundredths = (seriesBooks.sumOf { ((it.readFraction ?: 0f) * 10000).roundToInt() }.toFloat() / totalBooks.toFloat())
         .roundToInt()
         .coerceIn(0, 10000)
     return SeriesProgress(fallbackPercentHundredths, false)

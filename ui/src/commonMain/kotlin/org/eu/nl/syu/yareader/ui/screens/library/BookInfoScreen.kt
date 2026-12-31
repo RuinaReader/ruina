@@ -380,7 +380,7 @@ fun BookInfoScreen(
                 ) {
                     FlatBook(
                         look = look,
-                        readFraction = currentReadingPercentHundredths() / 10000f,
+                        readFraction = if (statusOrdinal == BookInfo.ReadingStatus.DONE.ordinal) 1f else currentReadingPercentHundredths() / 10000f,
                         missing = rememberMissingMark(initialBookInfo.isGhostBook),
                         lock = rememberLockMark(initialBookInfo.isEncrypted),
                         modifier = Modifier

@@ -224,9 +224,9 @@ class BookPlaceNode(
     override fun onDetach() = BookPlaces.remove(this)
 }
 
-/** The part of a book that has been read, 0..1; null when it was never opened. */
+/** The part of a book that has been read, 0..1; null when it was never opened. A finished one stays read, wherever it is open. */
 val BookInfo.readFraction: Float?
-    get() = lastPosition?.percent?.let { (it / 10000f).coerceIn(0f, 1f) }
+    get() = if (readingStatus == BookInfo.ReadingStatus.DONE) 1f else lastPosition?.percent?.let { (it / 10000f).coerceIn(0f, 1f) }
 
 /**
  * A book lying with its cover up. The ribbon hangs further down the further it has been read.
