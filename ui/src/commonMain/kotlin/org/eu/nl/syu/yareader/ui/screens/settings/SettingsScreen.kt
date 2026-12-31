@@ -368,12 +368,24 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
     // What has no meaning in a window
     val ofPhones = listOf(
         Res.string.fullscreen_mode, Res.string.reader_fullscreen_allow_cutout_overlap, Res.string.screen_orientation, Res.string.leave_screen_on_for_up_to,
-        Res.string.action_on_startup, Res.string.interface_language, Res.string.toolbar_position, Res.string.night_mode, Res.string.double_tap_mode, Res.string.long_tap_mode,
+        Res.string.action_on_startup, Res.string.interface_language, Res.string.night_mode, Res.string.toolbar_position, Res.string.incognito_eye, Res.string.incognito_eye_always,
+        Res.string.double_tap_mode, Res.string.long_tap_mode,
         Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen, Res.string.selection_action,
         Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_single_tap, Res.string.touch_screen_actions_long_tap,
         Res.string.show_tap_zones_on_open, Res.string.tap_zones_keep_until_tapped, Res.string.debug_rescan_audiobooks
     ).map { stringResource(it) }
     val ofComputers = listOf(Res.string.interface_scale, Res.string.system_title_bar).map { stringResource(it) }
+    val incognito = stringResource(Res.string.incognito_mode)
+
+    val audiobookEntries = if (parts.rescanAudiobooks != null) {
+        listOf(
+            entry(stringResource(Res.string.audiobooks_enabled_title), stringResource(Res.string.audiobooks_enabled_summary), SettingsSubScreen.General, general),
+            entry(stringResource(Res.string.audio_skip_back), SettingsSubScreen.General, general),
+            entry(stringResource(Res.string.audio_skip_forward), SettingsSubScreen.General, general)
+        )
+    } else {
+        emptyList()
+    }
 
     return listOf(
         entry(general, SettingsSubScreen.General, general),
@@ -392,6 +404,9 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         ),
         entry(stringResource(Res.string.fullscreen_mode), SettingsSubScreen.General, general),
         entry(stringResource(Res.string.remember_library_filter), stringResource(Res.string.remember_library_filter_summary), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.remember_library_search_query), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.remember_library_last_tab), SettingsSubScreen.General, general),
+    ) + audiobookEntries + listOf(
         entry(stringResource(Res.string.reader_fullscreen_allow_cutout_overlap), stringResource(Res.string.reader_fullscreen_allow_cutout_overlap_summary), SettingsSubScreen.General, general),
         entry(stringResource(Res.string.screen_orientation), SettingsSubScreen.General, general),
         entry(stringResource(Res.string.pages_in_landscape), SettingsSubScreen.General, general),
@@ -401,13 +416,19 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
 
         entry(stringResource(Res.string.interface_theme), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.theme_color_palette), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.marbled_paper), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.theme_seed_color), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.app_icon), stringResource(Res.string.app_icon_summary), SettingsSubScreen.Icon, appearance),
+        entry(stringResource(Res.string.opening_animation), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.bookmark_width), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.interface_language), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.night_mode), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.toolbar_position), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.interface_scale), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(Res.string.system_title_bar), stringResource(Res.string.system_title_bar_summary), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.incognito_eye), SettingsSubScreen.Appearance, appearance, incognito),
+        entry(stringResource(Res.string.incognito_eye_always), stringResource(Res.string.incognito_eye_always_summary), SettingsSubScreen.Appearance, appearance, incognito),
+        entry(stringResource(Res.string.incognito_gray), stringResource(Res.string.incognito_gray_summary), SettingsSubScreen.Appearance, appearance, incognito),
 
         entry(stringResource(Res.string.generic_font_families), stringResource(Res.string.tap_to_customize), SettingsSubScreen.Rendering, rendering, renderingOptions),
         entry(stringResource(Res.string.view_mode), SettingsSubScreen.Rendering, rendering),
@@ -448,15 +469,18 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.tap_zones_keep_until_tapped), stringResource(Res.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
 
+        entry(stringResource(Res.string.program_logging_level), SettingsSubScreen.Debug, debug),
         entry(stringResource(if (hasMouse) Res.string.program_log_files else Res.string.enable_program_logging), SettingsSubScreen.Debug, debug),
         entry(stringResource(Res.string.program_log), stringResource(Res.string.program_log_hint), SettingsSubScreen.ProgramLog, debug),
         entry(stringResource(Res.string.pref_clear_cover_cache_title), stringResource(Res.string.pref_clear_cover_cache_summary), SettingsSubScreen.Debug, debug),
+        entry(stringResource(Res.string.pref_clear_overview_cache_title), stringResource(Res.string.pref_clear_overview_cache_summary), SettingsSubScreen.Debug, debug),
         entry(stringResource(Res.string.debug_rescan_audiobooks), stringResource(Res.string.debug_rescan_audiobooks_summary), SettingsSubScreen.Debug, debug),
 
         entry(deviceSync, stringResource(Res.string.device_sync_summary), SettingsSubScreen.DeviceSync, deviceSync),
         entry(stringResource(Res.string.device_sync_name), SettingsSubScreen.DeviceSync, deviceSync),
 
         entry(stringResource(Res.string.sync_dir), stringResource(Res.string.sync_dir_summary), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(Res.string.deleted_books), stringResource(Res.string.deleted_books_summary), SettingsSubScreen.BackupRestore, backupRestore),
         entry(stringResource(Res.string.backup_frequency), SettingsSubScreen.BackupRestore, backupRestore),
         entry(stringResource(Res.string.backup_count), SettingsSubScreen.BackupRestore, backupRestore),
         entry(stringResource(Res.string.export_reading_info), stringResource(Res.string.tap_to_export_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
