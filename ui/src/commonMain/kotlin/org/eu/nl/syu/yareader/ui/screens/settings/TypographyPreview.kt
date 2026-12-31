@@ -52,6 +52,7 @@ import org.eu.nl.syu.yareader.image.pictureAllocator
 import org.eu.nl.syu.yareader.image.toImageBitmap
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.settings.PropNames.Engine
+import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 
@@ -151,9 +152,10 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        val widthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(120)
+        val widthPx = with(density) { (maxWidth - 16.dp).roundToPx() }.coerceAtLeast(120)
         val fontSizePx = with(density) { 17.dp.roundToPx() }.coerceIn(14, 48)
-        val padPx = with(density) { 16.dp.roundToPx() }
+        // Quotes hang into this margin; the engine knows only some widths
+        val padPx = ReadingDefaults.nearestMargin(with(density) { 8.dp.roundToPx() })
         val dpi = (96f * density.density).roundToInt().coerceAtLeast(96)
 
         val currentDoc = doc
@@ -191,7 +193,7 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
                     bitmap = picture,
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.padding(vertical = 14.dp).fillMaxWidth().height(with(density) { picture.height.toDp() })
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp).fillMaxWidth().height(with(density) { picture.height.toDp() })
                 )
             }
         }
