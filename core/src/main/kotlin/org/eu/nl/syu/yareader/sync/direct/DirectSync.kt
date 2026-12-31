@@ -46,6 +46,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.sync.BookDelivery
 import org.eu.nl.syu.yareader.sync.BookState
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.sync.StateFiles
 import org.eu.nl.syu.yareader.sync.SyncJson
 import org.eu.nl.syu.yareader.sync.SyncStore
 import java.io.Closeable
@@ -110,6 +111,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private var memory: Memory? = null
+    private var hasValidMemoryFile = false
     private var files: ReceivedFiles? = null
     private var delivery: BookDelivery? = null
 
@@ -160,7 +162,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private var running: Job? = null
     private var stopping: Job? = null
     private val carrier = MutableStateFlow<Carrier?>(null)
-    private class LiveConnection(val pipe: SealedPipe, val isCaller: Boolean) : Closeable by pipe
+    private class LiveConnection(val pipe: SealedPipe, val isCaller: Boolean, val openedAtMs: Long) : Closeable by pipe
 
     private val connections = ConcurrentHashMap<String, LiveConnection>()
     private val found = ConcurrentHashMap<String, String>()
@@ -577,11 +579,11 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     }
 
     private suspend fun talk(platform: DirectPlatform, peer: Peer, pipe: SealedPipe, isCaller: Boolean, carrierKey: String) {
-        val live = LiveConnection(pipe, isCaller)
-        // Tie-break simultaneous calls identically on both devices so both don't close each other
-        val prefersNew = (isCaller && carrierKey < peer.key) || (!isCaller && carrierKey > peer.key)
+        val nowMs = System.nanoTime() / 1_000_000
+        val live = LiveConnection(pipe, isCaller, nowMs)
         val existing = connections.putIfAbsent(peer.id, live)
         if (existing != null) {
+            val prefersNew = shouldReplaceConnection(existing.isCaller, existing.openedAtMs, isCaller, carrierKey, peer.key, nowMs)
             if (!prefersNew) {
                 pipe.close()
                 return
@@ -661,13 +663,9 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private fun remember(platform: DirectPlatform): Memory {
         memory?.let { return it }
         val file = File(platform.folder, "direct.json")
-        val stored = try {
-            if (file.exists()) SyncJson.decodeFromString(Memory.serializer(), file.readText()) else null
-        } catch (e: Exception) {
-            log.error("cannot read which devices are connected", e)
-            null
-        }
-        val memory = stored ?: Memory()
+        val loaded = StateFiles.read(file, Memory.serializer(), "direct sync memory")
+        hasValidMemoryFile = loaded?.second == true
+        val memory = loaded?.first ?: Memory()
         // The key is only made when it is needed
         if (memory.isOn && memory.key == null) keep(memory) else show(memory)
         return this.memory!!
@@ -676,13 +674,8 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private fun keep(new: Memory) {
         val complete = if (new.isOn && new.key == null) new.copy(key = IrohCarrier.newKey().toHexString()) else new
         val file = File(checkNotNull(platform).folder, "direct.json")
-        file.parentFile?.mkdirs()
-        val part = File(file.path + ".tmp")
-        part.outputStream().use {
-            it.write(SyncJson.encodeToString(Memory.serializer(), complete).toByteArray())
-            it.fd.sync()
-        }
-        if (!part.renameTo(file)) throw IOException("cannot replace $file")
+        StateFiles.write(file, Memory.serializer(), complete, backupPrevious = hasValidMemoryFile)
+        hasValidMemoryFile = true
         show(complete)
     }
 
@@ -694,8 +687,21 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         }
     }
 
-    private companion object {
+    internal companion object {
         val log = SRLog.create("directsync")
+        const val TIE_BREAK_MS = 5_000L
+
+        /**
+         * Only tie-break when the existing connection was opened in the opposite direction within [TIE_BREAK_MS].
+         * Otherwise the new connection wins so a reconnecting device is never blocked by a dead pipe.
+         */
+        internal fun shouldReplaceConnection(
+            existingIsCaller: Boolean, existingOpenedAtMs: Long,
+            newIsCaller: Boolean, carrierKey: String, peerKey: String, nowMs: Long
+        ): Boolean {
+            if (existingIsCaller == newIsCaller || nowMs - existingOpenedAtMs >= TIE_BREAK_MS) return true
+            return (newIsCaller && carrierKey < peerKey) || (!newIsCaller && carrierKey > peerKey)
+        }
         const val PURPOSE = "sync/1"
         const val FOR_LETTERS = "letters/1"
 

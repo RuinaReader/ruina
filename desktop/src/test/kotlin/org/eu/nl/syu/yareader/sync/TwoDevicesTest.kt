@@ -364,20 +364,22 @@ class TwoDevicesTest {
 
     @Test
     fun threeDevicesWithTwoDifferentAboutEditsAskUser() {
-        write("Novel")
         val laptop = Device("laptop")
         try {
-            for (d in listOf(phone, computer, laptop)) d.lookForBooks()
+            laptop.lookForBooks()
             laptop.enable()
             await { laptop.sync.setName("Laptop") }
             await { laptop.sync.state.first { it.name == "Laptop" } }
+            laptop.exchange()
+            // Write Novel only after all three devices are already set up so no stale background run interferes
+            write("Novel")
+            for (d in listOf(phone, computer, laptop)) d.lookForBooks()
             phone.change("Novel") { title = "Novel (Phone)" }
             computer.change("Novel") { title = "Novel (Computer)" }
-            // laptop keeps original file title "Novel"
+            // laptop keeps original file title "Novel"; exchange in order so all 3 status files exist before round 2
             phone.exchange()
             computer.exchange()
             laptop.exchange()
-            // Re-exchange after all three status files exist
             phone.exchange()
             computer.exchange()
             laptop.exchange()
@@ -496,5 +498,111 @@ class TwoDevicesTest {
         computer.lookForBooks()
         computer.exchange()
         assertEquals(place(5000), computer.place("One"))
+    }
+
+    @Test
+    fun deletionConfirmedOnBReachesC() {
+        write("Three")
+        val laptop = Device("laptop")
+        try {
+            for (d in listOf(phone, computer, laptop)) d.lookForBooks()
+            laptop.enable()
+            await { laptop.sync.setName("Laptop") }
+            await { laptop.sync.state.first { it.name == "Laptop" } }
+            phone.exchange()
+            computer.exchange()
+            laptop.exchange()
+
+            // Phone removes "Two" (no reading data on computer), computer confirms removal
+            val two = phone.books().single { it.title == "Two" }
+            await {
+                phone.library.awaitRemoveMultipleBookInfo(listOf(two))
+                phone.sync.onBooksRemoved(listOf(two))
+            }
+            phone.storage.delete(two.fileInfo.address!!)
+            phone.exchange()
+            computer.lookForBooks()
+            computer.exchange()
+            assertFalse("computer removed Two", computer.books().any { it.title == "Two" })
+            val computerState = SyncJson.decodeFromString<DeviceState>(computer.status())
+            assertTrue("computer's status file must report Two as removed", computerState.books.values.any { it.removed.value })
+            // Remove phone's file so laptop learns the removal from computer (B -> C)
+            File(shared, "files/.yareader").listFiles()!!.first { phone.sync.state.value.name in it.readText() }.delete()
+            laptop.lookForBooks()
+            laptop.exchange()
+            assertFalse("deletion confirmed on B must reach C", laptop.books().any { it.title == "Two" })
+        } finally {
+            laptop.close()
+        }
+    }
+
+    @Test
+    fun openBookProgressIsSharedWhileOpenEvenWhenRecordsChange() {
+        val open = computer.book("One")
+        val hold = computer.sync.hold(open.fileInfo.address, isReader = true, bookId = open.id)
+        // Change records in the same run by adding a third book to computer's library
+        write("Three")
+        computer.lookForBooks()
+        // Update progress of the held (open) book in DB as the reader does
+        computer.read("One", 4000, at = 3_000_000)
+        computer.exchange()
+        val status = SyncJson.decodeFromString<DeviceState>(computer.status())
+        val fp = open.fileInfo.fingerprint!!
+        assertEquals("open book's new place must be in B's file while still open", place(4000), status.books[fp]?.position?.value?.startPos)
+        // Also verify a subsequent run still sees it consistently
+        computer.exchange()
+        assertEquals(place(4000), SyncJson.decodeFromString<DeviceState>(computer.status()).books[fp]?.position?.value?.startPos)
+        computer.sync.releaseWhenSaved(hold)
+    }
+
+    @Test
+    fun forcedSyncClearsPeerCacheEvenWithSameTimestampAndSize() {
+        phone.read("One", 2000, at = 1_000_000)
+        phone.exchange()
+        computer.exchange()
+        assertEquals(place(2000), computer.place("One"))
+
+        // Rewrite phone's status file with exact same length and mtime (simulating 2-second FAT resolution)
+        val phoneFile = File(shared, "files/.yareader").listFiles()!!.first { "\"name\":\"Phone\"" in it.readText() }
+        val origMtime = phoneFile.lastModified()
+        val oldText = phoneFile.readText()
+        val phoneState = SyncJson.decodeFromString<DeviceState>(oldText)
+        val fp = phone.book("One").fileInfo.fingerprint!!
+        val oldVer = phoneState.books[fp]!!.position.versions.values.single()
+        val updated = oldText
+            .replace(place(2000), place(7000))
+            .replace("\"percent\":2000", "\"percent\":7000")
+            .replace(oldVer.toString(), (oldVer + 1).toString())
+        assertEquals("same byte length to simulate identical stamp", oldText.toByteArray().size, updated.toByteArray().size)
+        phoneFile.writeText(updated)
+        phoneFile.setLastModified(origMtime)
+
+        // Forced "Sync now" (runAndWait) must bypass peerCache and read the new content
+        computer.exchange()
+        assertEquals(place(7000), computer.place("One"))
+    }
+
+    @Test
+    fun damagedMemoryFileRecoversIdentityFromBackup() {
+        val memFile = File(home, "computer/state/memory.json")
+        val originalId = computer.sync.state.value.id
+        // Trigger a second write so .bak exists
+        await { computer.sync.setName("Computer 2") }
+        await { computer.sync.state.first { it.name == "Computer 2" } }
+        computer.exchange()
+        assertTrue(File(memFile.path + ".bak").exists())
+
+        // Corrupt memory.json and open a fresh DeviceSync instance
+        memFile.writeText("{broken")
+        val freshSettings = JsonFileStore.open(File(home, "computer/settings.json"))
+        val freshSources = DecryptedSources(JsonFileStore.open(File(home, "computer/sources.json")))
+        val fresh = DeviceSync(DesktopSync(computer.library, computer.storage, freshSources, memFile, freshSettings) { shared })
+        try {
+            val recoveredId = await { fresh.ownId() }
+            assertEquals("must recover original device ID from backup", originalId, recoveredId)
+            assertEquals("{broken", File(memFile.path + ".damaged").readText())
+        } finally {
+            await { fresh.close() }
+        }
     }
 }
