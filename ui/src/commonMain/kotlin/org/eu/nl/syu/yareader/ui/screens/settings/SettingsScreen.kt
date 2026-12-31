@@ -890,10 +890,12 @@ private fun ControlsSettings(
                     title = stringResource(Res.string.touch_screen_actions_single_tap),
                     onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL)) }
                 )
-                ClickablePreference(
-                    title = stringResource(Res.string.touch_screen_actions_long_tap),
-                    onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG)) }
-                )
+                if (properties.getBool(PropNames.App.LONG_TAP_ACTIONS, false)) {
+                    ClickablePreference(
+                        title = stringResource(Res.string.touch_screen_actions_long_tap),
+                        onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG)) }
+                    )
+                }
                 SwitchPreference(
                     title = stringResource(Res.string.show_tap_zones_on_open),
                     checked = properties.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false),

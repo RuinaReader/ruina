@@ -190,7 +190,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
     val actionsMap = actionIds.zip(actionNames).toMap()
 
     val allowVolumeKeys = properties.getBool(PropNames.App.KEY_ACTIONS_ENABLE_VOLUME_KEYS, true)
-    val handleLongPress = properties.getBool(PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS, true)
+    val handleLongPress = properties.getBool(PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS, false)
 
     val hasPermanentMenuKey = ViewConfiguration.get(context).hasPermanentMenuKey()
     val hasHardwareKeyboard = when (configuration.keyboard) {
