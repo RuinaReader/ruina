@@ -92,7 +92,7 @@ private enum class Paper(val nameResId: StringResource, val color: Int, val ink:
     WHITE(Res.string.reader_paper_white, 0xFFFFFF, 0x161616),
     CREAM(Res.string.reader_paper_cream, 0xF8F1E1, 0x2A2319),
     SEPIA(Res.string.reader_paper_sepia, 0xEBDCC0, 0x3A2B1B),
-    GREY(Res.string.reader_paper_grey, 0x3B3C40, 0xDCDCDD),
+    GREY(Res.string.reader_paper_gray, 0x3B3C40, 0xDCDCDD),
     NIGHT(Res.string.reader_paper_night, 0x15171D, 0xC6C9D1),
     BLACK(Res.string.reader_paper_black, 0x000000, 0xB8B8B8)
 }

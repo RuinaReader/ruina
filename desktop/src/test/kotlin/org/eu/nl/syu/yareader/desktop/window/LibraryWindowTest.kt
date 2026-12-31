@@ -334,7 +334,7 @@ class LibraryWindowTest {
     fun wordsAreLookedUpWhereTheUserWantsIt() = use {
         chooseFolder()
         tap("Settings")
-        tap("Control")
+        tap("Controls")
         tap("Dictionary")
         tap("Try it")
         tap("Wiktionary")
@@ -353,7 +353,7 @@ class LibraryWindowTest {
         chooseFolder()
         program.logBook.keep(ProgramLog.Line(LocalTime.NOON, SRLog.WARN, "test", "something is odd"))
         tap("Settings")
-        tap("Debug")
+        tap("Troubleshooting")
         tap("Program log")
         await(hasText("12:00:00.000 test: something is odd"))
     }
