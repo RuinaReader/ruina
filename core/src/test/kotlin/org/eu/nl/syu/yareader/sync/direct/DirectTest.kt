@@ -436,4 +436,111 @@ class DirectTest {
         println("sealed and opened $rate MB/s")
         assertTrue("$rate MB/s", rate >= 5)
     }
+
+    @Test
+    fun spoofedHeaderVersionIsRejectedByReceivedFiles() {
+        val end = End(x)
+        val newer = state(y, 10)
+        end.files.take(SharedFile("$y.json", PeerTalk.hashOf(newer), newer.size, 10, 100), newer)
+        val older = state(y, 2)
+        try {
+            end.files.take(SharedFile("$y.json", PeerTalk.hashOf(older), older.size, 999, 9999), older)
+            fail("spoofed header accepted")
+        } catch (_: IOException) {
+        }
+        assertEquals(10L, end.revision(y))
+    }
+
+    @Test
+    fun forgottenDeviceCanBeUnforgottenOnRePair() {
+        val end = End(x)
+        val data = state(y, 5)
+        val file = SharedFile("$y.json", PeerTalk.hashOf(data), data.size, 5, 50)
+        end.files.take(file, data)
+        end.files.forget(y)
+        end.files.store.delete("$y.json")
+        assertFalse(end.files.isWanted(file))
+        end.files.unforget(y)
+        assertTrue(end.files.isWanted(file))
+    }
+
+    @Test
+    fun unsolicitedFileIsRejectedWithoutAllocatingPayload() = test {
+        val one = End(x)
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        val talking = launch {
+            try {
+                PeerTalk(b, one.files, onReceived = {}).run(one.changes)
+                fail("expected IOException for unsolicited FILE")
+            } catch (_: IOException) {
+            }
+        }
+        val fake = SharedFile("$y.json", "0".repeat(64), 60 * 1024 * 1024, 9, 90)
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), fake).toByteArray())
+        talking.join()
+        assertTrue(one.names().isEmpty())
+    }
+
+    @Test
+    fun pairingRejectsInvalidMeetingPointAndSameId() = test {
+        for (bad in listOf(a.copy(meetingPoint = "http://127.0.0.1:8080/"), a.copy(meetingPoint = "https://" + "a".repeat(300)), a.copy(id = b.id))) {
+            val (one, two) = Line.pair()
+            coroutineScope {
+                val asking = launch { runCatching { Pairing.ask(one, code, bad) {} } }
+                try {
+                    Pairing.answer(two, code.secret, b) { _, _ -> true }
+                    fail("should have rejected $bad")
+                } catch (_: IOException) {
+                }
+                two.close()
+                asking.join()
+            }
+        }
+    }
+
+    @Test
+    fun fourDevicesConvergeTransitively() = test {
+        val w = "d".repeat(16)
+        val one = End(x)
+        val two = End(y)
+        val three = End(z)
+        val four = End(w)
+        one.files.store.write("$x.json", state(x, 7))
+        connected(one, two) { until("2 has 1") { "$x.json" in two.names() } }
+        connected(two, three) { until("3 has 1") { "$x.json" in three.names() } }
+        connected(three, four) { until("4 has 1") { "$x.json" in four.names() } }
+        assertEquals(7L, four.revision(x))
+    }
+
+    @Test
+    fun secondHaveDoesNotDropInFlightFiles() = test {
+        val one = End(x)
+        val two = End(y)
+        val dataZ = state(z, 2)
+        val dataW = state("d".repeat(16), 3)
+        val w = "d".repeat(16)
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        val talking = launch {
+            try {
+                PeerTalk(b, two.files, onReceived = {}).run(two.changes)
+            } catch (_: IOException) {
+            }
+        }
+        val fZ = SharedFile("$z.json", PeerTalk.hashOf(dataZ), dataZ.size, 2, 20)
+        val fW = SharedFile("$w.json", PeerTalk.hashOf(dataW), dataW.size, 3, 30)
+        // First HAVE announces z; wait for WANT, send second HAVE announcing w BEFORE sending FILE z
+        a.send(byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(fZ)).toByteArray())
+        a.receive() // WANT [z]
+        a.send(byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(fW)).toByteArray())
+        a.receive() // WANT [w]
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), fZ).toByteArray())
+        a.send(dataZ)
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), fW).toByteArray())
+        a.send(dataW)
+        until("both files accepted") { "$z.json" in two.names() && "$w.json" in two.names() }
+        a.close()
+        talking.join()
+    }
 }

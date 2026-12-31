@@ -52,6 +52,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Exchanges the status files and the books with the user's other devices, without another app in between. It only carries
@@ -100,7 +101,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private data class Memory(val isOn: Boolean = false, val key: String? = null, val onlyNearby: Boolean = false, val peers: List<Peer> = emptyList())
 
     private class Offer(val secret: ByteArray, val until: Long) {
-        var attempts = 0
+        val attempts = AtomicInteger(0)
         val answer = CompletableDeferred<Boolean>()
     }
 
@@ -159,7 +160,9 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private var running: Job? = null
     private var stopping: Job? = null
     private val carrier = MutableStateFlow<Carrier?>(null)
-    private val connections = ConcurrentHashMap<String, Closeable>()
+    private class LiveConnection(val pipe: SealedPipe, val isCaller: Boolean) : Closeable by pipe
+
+    private val connections = ConcurrentHashMap<String, LiveConnection>()
     private val found = ConcurrentHashMap<String, String>()
 
     /** Which version of this device's own file the others have, while they are connected. */
@@ -232,10 +235,19 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         val delivery = delivery ?: openDelivery(platform)
         val before = delivery.shelf
         delivery.shelf = shelf
-        if (before == null || before.files != shelf.files || before.states.mapValues { it.value.wishes() } != shelf.states.mapValues { it.value.wishes() }) bookChanges.tryEmit(Unit)
+        if (before == null || before.files != shelf.files || !wishesEqual(before.states, shelf.states)) bookChanges.tryEmit(Unit)
     }
 
-    private fun BookState.wishes() = Triple(removed, chosen, deleteFrom)
+    private fun wishesEqual(a: Map<String, BookState>, b: Map<String, BookState>): Boolean {
+        if (a === b) return true
+        if (a.size != b.size) return false
+        for ((key, stateA) in a) {
+            val stateB = b[key] ?: return false
+            if (stateA === stateB) continue
+            if (stateA.removed != stateB.removed || stateA.chosen != stateB.chosen || stateA.deleteFrom != stateB.deleteFrom) return false
+        }
+        return true
+    }
 
     /** The user has decided anew which books shall go to other devices, or when. */
     fun onBookModeChanged() {
@@ -296,7 +308,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
             place = IrohCarrier.open(letters.place, memory?.onlyNearby == true)
             val address = place.address
             address.nearby.firstNotNullOfOrNull { it.substringAfterLast(':').toIntOrNull() }?.let { port -> nearby = platform.lookNearby(address.key, port) { _, _ -> } }
-            repeat(MAX_ATTEMPTS) {
+            repeat(MAX_HANDOVER_ATTEMPTS) {
                 val pipe = place.accept() ?: return
                 try {
                     pipe.use {
@@ -407,6 +419,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     }
 
     private suspend fun welcome(peer: Peer) {
+        files?.unforget(peer.id)
         mutex.withLock {
             val memory = memory ?: return
             keep(memory.copy(peers = memory.peers.filter { it.id != peer.id && it.key != peer.key } + peer))
@@ -512,7 +525,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
                     pause = 0
                     pipe.use {
                         pipe.write(byteArrayOf(FOR_FILES))
-                        talk(platform, peer, SealedPipe.open(pipe, peer.secret.hexToByteArray(), PURPOSE, isCaller = true))
+                        talk(platform, peer, SealedPipe.open(pipe, peer.secret.hexToByteArray(), PURPOSE, isCaller = true), isCaller = true, carrierKey = carrier.address.key)
                     }
                 } catch (e: IOException) {
                     log.debug("${peer.name}: ${e.message?.take(160)}")
@@ -532,7 +545,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
             if (purpose == FOR_MEETING) return@use receiveNewDevice(carrier, pipe)
             val peer = memory?.peers?.firstOrNull { it.key == pipe.remoteKey }
             if (purpose != FOR_FILES || peer == null) return@use log.info("a device that isn't known was sent away")
-            talk(platform, peer, withTimeout(ANSWER_MS) { SealedPipe.open(pipe, peer.secret.hexToByteArray(), PURPOSE, isCaller = false) })
+            talk(platform, peer, withTimeout(ANSWER_MS) { SealedPipe.open(pipe, peer.secret.hexToByteArray(), PURPOSE, isCaller = false) }, isCaller = false, carrierKey = carrier.address.key)
         } catch (e: IOException) {
             log.debug("a connection has ended: ${e.message?.take(160)}")
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
@@ -541,7 +554,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     }
 
     private suspend fun receiveNewDevice(carrier: Carrier, pipe: Pipe) {
-        val offer = offer?.takeIf { System.currentTimeMillis() < it.until && it.attempts++ < MAX_ATTEMPTS } ?: return
+        val offer = offer?.takeIf { System.currentTimeMillis() < it.until && it.attempts.incrementAndGet() <= MAX_HANDOVER_ATTEMPTS } ?: return
         val peer = Pairing.answer(pipe, offer.secret, introduction(carrier)) { device, digits ->
             // Whoever comes this far knows the secret. It is used up now, whatever the answer will be
             if (use(offer)) {
@@ -563,8 +576,22 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         true
     }
 
-    private suspend fun talk(platform: DirectPlatform, peer: Peer, pipe: SealedPipe) {
-        connections.put(peer.id, pipe)?.close()
+    private suspend fun talk(platform: DirectPlatform, peer: Peer, pipe: SealedPipe, isCaller: Boolean, carrierKey: String) {
+        val live = LiveConnection(pipe, isCaller)
+        // Tie-break simultaneous calls identically on both devices so both don't close each other
+        val prefersNew = (isCaller && carrierKey < peer.key) || (!isCaller && carrierKey > peer.key)
+        val existing = connections.putIfAbsent(peer.id, live)
+        if (existing != null) {
+            if (!prefersNew) {
+                pipe.close()
+                return
+            }
+            if (!connections.replace(peer.id, existing, live)) {
+                pipe.close()
+                return
+            }
+            existing.close()
+        }
         try {
             coroutineScope {
                 val watch = launch {
@@ -592,7 +619,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
                 watch.cancel()
             }
         } finally {
-            if (connections.remove(peer.id, pipe)) {
+            if (connections.remove(peer.id, live)) {
                 reached.remove(peer.id)
                 setLink(peer.id, Link.Away)
             }
@@ -676,7 +703,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         const val FOR_MEETING: Byte = 'M'.code.toByte()
         const val FOR_FILES: Byte = 'F'.code.toByte()
         const val CODE_LASTS_MS = 10 * 60_000L
-        const val MAX_ATTEMPTS = 20
+        const val MAX_HANDOVER_ATTEMPTS = 200
         const val LETTERS_MS = 45_000L
         const val LETTERS_ATTEMPT_MS = 10_000L
         const val STAY_MS = 3 * 60_000L

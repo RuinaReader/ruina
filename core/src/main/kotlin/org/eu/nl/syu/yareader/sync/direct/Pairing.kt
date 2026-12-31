@@ -55,6 +55,7 @@ object Pairing {
 
     private const val PURPOSE = "pair/1"
     private const val MAX_NAME = 40
+    private const val MAX_MEETING_POINT = 256
     private val ID = Regex("[0-9a-f]{8,64}")
     private val SECRET = Regex("[0-9a-f]{64}")
 
@@ -73,7 +74,7 @@ object Pairing {
         val welcome = read(sealed, Welcome.serializer())
         val device = welcome.device
         if (!welcome.isAccepted || device == null || welcome.secret == null) return null
-        return peer(device, sealed.remoteKey, welcome.secret)
+        return peer(device, sealed.remoteKey, welcome.secret, me.id)
     }
 
     /**
@@ -85,19 +86,23 @@ object Pairing {
         val sealed = SealedPipe.open(pipe, secret, PURPOSE, isCaller = false)
         val device = read(sealed, Introduction.serializer())
         val own = random(SealedPipe.SECRET_SIZE).toHexString()
-        val peer = peer(device, sealed.remoteKey, own)
+        val peer = peer(device, sealed.remoteKey, own, me.id)
         val isAccepted = decide(device.copy(name = peer.name), sealed.digits)
         val welcome = if (isAccepted) Welcome(true, me, own) else Welcome(false)
         sealed.send(SyncJson.encodeToString(Welcome.serializer(), welcome).toByteArray())
         return peer.takeIf { isAccepted }
     }
 
-    private fun peer(device: Introduction, remoteKey: String, secret: String): Peer {
+    private fun peer(device: Introduction, remoteKey: String, secret: String, ownId: String): Peer {
         if (!SECRET.matches(secret)) throw IOException("a device without a proper secret")
         if (device.key != remoteKey) throw IOException("a device with the key of another one")
         if (!ID.matches(device.id)) throw IOException("a device without a proper id")
+        if (device.id == ownId) throw IOException("a device with the same id as this one")
+        val meetingPoint = device.meetingPoint?.takeIf { it.isNotEmpty() }
+        if (meetingPoint != null && (meetingPoint.length > MAX_MEETING_POINT || !meetingPoint.startsWith("https://") || meetingPoint.any { it.isISOControl() || it.isWhitespace() }))
+            throw IOException("a device with an invalid meeting point")
         val name = device.name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { "?" }
-        return Peer(device.id, name, device.key, secret, device.meetingPoint, since = System.currentTimeMillis())
+        return Peer(device.id, name, device.key, secret, meetingPoint, since = System.currentTimeMillis())
     }
 
     private suspend fun <T> read(pipe: SealedPipe, serializer: kotlinx.serialization.KSerializer<T>): T = try {
