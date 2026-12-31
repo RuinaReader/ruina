@@ -762,8 +762,8 @@
     <string name="incognito_eye_everywhere">Everywhere</string>
     <string name="incognito_eye_always">Also show the eye when incognito is off</string>
     <string name="incognito_eye_always_summary">Then you can turn it on with a tap, too</string>
-    <string name="incognito_gray">Gray paper</string>
-    <string name="incognito_gray_summary">Marbled paper loses its colors in incognito mode</string>
+    <string name="incognito_gray">Gray paper and banner</string>
+    <string name="incognito_gray_summary">They lose their colors in incognito mode</string>
     <string name="interface_scale">Size of the interface</string>
     <string name="system_title_bar">System title bar</string>
     <string name="system_title_bar_summary">A bar above the window, as other programs have it. Changes the next time you open Ruina.</string>
