@@ -161,7 +161,9 @@ class DesktopReader(
                 opening.playBook(
                     TappedBook(
                         look, shown?.second, paperColor, inkColor, title = book.title?.ifBlank { null } ?: book.fileInfo.fileName.orEmpty(),
-                        note = if (book.lastPosition == null) textOf(Res.string.book_opening_first_time) else ""
+                        note = if (book.lastPosition == null) textOf(Res.string.book_opening_first_time) else "",
+                        read = (book.lastPosition?.percent ?: 0) / 10000f,
+                        settings = settings
                     )
                 )
             )

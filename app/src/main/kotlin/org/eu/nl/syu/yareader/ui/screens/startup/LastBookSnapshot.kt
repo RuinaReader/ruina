@@ -53,7 +53,9 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.eu.nl.syu.yareader.reader.areTwoPagesShown
 import org.eu.nl.syu.yareader.reader.quoteFrom
+import org.eu.nl.syu.yareader.settings.SRProperties
 
 /**
  * What the book looked like when it was closed: its cover and a picture of the page that was
@@ -75,6 +77,10 @@ internal class LastBookSnapshot private constructor(
     override val origin: Rect? = null
     override val isLaunch = true
     val quote: String = facts.optString(QUOTE)
+
+    /** To know whether it has two pages; to be set before it opens. */
+    var settings: SRProperties? = null
+    override fun showsTwoPages(screenWidth: Int, screenHeight: Int) = settings?.let { areTwoPagesShown(it, screenWidth, screenHeight) } ?: false
 
     @WorkerThread
     override fun loadCover(): ImageBitmap? = if (facts.optString(COVER_OF) == path) decode(COVER_FILE)?.asImageBitmap() else null

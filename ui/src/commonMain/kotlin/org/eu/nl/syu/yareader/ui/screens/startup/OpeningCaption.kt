@@ -74,7 +74,8 @@ internal class OpeningCaption(private val book: ClosedBook, private val subject:
      * @param loaded 0..1
      */
     fun draw(canvas: Canvas, waited: Float, loaded: Float, bookBottom: Float, alpha: Float) {
-        val visible = progress(waited, 200f, 400f) * alpha
+        // Most books are there before anybody could read this
+        val visible = progress(waited, 450f, 350f) * alpha
         if (visible <= 0f) return
         if (loaded > known) {
             known = loaded

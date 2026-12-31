@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import org.eu.nl.syu.yareader.image.drawMesh
 
@@ -40,7 +41,7 @@ internal class LeafMesh {
     private val vertices = FloatArray(POINTS * 2)
     private val shades = IntArray(POINTS)
 
-    /** How far the free edge is from the spine on screen, in the last leaf drawn: for its shadow. */
+    /** How far the free edge is from the spine on screen, in the last leaf that was placed: for its shadow. */
     var edgeX = 0f
         private set
 
@@ -50,6 +51,7 @@ internal class LeafMesh {
      * @param lag how much the free edge stays behind, in radians. 0 for a stiff cover.
      * @param twist how much the top corner is ahead of the bottom one, in radians.
      * @param eye distance of the viewer, in pixels.
+     * @param bend how much it rises out of the fold while it lies there, 0 for something flat.
      */
     fun draw(
         canvas: Canvas,
@@ -62,11 +64,19 @@ internal class LeafMesh {
         eye: Float,
         viewX: Float,
         viewY: Float,
-        paint: Paint
+        paint: Paint,
+        bend: Float = 0f
     ) {
+        place(page, turn, lag, twist, eye, viewX, viewY, bend)
+        draw(canvas, front, back, paint)
+    }
+
+    /** Works out where it is, and [edgeX]: what lies below it has to be drawn first, with its shadow. */
+    fun place(page: Rect, turn: Float, lag: Float, twist: Float, eye: Float, viewX: Float, viewY: Float, bend: Float) {
         val base = turn.coerceIn(0f, 1f) * PI.toFloat()
         val lift = sin(base)
         val strip = page.width / COLUMNS
+        val lying = bend * cos(base)
         for (row in 0..ROWS) {
             val v = row / ROWS.toFloat()
             val y = page.top + page.height * v
@@ -75,7 +85,7 @@ internal class LeafMesh {
             var z = 0f
             for (column in 0..COLUMNS) {
                 val u = column / COLUMNS.toFloat()
-                val angle = (rowBase + lag * lift * (.35f - u)).coerceIn(0f, PI.toFloat())
+                val angle = (rowBase + lag * lift * (.35f - u)).coerceIn(0f, PI.toFloat()) + lying * RISE[column]
                 if (column > 0) {
                     x += cos(angle) * strip
                     z += sin(angle) * strip
@@ -88,6 +98,10 @@ internal class LeafMesh {
             }
         }
         edgeX = xs[(ROWS / 2) * (COLUMNS + 1) + COLUMNS]
+    }
+
+    /** Draws it where it was placed. */
+    fun draw(canvas: Canvas, front: ImageBitmap, back: ImageBitmap, paint: Paint) {
         // Up to this strip the front is visible, after it the back.
         var fold = 0
         while (fold < COLUMNS && angles[fold + 1] < HALF_PI) fold++
@@ -118,5 +132,8 @@ internal class LeafMesh {
         const val ROWS = 4
         const val POINTS = (COLUMNS + 1) * (ROWS + 1)
         const val HALF_PI = (PI / 2).toFloat()
+
+        /** The slope of a page in an open book: steep at the fold, and falling a little towards its edge. */
+        val RISE = FloatArray(COLUMNS + 1) { (it / COLUMNS.toFloat()).let { u -> 1.1f * exp(-u / .1f) - .15f * u } }
     }
 }
