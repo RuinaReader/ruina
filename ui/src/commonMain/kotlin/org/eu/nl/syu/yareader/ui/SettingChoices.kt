@@ -31,13 +31,12 @@ object SettingChoices {
     val libraryItemTap = listOf("0" to Res.string.action_open_book, "1" to Res.string.title_dialog_bookinfo)
     val longTap = listOf("0" to Res.string.disabled, "1" to Res.string.select_text, "2" to Res.string.run_action)
     val pageAnimation = listOf("0" to Res.string.none, "2" to Res.string.horizontal_shift, "3" to Res.string.vertical_shift, "1" to Res.string.pseudo_page_flip)
-    val screenLock = listOf("0" to Res.string.as_in_the_system, "1" to Res.string._1_min, "2" to Res.string._2_min, "3" to Res.string._3_min, "4" to Res.string._4_min, "5" to Res.string._5_min)
+    val screenLock = listOf("0" to Res.string.keep_screen_system, "2" to Res.string.keep_screen_2_min, "5" to Res.string.keep_screen_5_min, "-1" to Res.string.keep_screen_always)
     val bookmarkHighlight = listOf("0" to Res.string.none, "1" to Res.string.highlighting, "2" to Res.string.underline)
-    val toolbarPosition = listOf("0" to Res.string.disabled, "1" to Res.string.top, "2" to Res.string.bottom)
     val viewMode = listOf("1" to Res.string.mode_by_page, "0" to Res.string.mode_scroll)
-    val fontHinting = listOf("0" to Res.string.disabled, "1" to Res.string.bytecode, "2" to Res.string.auto_hinting, "3" to Res.string.auto_hinting_even)
+    val fontHinting = listOf("0" to Res.string.hinting_off, "1" to Res.string.hinting_font, "2" to Res.string.hinting_sharp, "3" to Res.string.hinting_even)
     // 0 is for engines without HarfBuzz: letters can't be placed between pixels with it
-    val textShaping = listOf("1" to Res.string.fast_rendering, "2" to Res.string.full_features)
+    val textShaping = listOf("1" to Res.string.shaping_basic, "2" to Res.string.shaping_full)
 }
 
 /** The names by the values. */

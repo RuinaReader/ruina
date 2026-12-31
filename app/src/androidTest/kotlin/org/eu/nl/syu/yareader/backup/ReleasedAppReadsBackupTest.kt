@@ -51,7 +51,7 @@ class ReleasedAppReadsBackupTest {
             setBookmarks(listOf(Bookmark().apply { type = Bookmark.TYPE_LAST_POSITION; startPos = "/x"; percent = 77; readingTime = 5_000_000_000 }))
         }
         val settings = BackupSettings(
-            mapOf(PropNames.App.NIGHT_MODE to "1", PropNames.Engine.PROP_FONT_SIZE to "40", "a.set" to setOf("x", "y")),
+            mapOf(PropNames.App.FULLSCREEN to "1", PropNames.Engine.PROP_FONT_SIZE to "40", "a.set" to setOf("x", "y")),
             mapOf(PropNames.Engine.PROP_FONT_SIZE to 13.3f)
         )
         val contents = BackupContents(listOf(book), listOf(ReadingHistoryEntry("abc", 7, 8)), settings, listOf(SeriesIconEntry("S", 1, picture = "AAEC")))
@@ -71,7 +71,7 @@ class ReleasedAppReadsBackupTest {
         assertEquals(5_000_000_000, mark.optLong("readingTime"))
         assertEquals(8L, root.optJSONArray("sessions")!!.getJSONObject(0).optLong("duration"))
         val values = root.optJSONObject("settings")!!
-        assertEquals("1", values.get(PropNames.App.NIGHT_MODE))
+        assertEquals("1", values.get(PropNames.App.FULLSCREEN))
         assertEquals("40", values.get(PropNames.Engine.PROP_FONT_SIZE))
         assertEquals(2, values.getJSONArray("a.set").length())
     }

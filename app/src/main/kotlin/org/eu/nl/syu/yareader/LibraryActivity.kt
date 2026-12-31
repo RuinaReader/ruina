@@ -245,6 +245,7 @@ open class LibraryActivity : AppCompatActivity() {
     // All reader views created by this activity: their documents are freed together with it
     private val mReaderViews = ArrayList<ReaderView>()
     private var mRouteReaderView: ReaderView? = null
+    private var mKeepScreenOnJob: Job? = null
     private var mRouteReaderLoadedPath by mutableStateOf<String?>(null)
     private var mRouteReaderRestoreStartPos: String? = null
     private var mFallbackReaderSessionId: String? = null
@@ -961,6 +962,7 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderView?.let { readerView ->
             mSettingsManager?.properties?.let { readerView.updateSettings(it) }
             readerView.onUiThemeOrLanguageChanged()
+            resetKeepScreenOn()
         }
         applyWindowInsets()
         libraryViewModel.requestLibraryRefresh()
@@ -1318,6 +1320,7 @@ open class LibraryActivity : AppCompatActivity() {
             readerView.updateSettings(props)
             readerDevice.brightness = props.getInt(PropNames.App.SCREEN_BACKLIGHT, -1)
         }
+        resetKeepScreenOn()
 
         applyWindowInsets()
         loadReaderRouteDocumentWhenMeasured(readerView, route)
@@ -1466,6 +1469,7 @@ open class LibraryActivity : AppCompatActivity() {
         mReaderRouteState.value = null
         readerViewModel.resetPanelTokens()
         readerDevice.brightness = -1
+        stopKeepScreenOn()
         applyWindowInsets()
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostDisposed")
     }
@@ -1641,6 +1645,48 @@ open class LibraryActivity : AppCompatActivity() {
                     readerDevice.brightness = Utils.parseInt(value, -1)
                 }
             }
+
+            PropNames.App.SCREEN_BACKLIGHT_LOCK -> {
+                if (mRouteReaderView != null) {
+                    resetKeepScreenOn()
+                }
+            }
+        }
+    }
+
+    private fun resetKeepScreenOn() {
+        mKeepScreenOnJob?.cancel()
+        mKeepScreenOnJob = null
+        if (mRouteReaderView == null) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            return
+        }
+        val timeout = AndroidUtils.keepScreenOnTimeoutMs(
+            mSettingsManager?.properties?.getProperty(PropNames.App.SCREEN_BACKLIGHT_LOCK)
+        )
+        when (timeout) {
+            null -> window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            Long.MAX_VALUE -> window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else -> {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                mKeepScreenOnJob = lifecycleScope.launch {
+                    delay(timeout)
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+    }
+
+    private fun stopKeepScreenOn() {
+        mKeepScreenOnJob?.cancel()
+        mKeepScreenOnJob = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (mRouteReaderView != null) {
+            resetKeepScreenOn()
         }
     }
 
@@ -2152,6 +2198,7 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        stopKeepScreenOn()
         if (mReaderNavController?.currentDestination?.hasRoute<ReaderRoute>() == true) rememberLastPage()
         super.onPause()
     }

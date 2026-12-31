@@ -56,7 +56,6 @@ object SettingsPrefs {
     const val PREF_KEY_THEME = "app.ui.theme"
     const val PREF_KEY_LANG = "app.locale.name"
     const val PREF_KEY_FULLSCREEN = "app.fullscreen"
-    const val PREF_KEY_TOOLBAR_POS = "app.toolbar.location"
     const val PREF_KEY_SCREEN_ORIENTATION = "app.screen.orientation"
     const val PREF_KEY_LANDSCAPE_PAGES = "app.engine.landscape.pages"
     const val PREF_KEY_GFF = "app.generic.font.families"
@@ -173,7 +172,6 @@ object SettingsPrefs {
             "pref_theme" to PREF_KEY_THEME,
             "pref_language" to PREF_KEY_LANG,
             "pref_fullscreen" to PREF_KEY_FULLSCREEN,
-            "pref_toolbar_position" to PREF_KEY_TOOLBAR_POS,
             "pref_screen_orientation" to PREF_KEY_SCREEN_ORIENTATION,
             "pref_landscape_pages" to PREF_KEY_LANDSCAPE_PAGES,
             "generic_font_families" to PREF_KEY_GFF,

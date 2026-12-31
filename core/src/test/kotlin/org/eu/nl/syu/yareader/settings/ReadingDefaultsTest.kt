@@ -66,4 +66,14 @@ class ReadingDefaultsTest {
         ReadingDefaults.updateShaping(saved)
         assertNull(saved.getString(shaping))
     }
+
+    @Test
+    fun newScreensDefaultToFullShaping() {
+        val screen = object : ScreenUnits {
+            override val smallestWidthDp = 400
+            override fun dpToPx(dp: Int) = dp * 2f
+            override fun spToPx(sp: Float) = sp * 2f
+        }
+        assertEquals("2", ReadingDefaults.forScreen(screen)[shaping])
+    }
 }

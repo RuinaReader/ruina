@@ -150,7 +150,7 @@ class LibraryBackupTest {
         add("Never opened")
         val id = book("One").id!!
         await { library.awaitSaveReadingSession(ReadingSession(bookId = id, startTime = 1000, duration = 500)) }
-        place.settings.change(PropNames.App.NIGHT_MODE to "1", PropNames.App.SYNC_DIR to "here", PropNames.Engine.PROP_FONT_SIZE to "50")
+        place.settings.change(PropNames.App.FULLSCREEN to "1", PropNames.App.SYNC_DIR to "here", PropNames.Engine.PROP_FONT_SIZE to "50")
         val file = make()
         assertEquals(listOf("One"), file.books.map { it.title })
 
@@ -161,7 +161,7 @@ class LibraryBackupTest {
         assertEquals("/p.4200", book.lastPosition?.startPos)
         assertEquals("Numbers", book.series)
         assertEquals(500L, await { library.awaitGlobalReadingHistory() }.single { it.bookId == book.id }.duration)
-        assertEquals("1", place.settings.getString(PropNames.App.NIGHT_MODE))
+        assertEquals("1", place.settings.getString(PropNames.App.FULLSCREEN))
         assertEquals("50", place.settings.getString(PropNames.Engine.PROP_FONT_SIZE))
         assertEquals("there", place.settings.getString(PropNames.App.SYNC_DIR))
 
@@ -238,8 +238,8 @@ class LibraryBackupTest {
 
     @Test
     fun aFailedRestoreChangesNoSettings() {
-        val file = BackupContents(listOf(BookInfo().apply { title = "no fingerprint" }), settings = BackupSettings(mapOf(PropNames.App.NIGHT_MODE to "1"), emptyMap()))
+        val file = BackupContents(listOf(BookInfo().apply { title = "no fingerprint" }), settings = BackupSettings(mapOf(PropNames.App.FULLSCREEN to "1"), emptyMap()))
         assertFalse(await { backup.restore(file, mergeMode = true) })
-        assertNull(place.settings.getString(PropNames.App.NIGHT_MODE))
+        assertNull(place.settings.getString(PropNames.App.FULLSCREEN))
     }
 }

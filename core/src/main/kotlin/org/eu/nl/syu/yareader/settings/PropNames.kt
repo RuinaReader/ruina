@@ -41,9 +41,6 @@ object PropNames {
         // Allow reader content to overlap display cutout area in fullscreen mode
         const val READER_FULLSCREEN_CUTOUT_OVERLAP = "app.reader.fullscreen.cutout.overlap"
 
-        // Toolbar location
-        const val TOOLBAR_LOCATION = "app.toolbar.location"
-
         // page orientation, possible values in SettingsManager.ScreenOrientation (use ordinal property)
         const val SCREEN_ORIENTATION = "app.screen.orientation"
 
@@ -128,9 +125,6 @@ object PropNames {
         const val DICTIONARY_ADDRESS = "app.dictionary.address"
         const val DICTIONARY_COMMAND = "app.dictionary.command"
 
-        // Single selection action
-        const val SELECTION_ACTION = "app.selection.action"
-
         // Multi Selection action
         const val MULTI_SELECTION_ACTION = "app.multiselection.action"
 
@@ -139,8 +133,6 @@ object PropNames {
 
         // Page background image (texture) Id
         const val BACKGROUND_IMAGE = "background.image.filename"
-
-        const val NIGHT_MODE = "app.night.mode"
 
         // E-Ink screen update mode
         const val EINK_SCREEN_UPDATE_MODE = "app.screen.eink.update.mode"
@@ -307,22 +299,10 @@ object PropNames {
         // See Document.PROP_PER_DOC_EMBEDDED_FONTS
         const val PROP_DOC_EMBEDDED_FONTS_DEF = "app.crengine.def.value.doc.embedded.fonts"
 
-        // available options for SELECTION_ACTION setting
-        const val SELECTION_ACTION_TOOLBAR = 0
-        const val SELECTION_ACTION_COPY = 1
-        const val SELECTION_ACTION_DICTIONARY = 2
-        const val SELECTION_ACTION_BOOKMARK = 3
-        const val SELECTION_ACTION_FIND = 4
-
         // available options for SECONDARY_TAP_ACTION_TYPE setting
         const val TAP_ACTION_TYPE_LONGPRESS = 0
         const val TAP_ACTION_TYPE_DOUBLE = 1
         const val TAP_ACTION_TYPE_SHORT = 2
-
-        // available options for TOOLBAR_LOCATION setting
-        const val TOOLBAR_LOCATION_NONE = 0
-        const val TOOLBAR_LOCATION_TOP = 1
-        const val TOOLBAR_LOCATION_BOTTOM = 2
 
         // available options for STARTUP_ACTION
         const val STARTUP_ACTION_LAST_BOOK = 0

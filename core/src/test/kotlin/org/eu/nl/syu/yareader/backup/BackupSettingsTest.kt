@@ -43,7 +43,7 @@ class BackupSettingsTest {
     private val computer = Device(1f, isPhone = false, "Literata")
 
     private val onPhone = MemoryStore(
-        Engine.PROP_FONT_SIZE to "47", Engine.PROP_PAGE_MARGIN_LEFT to "50", App.NIGHT_MODE to "1", App.THEME_COLOR to "DYNAMIC",
+        Engine.PROP_FONT_SIZE to "47", Engine.PROP_PAGE_MARGIN_LEFT to "50", App.FULLSCREEN to "1", App.THEME_COLOR to "DYNAMIC",
         Engine.PROP_FONT_FACE to "Mine", Engine.PROP_FALLBACK_FONT_FACES to "Mine; Literata", "app.key.action.press.92" to "PAGE_UP",
         App.SYNC_DIR to "content://folder", App.ONBOARDING_COMPLETE to "1", App.LOGGING_LEVEL to "2", "something.new" to "x",
         "app.ui.theme.color.book.offered" to "1",
@@ -78,7 +78,7 @@ class BackupSettingsTest {
         val back = fromComputer.changesFor(phone)
         assertEquals("47", back[Engine.PROP_FONT_SIZE])
         assertEquals("50", back[Engine.PROP_PAGE_MARGIN_LEFT])
-        assertEquals("1", back[App.NIGHT_MODE])
+        assertEquals("1", back[App.FULLSCREEN])
     }
 
     @Test
@@ -96,5 +96,21 @@ class BackupSettingsTest {
     fun sizesThatMakeNoSenseAreLeftOut() = runBlocking {
         val sizes = mapOf(Engine.PROP_FONT_SIZE to Float.NaN, Engine.PROP_STATUS_FONT_SIZE to -3f, App.SYNC_DIR to 3f)
         assertEquals(emptyMap<String, Any?>(), BackupSettings.read(emptyMap(), sizes, 4).changesFor(phone))
+    }
+
+    @Test
+    fun removedDeadSettingsInOldBackupsAreIgnored() = runBlocking {
+        val old = BackupSettings.read(
+            mapOf(
+                "app.night.mode" to "1",
+                "app.toolbar.location" to "2",
+                "app.selection.action" to "copy",
+                "pref_toolbar_position" to "1",
+                App.FULLSCREEN to "1",
+            ),
+            null,
+            version = 3
+        )
+        assertEquals(mapOf(App.FULLSCREEN to "1"), old.changesFor(phone))
     }
 }

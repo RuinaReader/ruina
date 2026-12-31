@@ -96,6 +96,7 @@ private fun ThemeSample(theme: SettingsManager.Theme, selected: Boolean, onSelec
         Text(
             text = stringResource(theme.nameResId),
             style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center
         )

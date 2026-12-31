@@ -117,7 +117,7 @@ fun ReaderStyleSheet(
     }
 
     val tabs = listOf(
-        Res.string.reader_tab_colors, Res.string.reader_tab_font, Res.string.reader_margins, Res.string.reader_tab_rendering,
+        Res.string.reader_tab_colors, Res.string.reader_margins,
         Res.string.reader_tab_header, Res.string.language, Res.string.reader_tab_document
     )
     val tabScroll = rememberScrollState()
@@ -151,12 +151,10 @@ fun ReaderStyleSheet(
             Box(modifier = Modifier.padding(start = 24.dp, top = 12.dp, end = 24.dp)) {
                 when (selectedTab) {
                     0 -> CommonTab(props = props, scroll = scroll, onCommit = ::commit)
-                    1 -> FontTab(props = props, scroll = scroll, onCommit = ::commit)
-                    2 -> IndentsTab(props = props, scroll = scroll, onCommit = ::commit)
-                    3 -> OtherTab(props = props, scroll = scroll, onCommit = ::commit)
-                    4 -> ReaderStatusBarTab(props = props, scroll = scroll, fontFaces = fontFaces, onCommit = ::commit)
-                    5 -> LanguageTab(props = props, scroll = scroll, bookLanguage = bookLanguage, onCommit = ::commit)
-                    6 -> DocumentTab(props = props, scroll = scroll, onCommit = ::commit)
+                    1 -> IndentsTab(props = props, scroll = scroll, onCommit = ::commit)
+                    2 -> ReaderStatusBarTab(props = props, scroll = scroll, fontFaces = fontFaces, onCommit = ::commit)
+                    3 -> LanguageTab(props = props, scroll = scroll, bookLanguage = bookLanguage, onCommit = ::commit)
+                    4 -> DocumentTab(props = props, scroll = scroll, onCommit = ::commit)
                 }
             }
             PageScrollbar(scroll)
