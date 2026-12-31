@@ -41,6 +41,7 @@ import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
+import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.engine.PixelTarget
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.library.ImportPlace
@@ -666,5 +667,56 @@ class ReaderSessionTest {
         settle()
         assertEquals(allocated, released)
         sessions.clear()
+    }
+
+    @Test
+    fun unknownPlaceFallsBackToPercentWithoutOverwritingSavedPlace() {
+        val first = session().open()
+        val pageCount = first.state.value.pageCount
+        assertTrue("need a multi-page book, got $pageCount", pageCount >= 6)
+        first.goToPage(3)
+        first.end()
+        val exactStartPos = stored().lastPosition!!.startPos!!
+
+        // 1. A known place opens exactly there even if percent says something else
+        val withKnown = BookInfo(stored()).apply {
+            setLastPosition(Bookmark().apply {
+                type = Bookmark.TYPE_LAST_POSITION
+                startPos = exactStartPos
+                percent = 9000
+                timeStamp = 2_000_000L
+            })
+        }
+        await { place.database.awaitSaveBookInfo(withKnown) }
+        val second = session().open()
+        assertEquals(3, second.state.value.page)
+        second.end()
+
+        // 2. An unknown place with percent 5000 opens near the middle and isn't saved until the user moves
+        val missingPos = "/nonexistent/section/p[999]/text().0"
+        val withUnknown = BookInfo(stored()).apply {
+            setLastPosition(Bookmark().apply {
+                type = Bookmark.TYPE_LAST_POSITION
+                startPos = missingPos
+                percent = 5000
+                timeStamp = 3_000_000L
+            })
+        }
+        await { place.database.awaitSaveBookInfo(withUnknown) }
+        val third = session().open()
+        val midPage = third.state.value.page
+        assertTrue("expected page near middle of $pageCount, got $midPage", midPage in 2 until pageCount)
+        assertTrue("expected percent near 5000, got ${third.state.value.percent}", kotlin.math.abs(third.state.value.percent - 5000) <= 1500)
+        onMain { third.savePlace() }
+        third.end()
+        assertEquals("estimated page must not overwrite stored startPos", missingPos, stored().lastPosition?.startPos)
+        assertEquals("estimated page must not overwrite stored percent", 5000, stored().lastPosition?.percent)
+
+        // 3. Once the user actually turns a page, saving resumes normally
+        val fourth = session().open()
+        val movedTo = (fourth.state.value.page + 1).coerceAtMost(pageCount)
+        fourth.goToPage(movedTo)
+        fourth.end()
+        assertNotEquals(missingPos, stored().lastPosition?.startPos)
     }
 }

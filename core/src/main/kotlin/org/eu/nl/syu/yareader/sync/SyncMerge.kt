@@ -46,9 +46,13 @@ object SyncMerge {
 
     fun join(mine: Versions, theirs: Versions): Versions {
         if (theirs.isEmpty()) return mine
-        val joined = HashMap(mine)
-        for ((device, version) in theirs) joined[device] = max(version, joined[device] ?: 0L)
-        return joined
+        if (mine.isEmpty()) return theirs
+        var joined: HashMap<String, Long>? = null
+        for ((device, version) in theirs) {
+            val known = mine[device] ?: 0L
+            if (version > known) (joined ?: HashMap(mine).also { joined = it })[device] = version
+        }
+        return joined ?: mine
     }
 
     /** [stamped] with a new [value], changed on [device]. The new version is above all that it is based on. */
@@ -80,6 +84,7 @@ object SyncMerge {
     }
 
     fun merge(mine: BookState, theirs: BookState): Result {
+        if ((mine === theirs || mine == theirs) && mine.readingTime.size <= 1) return Result(mine, emptySet())
         val questions = HashSet<SyncQuestionField>()
         fun <T> decide(field: SyncQuestionField, mine: Stamped<T>, theirs: Stamped<T>, reconcile: (Stamped<T>, Stamped<T>) -> Stamped<T>? = { _, _ -> null }) =
             merge(mine, theirs, reconcile) ?: mine.also { questions.add(field) }
@@ -168,16 +173,27 @@ object SyncMerge {
 
     private fun mergeReadingTime(mine: Map<String, ReadingShare>, theirs: Map<String, ReadingShare>): Map<String, ReadingShare> {
         if (theirs.isEmpty()) return mine
-        val merged = HashMap(mine)
+        var merged: HashMap<String, ReadingShare>? = null
         for ((device, share) in theirs) {
-            val known = merged[device]
-            if (known == null || share.version > known.version) merged[device] = share
+            val known = mine[device]
+            if (known == null || share.version > known.version) (merged ?: HashMap(mine).also { merged = it })[device] = share
         }
+        val result = merged ?: return mine
+        if (result.size <= 1) return result
         // The same time on two devices to the millisecond was read once and copied with a backup: one of them keeps it
-        for ((share, devices) in merged.entries.filter { it.value.duration > 0 }.groupBy({ it.value }, { it.key })) {
-            for (device in devices - devices.min()) merged[device] = ReadingShare(0L, share.version + 1)
+        var hasDuplicate = false
+        val seen = HashSet<ReadingShare>(result.size)
+        for (share in result.values) {
+            if (share.duration > 0 && !seen.add(share)) {
+                hasDuplicate = true
+                break
+            }
         }
-        return merged
+        if (!hasDuplicate) return result
+        for ((share, devices) in result.entries.filter { it.value.duration > 0 }.groupBy({ it.value }, { it.key })) {
+            if (devices.size > 1) for (device in devices - devices.min()) result[device] = ReadingShare(0L, share.version + 1)
+        }
+        return result
     }
 
     private fun mergeSessions(mine: Map<Long, Long>, theirs: Map<Long, Long>): Map<Long, Long> {

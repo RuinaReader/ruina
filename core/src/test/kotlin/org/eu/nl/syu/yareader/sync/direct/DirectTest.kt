@@ -436,4 +436,202 @@ class DirectTest {
         println("sealed and opened $rate MB/s")
         assertTrue("$rate MB/s", rate >= 5)
     }
+
+    @Test
+    fun spoofedHeaderVersionIsRejectedByReceivedFiles() {
+        val end = End(x)
+        val newer = state(y, 10)
+        end.files.take(SharedFile("$y.json", PeerTalk.hashOf(newer), newer.size, 10, 100), newer)
+        val older = state(y, 2)
+        try {
+            end.files.take(SharedFile("$y.json", PeerTalk.hashOf(older), older.size, 999, 9999), older)
+            fail("spoofed header accepted")
+        } catch (_: IOException) {
+        }
+        assertEquals(10L, end.revision(y))
+    }
+
+    @Test
+    fun forgottenDeviceCanBeUnforgottenOnRePair() {
+        val end = End(x)
+        val data = state(y, 5)
+        val file = SharedFile("$y.json", PeerTalk.hashOf(data), data.size, 5, 50)
+        end.files.take(file, data)
+        end.files.forget(y)
+        end.files.store.delete("$y.json")
+        assertFalse(end.files.isWanted(file))
+        end.files.unforget(y)
+        assertTrue(end.files.isWanted(file))
+    }
+
+    @Test
+    fun unsolicitedFileIsRejectedWithoutAllocatingPayload() = test {
+        val one = End(x)
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        val talking = launch {
+            try {
+                PeerTalk(b, one.files, onReceived = {}).run(one.changes)
+                fail("expected IOException for oversized FILE")
+            } catch (_: IOException) {
+            }
+        }
+        val oversized = SharedFile("$y.json", "0".repeat(64), 70 * 1024 * 1024, 9, 90)
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), oversized).toByteArray())
+        talking.join()
+        assertTrue(one.names().isEmpty())
+    }
+
+    @Test
+    fun unexpectedFileWithinLimitIsDiscardedAndConnectionContinues() = test {
+        val one = End(x)
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        val talking = launch {
+            try {
+                PeerTalk(b, one.files, onReceived = {}).run(one.changes)
+            } catch (_: IOException) {
+            }
+        }
+        // Send an unsolicited FILE within size limit (e.g. race duplicate)
+        val extra = state(y, 1)
+        val extraFile = SharedFile("$y.json", PeerTalk.hashOf(extra), extra.size, 1, 10)
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), extraFile).toByteArray())
+        a.send(extra)
+        // Connection must stay alive and accept a legitimately offered & wanted file
+        val wanted = state(z, 2)
+        val wantedFile = SharedFile("$z.json", PeerTalk.hashOf(wanted), wanted.size, 2, 20)
+        a.send(byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(wantedFile)).toByteArray())
+        a.receive() // WANT [z]
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), wantedFile).toByteArray())
+        a.send(wanted)
+        until("wanted file received after discarding unsolicited one") { "$z.json" in one.names() }
+        assertFalse("$y.json" in one.names())
+        a.close()
+        talking.join()
+    }
+
+    @Test
+    fun duplicateHaveWithSameHashDoesNotAskTwice() = test {
+        val one = End(x)
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        val talking = launch {
+            try {
+                PeerTalk(b, one.files, onReceived = {}).run(one.changes)
+            } catch (_: IOException) {
+            }
+        }
+        val dataZ = state(z, 2)
+        val fZ = SharedFile("$z.json", PeerTalk.hashOf(dataZ), dataZ.size, 2, 20)
+        val haveMsg = byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(fZ)).toByteArray()
+        suspend fun nextWant(): ByteArray {
+            while (true) {
+                val msg = a.receive()
+                if (msg[0] == 2.toByte()) return msg
+            }
+        }
+        a.send(haveMsg)
+        // First HAVE triggers WANT [z]
+        assertEquals("""["$z.json"]""", String(nextWant().drop(1).toByteArray()))
+        // Second identical HAVE while fZ is already in flight must NOT emit a second WANT
+        a.send(haveMsg)
+        val dataW = state("d".repeat(16), 3)
+        val fW = SharedFile("${"d".repeat(16)}.json", PeerTalk.hashOf(dataW), dataW.size, 3, 30)
+        a.send(byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(fZ, fW)).toByteArray())
+        val secondWant = nextWant()
+        assertEquals("""["${"d".repeat(16)}.json"]""", String(secondWant, 1, secondWant.size - 1))
+        a.close()
+        talking.join()
+    }
+
+    @Test
+    fun olderOrForgottenFileRaceIsSkippedWithoutThrowing() {
+        val end = End(x)
+        val newer = state(y, 10)
+        end.files.take(SharedFile("$y.json", PeerTalk.hashOf(newer), newer.size, 10, 100), newer)
+        val older = state(y, 2)
+        // Must skip silently instead of throwing and killing the connection
+        end.files.take(SharedFile("$y.json", PeerTalk.hashOf(older), older.size, 2, 20), older)
+        assertEquals(10L, end.revision(y))
+
+        end.files.forget(y)
+        end.files.store.delete("$y.json")
+        val same = state(y, 10)
+        end.files.take(SharedFile("$y.json", PeerTalk.hashOf(same), same.size, 10, 100), same)
+        assertFalse("$y.json" in end.names())
+    }
+
+    @Test
+    fun tieBreakExpiresSoReconnectingDeviceReplacesDeadPipe() {
+        // Opposite direction within TIE_BREAK_MS: tie-break keeps existing on the losing side
+        assertFalse(DirectSync.shouldReplaceConnection(existingIsCaller = false, existingOpenedAtMs = 1_000L, newIsCaller = true, carrierKey = "bbb", peerKey = "aaa", nowMs = 2_000L))
+        assertTrue(DirectSync.shouldReplaceConnection(existingIsCaller = false, existingOpenedAtMs = 1_000L, newIsCaller = true, carrierKey = "aaa", peerKey = "bbb", nowMs = 2_000L))
+        // After TIE_BREAK_MS (dead pipe after network change): new connection always wins
+        assertTrue(DirectSync.shouldReplaceConnection(existingIsCaller = false, existingOpenedAtMs = 1_000L, newIsCaller = true, carrierKey = "bbb", peerKey = "aaa", nowMs = 1_000L + DirectSync.TIE_BREAK_MS))
+        // Same direction: new connection always replaces old one immediately
+        assertTrue(DirectSync.shouldReplaceConnection(existingIsCaller = true, existingOpenedAtMs = 1_000L, newIsCaller = true, carrierKey = "bbb", peerKey = "aaa", nowMs = 1_100L))
+    }
+
+    @Test
+    fun pairingRejectsInvalidMeetingPointAndSameId() = test {
+        for (bad in listOf(a.copy(meetingPoint = "http://127.0.0.1:8080/"), a.copy(meetingPoint = "https://" + "a".repeat(300)), a.copy(id = b.id))) {
+            val (one, two) = Line.pair()
+            coroutineScope {
+                val asking = launch { runCatching { Pairing.ask(one, code, bad) {} } }
+                try {
+                    Pairing.answer(two, code.secret, b) { _, _ -> true }
+                    fail("should have rejected $bad")
+                } catch (_: IOException) {
+                }
+                two.close()
+                asking.join()
+            }
+        }
+    }
+
+    @Test
+    fun fourDevicesConvergeTransitively() = test {
+        val w = "d".repeat(16)
+        val one = End(x)
+        val two = End(y)
+        val three = End(z)
+        val four = End(w)
+        one.files.store.write("$x.json", state(x, 7))
+        connected(one, two) { until("2 has 1") { "$x.json" in two.names() } }
+        connected(two, three) { until("3 has 1") { "$x.json" in three.names() } }
+        connected(three, four) { until("4 has 1") { "$x.json" in four.names() } }
+        assertEquals(7L, four.revision(x))
+    }
+
+    @Test
+    fun secondHaveDoesNotDropInFlightFiles() = test {
+        val one = End(x)
+        val two = End(y)
+        val dataZ = state(z, 2)
+        val dataW = state("d".repeat(16), 3)
+        val w = "d".repeat(16)
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        val talking = launch {
+            try {
+                PeerTalk(b, two.files, onReceived = {}).run(two.changes)
+            } catch (_: IOException) {
+            }
+        }
+        val fZ = SharedFile("$z.json", PeerTalk.hashOf(dataZ), dataZ.size, 2, 20)
+        val fW = SharedFile("$w.json", PeerTalk.hashOf(dataW), dataW.size, 3, 30)
+        // First HAVE announces z; wait for WANT, send second HAVE announcing w BEFORE sending FILE z
+        a.send(byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(fZ)).toByteArray())
+        a.receive() // WANT [z]
+        a.send(byteArrayOf(1, 1) + SyncJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(SharedFile.serializer()), listOf(fW)).toByteArray())
+        a.receive() // WANT [w]
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), fZ).toByteArray())
+        a.send(dataZ)
+        a.send(byteArrayOf(3) + SyncJson.encodeToString(SharedFile.serializer(), fW).toByteArray())
+        a.send(dataW)
+        until("both files accepted") { "$z.json" in two.names() && "$w.json" in two.names() }
+        a.close()
+        talking.join()
+    }
 }

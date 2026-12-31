@@ -24,9 +24,14 @@ import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 import android.database.sqlite.SQLiteStatement
+import java.util.concurrent.atomic.AtomicLong
 
 /** Android's SQLite. */
 class AndroidDatabase(private val db: SQLiteDatabase) : SqlDatabase {
+
+    private val writes = AtomicLong(SqlDatabase.firstWriteCount())
+
+    override val writeCount: Long get() = writes.get()
 
     override fun query(sql: String, args: List<Any?>): SqlRows = guarded {
         // The usual functions only take texts as arguments, which are not equal to the numbers they show
@@ -36,13 +41,20 @@ class AndroidDatabase(private val db: SQLiteDatabase) : SqlDatabase {
         }, sql, null, ""))
     }
 
-    override fun execute(sql: String, args: List<Any?>) = guarded {
-        if (args.isEmpty()) db.execSQL(sql) else run(sql, args) { it.execute() }
+    override fun execute(sql: String, args: List<Any?>) {
+        guarded {
+            if (args.isEmpty()) db.execSQL(sql) else run(sql, args) { it.execute() }
+            writes.incrementAndGet()
+        }
     }
 
-    override fun executeInsert(sql: String, args: List<Any?>): Long = guarded { run(sql, args) { it.executeInsert() } }
+    override fun executeInsert(sql: String, args: List<Any?>): Long = guarded {
+        run(sql, args) { it.executeInsert() }.also { if (it >= 0L) writes.incrementAndGet() }
+    }
 
-    override fun executeUpdate(sql: String, args: List<Any?>): Int = guarded { run(sql, args) { it.executeUpdateDelete() } }
+    override fun executeUpdate(sql: String, args: List<Any?>): Int = guarded {
+        run(sql, args) { it.executeUpdateDelete() }.also { if (it > 0) writes.incrementAndGet() }
+    }
 
     override val isInTransaction: Boolean get() = db.inTransaction()
 

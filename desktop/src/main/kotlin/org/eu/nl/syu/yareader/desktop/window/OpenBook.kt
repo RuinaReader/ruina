@@ -305,7 +305,7 @@ internal class OpenBook(
 
     fun answerArrival(arrival: DeviceSync.Arrival, isWanted: Boolean) {
         if (isWanted) {
-            session.goTo(arrival.place.startPos)
+            session.goTo(arrival.place.startPos, percent = arrival.place.percent)
             // The new place has to be in the database before the answer, or the old one would look like a change
             session.placeNow(isSaved = true)
         }

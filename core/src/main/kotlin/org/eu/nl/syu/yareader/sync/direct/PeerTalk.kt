@@ -121,14 +121,25 @@ class PeerTalk(
         }
     }
 
+    private var lastList: Map<String, SharedFile> = emptyMap()
+
     private suspend fun send(task: Task) {
         when (task) {
-            Task.Tell -> sendList(HAVE, files.list(), SharedFile.serializer())
+            Task.Tell -> {
+                val list = files.list()
+                lastList = list.associateBy { it.name }
+                sendList(HAVE, list, SharedFile.serializer())
+            }
             is Task.Ask -> pipe.send(byteArrayOf(WANT) + SyncJson.encodeToString(NAMES, task.names).toByteArray())
             is Task.Give -> {
-                // It may have changed since it was offered, so it is described again
+                // It may have changed since it was offered, so its hash is checked
                 val content = files.read(task.name) ?: return
-                val file = files.list().firstOrNull { it.name == task.name && it.hash == hashOf(content) } ?: return
+                val hash = hashOf(content)
+                var file = lastList[task.name]?.takeIf { it.hash == hash && it.size == content.size }
+                if (file == null) {
+                    lastList = files.list().associateBy { it.name }
+                    file = lastList[task.name]?.takeIf { it.hash == hash } ?: return
+                }
                 pipe.send(byteArrayOf(FILE) + SyncJson.encodeToString(SharedFile.serializer(), file).toByteArray())
                 for (start in content.indices step SealedPipe.MAX_DATA)
                     pipe.send(content.copyOfRange(start, minOf(content.size, start + SealedPipe.MAX_DATA)))
@@ -279,7 +290,7 @@ class PeerTalk(
     }
 
     private suspend fun receive(offered: MutableList<SharedFile>, received: MutableList<SharedFile>, report: suspend () -> Unit) {
-        var expected = emptySet<String>()
+        val expected = HashMap<String, String>()
         val offeredBooks = ArrayList<SharedBook>()
         while (true) {
             val message = pipe.receive()
@@ -291,12 +302,14 @@ class PeerTalk(
                         if (offered.size > MAX_FILES) throw IOException("too many files")
                         if (message[1].toInt() == 1) {
                             onOffered(offered.toList())
-                            val wanted = offered.filter { it.size in 0..MAX_SIZE && files.isWanted(it) }
+                            val wanted = offered.filter { it.size in 0..maxSizeFor(it.name) && expected[it.name] != it.hash && files.isWanted(it) }
                             offered.clear()
-                            expected = wanted.mapTo(HashSet()) { it.name }
+                            for (item in wanted) expected[item.name] = item.hash
                             if (wanted.isEmpty()) {
-                                report()
-                                onSettled()
+                                if (expected.isEmpty()) {
+                                    report()
+                                    onSettled()
+                                }
                             }
                             else wanted.chunked(ITEMS_IN_PART).forEach { part -> tasks.trySend(Task.Ask(part.map { it.name })) }
                         }
@@ -304,14 +317,24 @@ class PeerTalk(
                     WANT -> SyncJson.decodeFromString(NAMES, message.text(1)).forEach { tasks.trySend(Task.Give(it)) }
                     FILE -> {
                         val file = SyncJson.decodeFromString(SharedFile.serializer(), message.text(1))
+                        if (file.size !in 0..maxSizeFor(file.name)) {
+                            throw IOException("a file '${file.name}' of ${file.size} bytes")
+                        }
+                        if (file.name !in expected || !files.isWanted(file)) {
+                            // Normal race (duplicate HAVE or Syncthing arrived first): drain without buffering in memory
+                            discardContent(file.size)
+                            expected.remove(file.name)
+                            if (expected.isEmpty() && received.isNotEmpty()) {
+                                report()
+                                onSettled()
+                            }
+                            continue
+                        }
                         val content = receiveContent(file.size)
                         if (hashOf(content) != file.hash) throw IOException("'${file.name}' has not arrived whole")
-                        // Asked again: only what is known to be wanted is ever written
-                        if (file.name in expected && files.isWanted(file)) {
-                            files.take(file, content)
-                            received += file
-                        }
-                        expected = expected - file.name
+                        files.take(file, content)
+                        received += file
+                        expected.remove(file.name)
                         if (expected.isEmpty() && received.isNotEmpty()) {
                             report()
                             onSettled()
@@ -335,6 +358,15 @@ class PeerTalk(
             } catch (e: IllegalArgumentException) {
                 throw IOException("a message that can't be read", e)
             }
+        }
+    }
+
+    private suspend fun discardContent(size: Int) {
+        var at = 0
+        while (at < size) {
+            val part = pipe.receive()
+            if (part.isEmpty() || part.size > size - at) throw IOException("more than was announced")
+            at += part.size
         }
     }
 
@@ -373,8 +405,23 @@ class PeerTalk(
         private const val ITEMS_IN_PART = 150
         private const val MAX_FILES = 20_000
         private const val MAX_SIZE = 64 * 1024 * 1024
+        private const val MAX_PICTURE_SIZE = 1_500_000
         private val NAMES = ListSerializer(kotlinx.serialization.serializer<String>())
 
-        fun hashOf(content: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
+        private fun maxSizeFor(name: String) = if (name.endsWith(".jpg")) MAX_PICTURE_SIZE else MAX_SIZE
+
+        private val HEX = "0123456789abcdef".toCharArray()
+
+        fun toHex(bytes: ByteArray): String {
+            val out = CharArray(bytes.size * 2)
+            for (i in bytes.indices) {
+                val v = bytes[i].toInt() and 0xff
+                out[i * 2] = HEX[v ushr 4]
+                out[i * 2 + 1] = HEX[v and 0x0f]
+            }
+            return String(out)
+        }
+
+        fun hashOf(content: ByteArray): String = toHex(MessageDigest.getInstance("SHA-256").digest(content))
     }
 }

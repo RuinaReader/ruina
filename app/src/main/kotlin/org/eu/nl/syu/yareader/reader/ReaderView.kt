@@ -1333,7 +1333,7 @@ class ReaderView(
     /** Where the user is now. Waits for the engine. */
     fun snapshotCurrentPositionStartPos(persist: Boolean = false): String? = session.placeNow(isSaved = persist)
 
-    fun restorePosition(startPos: String?) = session.goTo(startPos)
+    fun restorePosition(startPos: String?, percent: Int? = null) = session.goTo(startPos, percent = percent)
 
     fun getUserBookmarksSnapshot(): List<Bookmark> = session.bookmarks()
 

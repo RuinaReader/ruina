@@ -58,6 +58,8 @@ interface LibraryPlatform {
 /** Reads and writes the library. Not for more than one thread at a time, see [LibraryDatabase]. */
 class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatform) : AutoCloseable {
 
+    val writeCount: Long get() = db.writeCount
+
     private val mAuthorsHandbook = Handbook()
     private val mSeriesHandbook = Handbook()
     private val mKeywordsHandbook = Handbook()
@@ -2253,7 +2255,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
             log.error("restoreReadingInfo() failed", e)
             0
         }
-        if (successCount == 0) loadHandbooks()
+        if (books.isNotEmpty() && successCount == 0) loadHandbooks()
         return successCount > 0
     }
 
@@ -2299,18 +2301,19 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
             existing.description = imported.description
     }
 
-    /** Adds the sessions that are not known yet: the same export can be imported more than once. */
+    /** Adds the sessions that are not known yet, or extends ones that grew longer. */
     private fun restoreReadingSessions(sessions: Collection<ReadingHistoryEntry>) {
         if (sessions.isEmpty())
             return
-        val known = HashSet<Pair<Long, Long>>()
+        val known = HashMap<Pair<Long, Long>, Long>()
         db.query(
             "SELECT ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}," +
-                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}" +
+                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}," +
+                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_DURATION}" +
                     " FROM ${DBContract.ReadingSessionTable.TABLE_NAME}"
         ).use { rs ->
             while (rs.next())
-                known.add(Pair(rs.long(0), rs.long(1)))
+                known[Pair(rs.long(0), rs.long(1))] = rs.long(2)
         }
         var added = 0
         for ((fingerprint, ofBook) in sessions.groupBy { it.fingerprint }) {
@@ -2320,12 +2323,28 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
                 continue
             }
             for (session in ofBook) {
-                if (known.add(Pair(bookId, session.startTime)) &&
-                    saveReadingSession(
-                        ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
+                val key = Pair(bookId, session.startTime)
+                val existing = known[key]
+                if (existing == null) {
+                    if (saveReadingSession(
+                            ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
+                        )
+                    ) {
+                        known[key] = session.duration
+                        added++
+                    }
+                } else if (session.duration > existing) {
+                    val updated = db.update(
+                        DBContract.ReadingSessionTable.TABLE_NAME,
+                        mapOf(DBContract.ReadingSessionTable.COLUMN_NAME_DURATION to session.duration),
+                        "${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=? AND ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}=?",
+                        listOf(bookId, session.startTime)
                     )
-                )
-                    added++
+                    if (updated > 0) {
+                        known[key] = session.duration
+                        added++
+                    }
+                }
             }
         }
         log.info("restored $added of ${sessions.size} reading sessions")

@@ -148,9 +148,9 @@ class BookDelivery(
         val memory = synchronized(this) { memory }
         fun isWanted(book: SharedBook): Boolean {
             if (book.fingerprint in shelf.files) return false
+            if (book.fingerprint in memory.fetched) return true
             // It is here, but the library doesn't know it yet, or under another fingerprint
             if (memory.taken[book.fingerprint]?.let(::stampOf) != null) return false
-            if (book.fingerprint in memory.fetched) return true
             if (isPaused) return false
             val state = shelf.states[book.fingerprint]
             val isRemoved = state?.removed?.value == true
@@ -187,15 +187,12 @@ class BookDelivery(
     }
 
     override fun read(file: BookFile, from: Long, size: Int): ByteArray? {
-        if (from !in 0..file.size || describe(file.fingerprint) != file) return null
+        if (from !in 0..file.size || size < 0 || describe(file.fingerprint) != file) return null
         val path = shelf?.files?.get(file.fingerprint) ?: return null
-        return open(path) { input ->
-            var left = from
-            while (left > 0) left -= input.skip(left).also { if (it <= 0) return null }
-            val data = ByteArray(minOf(size.toLong(), file.size - from).toInt())
-            var at = 0
-            while (at < data.size) at += input.read(data, at, data.size - at).also { if (it < 0) return null }
-            data
+        val count = minOf(size.toLong(), file.size - from).toInt()
+        if (count == 0) return ByteArray(0)
+        return (storage.open(address(path)) as? OpenResult.Opened)?.book?.use { book ->
+            book.parts().read(from, count)
         }
     }
 
@@ -273,10 +270,14 @@ class BookDelivery(
         internal fun cleanPath(path: String): String? {
             val parts = path.split('/')
             val isClean = parts.size <= 12 && parts.all { part ->
-                part.isNotBlank() && !part.startsWith('.') && part.toByteArray().size <= 250 && part.none { it.isISOControl() || it in "\\:*?\"<>|" }
+                part.isNotBlank() && !part.startsWith('.') && !part.endsWith('.') && !part.endsWith(' ') &&
+                    part.toByteArray().size <= 250 && part.none { it.isISOControl() || it in "\\:*?\"<>|" } &&
+                    !RESERVED_WINDOWS_NAME.matches(part.substringBefore('.'))
             }
             return path.takeIf { isClean && SyncFolderRules.isBook(parts.last()) }
         }
+
+        private val RESERVED_WINDOWS_NAME = Regex("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", RegexOption.IGNORE_CASE)
 
         internal fun hashOf(input: InputStream): String {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -286,7 +287,7 @@ class BookDelivery(
                 if (size < 0) break
                 digest.update(buffer, 0, size)
             }
-            return digest.digest().joinToString("") { "%02x".format(it) }
+            return org.eu.nl.syu.yareader.sync.direct.PeerTalk.toHex(digest.digest())
         }
     }
 }

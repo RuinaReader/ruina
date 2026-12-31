@@ -162,7 +162,7 @@ internal class SeriesIconExchange(
             shared[name] = state
             // Without an icon it is the first book that is shown anyway
             if (state.value == shown[name] || name in unreadable) continue
-            if (show(name, state, booksOfSeries + books)) {
+            if (show(name, state, booksOfSeries, books)) {
                 shown[name] = state.value
                 changed++
             }
@@ -196,9 +196,11 @@ internal class SeriesIconExchange(
     }
 
     /** @return false if it isn't possible, or not possible yet. */
-    private suspend fun show(name: String, icon: Stamped<SeriesLook?>, books: List<BookInfo>): Boolean {
+    private suspend fun show(name: String, icon: Stamped<SeriesLook?>, booksOfSeries: List<BookInfo>, allBooks: List<BookInfo>): Boolean {
         val look = icon.value
-        val bookId = look?.book?.let { wanted -> books.firstOrNull { it.fileInfo.fingerprint == wanted }?.id }
+        val bookId = look?.book?.let { wanted ->
+            (booksOfSeries.firstOrNull { it.fileInfo.fingerprint == wanted } ?: allBooks.firstOrNull { it.fileInfo.fingerprint == wanted })?.id
+        }
         val picture = if (bookId == null) look?.picture?.let(::findPicture) else null
         if (look != null && bookId == null && picture == null) return false
         // The user changes the library from the main thread: there, nothing can begin between the question and the saving
@@ -230,7 +232,7 @@ internal class SeriesIconExchange(
         }.toMap()
 
         internal fun hashOf(picture: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(picture).joinToString("") { "%02x".format(it) }
+            org.eu.nl.syu.yareader.sync.direct.PeerTalk.toHex(MessageDigest.getInstance("SHA-256").digest(picture))
     }
 }
 

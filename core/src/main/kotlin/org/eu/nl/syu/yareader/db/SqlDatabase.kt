@@ -64,6 +64,9 @@ interface SqlDatabase : AutoCloseable {
     /** Whether the calling thread is in a transaction. */
     val isInTransaction: Boolean
 
+    /** Increases on every write that changes data; `-1` if this implementation does not track writes. */
+    val writeCount: Long get() = -1L
+
     /** Prefer [transaction]. May be nested: then only the outermost one is real. */
     fun beginTransaction()
 
@@ -82,6 +85,11 @@ interface SqlDatabase : AutoCloseable {
     fun contains(column: String, words: List<String>): SqlCondition
 
     override fun close()
+
+    companion object {
+        /** Where to start with [writeCount]: a database that is opened again must not come to a number of the last one. */
+        fun firstWriteCount(): Long = System.currentTimeMillis() shl 20
+    }
 }
 
 /** What to do if a new row breaks a rule of the table, such as UNIQUE. */

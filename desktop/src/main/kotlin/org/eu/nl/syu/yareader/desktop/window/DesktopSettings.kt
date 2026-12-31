@@ -95,6 +95,7 @@ class DesktopSettings(
 
     override fun setSetting(name: String, value: String) {
         main.updateSetting(name, value)
+        if (name == PropNames.App.SYNC_BOOKS) org.eu.nl.syu.yareader.sync.DeviceSync.current.direct.onBookModeChanged()
         if (name in ProgramLog.SETTINGS) BackgroundThread.postBackground { program.logBook.apply(program.settings) }
         if (value != "1") FORGOTTEN[name]?.let { program.settings.change(it to null) }
     }
