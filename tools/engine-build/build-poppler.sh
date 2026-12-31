@@ -21,8 +21,7 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/../.." && pwd)"
-cache_root="${LOCAL_CI_CACHE_DIR:-${HOME:-${repo_root}/.cache}/yareader-local-ci}"
-repo_root="${LOCAL_CI_REPO_ROOT:-${repo_root}}"
+cache_root="${POPPLER_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/ruina-poppler}"
 # 26.05.0 fixed CVE-2026-10118, a crafted PDF could write outside the memory. It needs CMake 3.28,
 # Ubuntu 22.04 only has 3.22.
 cmake_version="$(cmake --version | sed -n '1s/[^0-9]*//p')"
@@ -34,14 +33,15 @@ else
     libopenjpeg=none
     echo "[build-poppler] WARNING: CMake ${cmake_version} is too old for a Poppler without CVE-2026-10118, using ${default_poppler_version}" >&2
 fi
-poppler_version="${LOCAL_CI_POPPLER_VERSION:-${default_poppler_version}}"
-poppler_url="${LOCAL_CI_POPPLER_URL:-https://poppler.freedesktop.org/poppler-${poppler_version}.tar.xz}"
+sha512_of_26_12_0=853393fe23daec3edeae582e519dae998d6d2be43fbe2dc4d62546e0839069a3241cc3fda77e19557ee441b572ac6fdf78df919d74fddb5318477995590cab23
+poppler_version="${POPPLER_VERSION:-${default_poppler_version}}"
+poppler_url="${POPPLER_URL:-https://poppler.freedesktop.org/poppler-${poppler_version}.tar.xz}"
 source_dir="${cache_root}/sources/poppler-${poppler_version}"
-build_dir="${cache_root}/build/poppler-${poppler_version}-${LOCAL_CI_POPPLER_ABI:-arm64-v8a}"
-triplet="${LOCAL_CI_POPPLER_TRIPLET:-aarch64-linux-android}"
-abi="${LOCAL_CI_POPPLER_ABI:-arm64-v8a}"
+build_dir="${cache_root}/build/poppler-${poppler_version}-${POPPLER_ABI:-arm64-v8a}"
+triplet="${POPPLER_TRIPLET:-aarch64-linux-android}"
+abi="${POPPLER_ABI:-arm64-v8a}"
 android_home="${ANDROID_HOME:-/opt/android-sdk}"
-android_ndk_root="${ANDROID_NDK_ROOT:-${android_home}/ndk/${ANDROID_NDK_VERSION:-29.0.14206865}}"
+android_ndk_root="${ANDROID_NDK_ROOT:-${android_home}/ndk/${ANDROID_NDK_VERSION:-28.2.13676358}}"
 android_cmake="${ANDROID_CMAKE:-${android_home}/cmake/${ANDROID_CMAKE_VERSION:-3.22.1}}"
 prefix="${repo_root}/native-libs/prefix/${triplet}"
 sdk_toolchain_file="${android_ndk_root}/build/cmake/android.toolchain.cmake"
@@ -67,6 +67,9 @@ if [ ! -d "${source_dir}" ]; then
     archive_path="${tmp_dir}/poppler.tar.xz"
     log "Downloading ${poppler_url}"
     curl -fsSL -o "${archive_path}" "${poppler_url}"
+    if [ "${poppler_version}" = 26.12.0 ]; then
+        echo "${sha512_of_26_12_0}  ${archive_path}" | sha512sum --check --quiet
+    fi
     tar -xJf "${archive_path}" -C "${cache_root}/sources"
     rm -rf "${tmp_dir}"
 fi
@@ -79,6 +82,8 @@ cmake -S "${source_dir}" -B "${build_dir}" -G Ninja \
     -DANDROID_ABI="${abi}" \
     -DANDROID_PLATFORM=android-21 \
     -DANDROID_STL=c++_static \
+    -DCMAKE_FIND_ROOT_PATH="${prefix}" \
+    -DFONT_CONFIGURATION=android \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${prefix}" \
     -DBUILD_SHARED_LIBS=OFF \

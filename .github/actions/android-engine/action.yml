@@ -1,0 +1,92 @@
+name: Engine for Android
+description: Builds crengine-ng and its libraries for one kind of processor, or takes them from the cache
+inputs:
+  abi:
+    description: arm64-v8a, armeabi-v7a, x86_64 or x86
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: names
+      shell: bash
+      env:
+        ABI: ${{ inputs.abi }}
+      run: |
+        case "$ABI" in
+          arm64-v8a) triplet=aarch64-linux-android ;;
+          armeabi-v7a) triplet=arm-linux-androideabi ;;
+          x86_64) triplet=x86_64-linux-android ;;
+          x86) triplet=i686-linux-android ;;
+          *) echo "Unknown: $ABI" >&2; exit 1 ;;
+        esac
+        echo "triplet=$triplet" >> "$GITHUB_OUTPUT"
+        # What AGP builds the app with
+        echo "ndk=28.2.13676358" >> "$GITHUB_OUTPUT"
+        echo "cmake=3.22.1" >> "$GITHUB_OUTPUT"
+
+    # Apart from the engine, because these change much less often
+    - id: libraries
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: native-libs/prefix/${{ steps.names.outputs.triplet }}
+        key: libraries-${{ steps.names.outputs.triplet }}-${{ steps.names.outputs.ndk }}-${{ hashFiles('tools/thirdparty-bldtool/build.sh', 'tools/thirdparty-bldtool/repo/**', 'tools/engine-build/build-poppler.sh') }}
+    - id: engine
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: native-libs/image/${{ inputs.abi }}
+        key: engine-${{ inputs.abi }}-${{ steps.names.outputs.ndk }}-${{ hashFiles('tools/thirdparty-bldtool/build.sh', 'tools/thirdparty-bldtool/repo/**', 'tools/engine-build/build-poppler.sh', 'tools/engine-build/build-all.sh', 'vendor/crengine-ng/**') }}
+
+    # Gradle needs them too, for the part between the app and the engine
+    - shell: bash
+      env:
+        NDK: ${{ steps.names.outputs.ndk }}
+        CMAKE: ${{ steps.names.outputs.cmake }}
+      run: |
+        [ -d "$ANDROID_HOME/ndk/$NDK" ] && [ -d "$ANDROID_HOME/cmake/$CMAKE" ] && exit
+        (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "cmake;$CMAKE" > /dev/null
+
+    - if: steps.libraries.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: tools/thirdparty-bldtool
+      env:
+        NDK: ${{ steps.names.outputs.ndk }}
+        CMAKE: ${{ steps.names.outputs.cmake }}
+        TRIPLET: ${{ steps.names.outputs.triplet }}
+        ABI: ${{ inputs.abi }}
+      run: |
+        cat > make.conf <<CONF
+        CFLAGS="-fPIC -DPIC"
+        CXXFLAGS="-fPIC -DPIC"
+        ANDROID_HOME=$ANDROID_HOME
+        ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK
+        ANDROID_CMAKE=$ANDROID_HOME/cmake/$CMAKE
+        ANDROID_NDK_HOST_TAG=linux-x86_64
+        MAKEOPTS="-j$(nproc)"
+        ANDROID_PAGE_SIZE_16K=OFF
+        CONF
+        ./build.sh "$TRIPLET" libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd libiconv > build.log 2>&1 ||
+          { tail -n 100 build.log; exit 1; }
+        # For PDF. It needs a newer CMake than the one of Android
+        export ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK ANDROID_CMAKE=$ANDROID_HOME/cmake/$CMAKE
+        POPPLER_ABI=$ABI POPPLER_TRIPLET=$TRIPLET ../engine-build/build-poppler.sh > build.log 2>&1 || { tail -n 100 build.log; exit 1; }
+
+    - if: steps.engine.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: tools/engine-build
+      env:
+        NDK: ${{ steps.names.outputs.ndk }}
+        CMAKE: ${{ steps.names.outputs.cmake }}
+        ARCH_LIST: ${{ inputs.abi }}
+      run: |
+        cat > make.conf <<CONF
+        ANDROID_HOME=$ANDROID_HOME
+        ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK
+        ANDROID_CMAKE=$ANDROID_HOME/cmake/$CMAKE
+        ANDROID_NDK_HOST_TAG=linux-x86_64
+        MAKE_OPTS="-j$(nproc)"
+        ANDROID_PAGE_SIZE_16K=OFF
+        CRENGINE_CMAKE_EXTRA_ARGS=""
+        CONF
+        ./build-all.sh release > build.log 2>&1 || { tail -n 100 build.log; exit 1; }
+        # Without it the app would be built without PDF, and nobody would notice
+        grep -q "^WITH_POPPLER:STRING=ON" "release-$ARCH_LIST/CMakeCache.txt"

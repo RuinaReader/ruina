@@ -24,7 +24,7 @@ local.properties
 ebooks
 .kotlin
 /plans
-.github
+/.github/prompts
 /export
 /reports
 .kilo

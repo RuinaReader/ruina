@@ -8,7 +8,7 @@ sha256sums=(@SUM@)
 pkgdesc='E-book reader that also plays audiobooks and reads aloud, with sync between your own devices'
 url='https://github.com/RuinaReader/ruina'
 license=(GPL-3.0-or-later)
-depends=(fontconfig gcc-libs glibc libgl libx11 libxext libxi libxrender libxtst)
+depends=(fontconfig gcc-libs glibc libgl libx11 libxext libxi libxrender libxtst ttf-font)
 optdepends=('mpv: audiobooks'
             'speech-dispatcher: reading aloud'
             'espeak-ng: a voice for reading aloud'
