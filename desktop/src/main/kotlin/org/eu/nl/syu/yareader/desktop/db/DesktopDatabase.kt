@@ -28,6 +28,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import org.eu.nl.syu.yareader.db.NewerDatabaseException
@@ -51,8 +52,11 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
     }
 
     private val lock = ReentrantLock()
+    private val writes = AtomicLong(0L)
     private val levels = ArrayDeque<Level>()
     private var isClosed = false
+
+    override val writeCount: Long get() = writes.get()
 
     // Ready for the next use, the one used last at the end. One that is in use isn't here
     private val statements = LinkedHashMap<String, SQLiteStatement>()
@@ -69,9 +73,12 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
         Rows(sql, statement)
     }
 
-    override fun execute(sql: String, args: List<Any?>) = guarded {
-        checkUsable()
-        run(sql, args)
+    override fun execute(sql: String, args: List<Any?>) {
+        guarded {
+            checkUsable()
+            run(sql, args)
+            writes.incrementAndGet()
+        }
     }
 
     override fun executeInsert(sql: String, args: List<Any?>): Long = guarded {
@@ -79,8 +86,9 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
     }
 
     override fun executeUpdate(sql: String, args: List<Any?>): Int = guarded {
-        execute(sql, args)
-        number("SELECT changes()").toInt()
+        checkUsable()
+        run(sql, args)
+        number("SELECT changes()").toInt().also { if (it > 0) writes.incrementAndGet() }
     }
 
     override val isInTransaction get() = lock.isHeldByCurrentThread && levels.isNotEmpty()

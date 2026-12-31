@@ -214,3 +214,6 @@ suspend fun LibraryAccess.awaitLoadSeriesIcons(): Map<String, SeriesIcon>? =
 
 suspend fun LibraryAccess.awaitLoadSeriesPicture(name: String): ByteArray? =
     ask { answer -> loadSeriesPicture(name, answer) }
+
+suspend fun LibraryAccess.awaitWriteCount(): Long =
+    ask { answer -> writeCount(answer) }

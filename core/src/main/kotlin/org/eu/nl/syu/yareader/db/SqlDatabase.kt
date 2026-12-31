@@ -64,6 +64,9 @@ interface SqlDatabase : AutoCloseable {
     /** Whether the calling thread is in a transaction. */
     val isInTransaction: Boolean
 
+    /** Increases on every write that changes data; `-1` if this implementation does not track writes. */
+    val writeCount: Long get() = -1L
+
     /** Prefer [transaction]. May be nested: then only the outermost one is real. */
     fun beginTransaction()
 

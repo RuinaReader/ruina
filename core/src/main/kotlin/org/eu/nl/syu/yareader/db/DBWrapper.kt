@@ -58,6 +58,8 @@ interface LibraryPlatform {
 /** Reads and writes the library. Not for more than one thread at a time, see [LibraryDatabase]. */
 class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatform) : AutoCloseable {
 
+    val writeCount: Long get() = db.writeCount
+
     private val mAuthorsHandbook = Handbook()
     private val mSeriesHandbook = Handbook()
     private val mKeywordsHandbook = Handbook()

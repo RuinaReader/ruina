@@ -669,6 +669,11 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
         ask("loadSeriesPicture", null, callback) { it.loadSeriesPicture(name) }
     }
 
+    /** Increases on every write that changes data; `-1` if the database cannot report it. */
+    fun writeCount(callback: (Long) -> Unit) {
+        ask("writeCount", -1L, callback) { it.writeCount }
+    }
+
     private companion object {
         val log = SRLog.create("library")
     }
