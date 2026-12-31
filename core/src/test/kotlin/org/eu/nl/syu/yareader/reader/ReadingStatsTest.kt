@@ -90,6 +90,16 @@ class ReadingStatsTest {
     }
 
     @Test
+    fun aYearIsLookedBackOnWhenItEnds() {
+        val sessions = listOf(sitting(1, at(4, 4), 30))
+        assertNull(ReadingStats.yearToLookBackOn(at(12, 19), sessions, firstDay = 20))
+        assertEquals(2026, ReadingStats.yearToLookBackOn(at(12, 20), sessions, firstDay = 20))
+        assertEquals(2026, ReadingStats.yearToLookBackOn(at(1, 31, year = 2027), sessions))
+        assertNull(ReadingStats.yearToLookBackOn(at(2, 1, year = 2027), sessions))
+        assertNull("nothing was read", ReadingStats.yearToLookBackOn(at(1, 5), sessions))
+    }
+
+    @Test
     fun booksAreFinishedWhenTheyWereLastRead() {
         fun book(id: Long, state: BookInfo.ReadingStatus) = BookInfo().apply { this.id = id; readingStatus = state }
         val sessions = listOf(sitting(1, at(3, 1), 10), sitting(1, at(5, 1), 10), sitting(2, at(4, 1), 10), sitting(3, at(4, 1), 10))

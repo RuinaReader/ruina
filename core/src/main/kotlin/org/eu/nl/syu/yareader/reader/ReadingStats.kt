@@ -214,6 +214,22 @@ class ReadingStats(val span: StatsSpan, sessions: List<ReadingSession>, finished
             return known.firstOrNull { time += it.wordsTime; time > half }?.let { speed(it.words.toLong(), it.wordsTime) }
         }
 
+        /**
+         * The year that is almost over, and in January the one before it. Null if there is none, or nothing was read in it.
+         *
+         * @param firstDay the day of December from which on it is almost over.
+         */
+        fun yearToLookBackOn(now: Long, sessions: List<ReadingSession>, firstDay: Int = 1): Int? {
+            val day = Calendar.getInstance().apply { timeInMillis = now }
+            when (day.get(Calendar.MONTH)) {
+                Calendar.DECEMBER -> if (day.get(Calendar.DAY_OF_MONTH) < firstDay) return null
+                Calendar.JANUARY -> day.add(Calendar.YEAR, -1)
+                else -> return null
+            }
+            val span = StatsSpan.of(StatsSpan.Period.YEAR, day.timeInMillis)
+            return day.get(Calendar.YEAR).takeIf { sessions.any { it.startTime in span } }
+        }
+
         /** When the finished books were read to their end: that is only known from the last time they were read. */
         fun finishedBooks(books: List<BookInfo>, sessions: List<ReadingSession>): Map<Long, Long> {
             val last = HashMap<Long, Long>()

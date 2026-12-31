@@ -50,6 +50,7 @@ import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReadingSession
+import org.eu.nl.syu.yareader.reader.ReadingStats
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.db.BookFilter
@@ -105,8 +106,9 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
      *
      * @property days milliseconds for each day, from the first day of the week.
      * @property today the index of today in [days].
+     * @property yearToLookBackOn is offered around the turn of the year.
      */
-    data class ReadingWeek(val firstDay: Long, val days: List<Long>, val today: Int)
+    data class ReadingWeek(val firstDay: Long, val days: List<Long>, val today: Int, val yearToLookBackOn: Int?)
 
     private val _readingWeek = MutableStateFlow<ReadingWeek?>(null)
     val readingWeek: StateFlow<ReadingWeek?> = _readingWeek.asStateFlow()
@@ -464,7 +466,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
             // Somebody who reads past midnight reads on two days
             recent.sumOf { (minOf(it.startTime + it.duration, to) - maxOf(it.startTime, from)).coerceAtLeast(0L) }
         }
-        return ReadingWeek(firstDay, days, today)
+        return ReadingWeek(firstDay, days, today, ReadingStats.yearToLookBackOn(System.currentTimeMillis(), sessions, firstDay = 20))
     }
 
     private fun resolveLookupPath(rawPath: String): String =

@@ -86,6 +86,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
             },
             onOpenAudioPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) { launchSingleTop = true } },
             onOpenAudiobookOverview = { bookId -> if (app.hasAudiobooks) navController.navigate(AudiobookOverviewRoute(bookId)) },
+            onShowRewind = { year -> navController.navigate(RewindRoute(year)) },
             onShowHistory = { period ->
                 app.main.showReadingHistory(period = period)
                 navController.navigate(LibraryRoutes.History)

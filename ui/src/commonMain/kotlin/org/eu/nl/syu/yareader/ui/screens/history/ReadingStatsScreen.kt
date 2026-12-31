@@ -53,10 +53,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
-import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -214,8 +214,12 @@ fun ReadingStatsScreen(
             }
             return@ChapterScreen
         }
-        val rewind = if (book == null && shown.span.period == Period.YEAR) yearToLookBackOn(shown.span, now, sessions.orEmpty()) else null
-        if (rewind != null) item(key = "rewind") { YearRow(rewind.toString()) { onShowRewind(rewind) } }
+        val rewind = when {
+            book != null || shown.span.period != Period.YEAR -> null
+            shown.span.end > now -> ReadingStats.yearToLookBackOn(now, sessions.orEmpty())
+            else -> formatted("yyyy", shown.span.start).toInt().takeIf { shown.time > 0 }
+        }
+        if (rewind != null) item(key = "rewind") { YearRow(rewind, Modifier.padding(top = 12.dp)) { onShowRewind(rewind) } }
         if (shown.time == 0L) return@ChapterScreen
         item(key = "read") {
             ChapterSection(stringResource(Res.string.stats_what_you_read))
@@ -238,19 +242,6 @@ fun ReadingStatsScreen(
             items(shown.books, key = { it.book }) { BookRow(byId[it.book], it, covers, coverWidth, onShowBook) }
         }
     }
-}
-
-/** The year of [span] once it is almost over, and in the January after it still that one. */
-private fun yearToLookBackOn(span: StatsSpan, now: Long, sessions: List<ReadingSession>): Int? {
-    val today = Calendar.getInstance().apply { timeInMillis = now }
-    val month = today.get(Calendar.MONTH)
-    val looked = when {
-        span.end <= now || month == Calendar.DECEMBER -> span
-        month == Calendar.JANUARY -> StatsSpan.of(Period.YEAR, span.start - 1)
-        else -> return null
-    }
-    if (sessions.none { it.startTime in looked }) return null
-    return today.apply { timeInMillis = looked.start }.get(Calendar.YEAR)
 }
 
 private fun nameOfPart(span: StatsSpan, index: Int): String = span.borders[index].let {
@@ -349,11 +340,11 @@ private fun BookRow(
 
 /** The book of a year, see [rememberYearBook]. */
 @Composable
-private fun YearRow(year: String, onClick: () -> Unit) {
-    val look = rememberYearBook(year, with(LocalDensity.current) { COVER_WIDTH.roundToPx() * 4 })
-    Box(Modifier.padding(top = 12.dp)) {
-        ObjectRow(look, stringResource(Res.string.rewind_title), year, onClick) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun YearRow(year: Int, modifier: Modifier = Modifier, margin: Dp = CHAPTER_MARGIN, onClick: () -> Unit) {
+    val look = rememberYearBook(year.toString(), with(LocalDensity.current) { COVER_WIDTH.roundToPx() * 4 })
+    Box(modifier) {
+        ObjectRow(look, stringResource(Res.string.rewind_title), year.toString(), onClick, margin) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.padding(end = 4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -368,9 +359,9 @@ internal fun rememberYearBook(year: String, width: Int): BookLook? {
 }
 
 @Composable
-private fun ObjectRow(look: BookLook?, title: String, text: String, onClick: () -> Unit, end: @Composable () -> Unit = {}) {
+private fun ObjectRow(look: BookLook?, title: String, text: String, onClick: () -> Unit, margin: Dp = CHAPTER_MARGIN, end: @Composable () -> Unit = {}) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN - 12.dp, top = 8.dp, bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = margin, end = margin - 12.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

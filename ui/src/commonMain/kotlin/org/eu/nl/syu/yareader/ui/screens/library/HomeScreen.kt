@@ -103,6 +103,7 @@ import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
+import org.eu.nl.syu.yareader.ui.screens.history.YearRow
 import org.eu.nl.syu.yareader.ui.screens.history.readingTime
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalMarble
@@ -129,6 +130,7 @@ fun HomeScreen(
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
     onShowHistory: () -> Unit,
+    onShowRewind: (year: Int) -> Unit,
     onShowBooks: () -> Unit,
     onOpenImport: () -> Unit,
     onShowSyncQuestions: () -> Unit,
@@ -192,6 +194,7 @@ fun HomeScreen(
                         // Nothing can have been read without a book, and a week of zeros only looks reproachful
                         HomePart.ThisWeek -> week?.takeIf { !isEmpty || it.days.sum() > 0 }?.let { reading ->
                             ReadingWeekSection(reading, Modifier.padding(start = side - 12.dp, end = side - 12.dp, top = 28.dp), onShowHistory)
+                            reading.yearToLookBackOn?.let { year -> YearRow(year, Modifier.padding(top = 16.dp), side) { onShowRewind(year) } }
                         }
                         else -> Unit
                     }
