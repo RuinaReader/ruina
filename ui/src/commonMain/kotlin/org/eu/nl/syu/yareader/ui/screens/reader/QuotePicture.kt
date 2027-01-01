@@ -23,9 +23,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -62,6 +67,9 @@ import org.eu.nl.syu.yareader.ui.theme.draw
  */
 class QuoteLook(val ground: Color, val ink: Color, val texture: ImageBitmap?, val isTiled: Boolean, val font: FontFamily)
 
+/** The logo in one colour: the book, and the strokes of the name. */
+class QuoteLogo(val mark: Path, val name: Path)
+
 /** @property origin lines below the quote that say where it is from: the first one is the title, if it has one */
 class QuoteOrigin(val title: String?, val author: String?, val place: String?) {
     val isEmpty: Boolean get() = title == null && author == null && place == null
@@ -71,8 +79,11 @@ class QuoteOrigin(val title: String?, val author: String?, val place: String?) {
  * A quote set like a passage in a book. It looks the same on all screens, because it is measured in its own pixels.
  *
  * @param cover stands next to the origin
+ * @param logo in the margin below everything, so that nothing moves for it
  */
-class QuotePicture(quote: Quote, origin: QuoteOrigin, private val cover: ImageBitmap?, private val look: QuoteLook, text: PrintedText) {
+class QuotePicture(
+    quote: Quote, origin: QuoteOrigin, private val cover: ImageBitmap?, private val look: QuoteLook, text: PrintedText, private val logo: QuoteLogo?
+) {
     private class Line(val text: TextLayoutResult, val x: Float, val y: Float)
 
     private val lines = mutableListOf<Line>()
@@ -165,6 +176,23 @@ class QuotePicture(quote: Quote, origin: QuoteOrigin, private val cover: ImageBi
             )
         }
         for (line in lines) drawText(line.text, topLeft = Offset(line.x, top + line.y))
+        logo?.let { drawLogo(it, whole) }
+    }
+
+    private fun DrawScope.drawLogo(logo: QuoteLogo, whole: Size) {
+        val color = look.ink.copy(alpha = .55f)
+        val top = whole.height - (TOP + MARK_SIZE) / 2
+        val nameX = whole.width - SIDE - logo.name.getBounds().width * NAME_SCALE - PEN / 2
+        withTransform({
+            // Beside the pages of the book
+            translate(nameX, top + PAGES_TOP * MARK_SCALE + PEN / 2)
+            scale(NAME_SCALE, NAME_SCALE, Offset.Zero)
+        }) { drawPath(logo.name, color, style = Stroke(PEN / NAME_SCALE, cap = StrokeCap.Square, join = StrokeJoin.Round)) }
+        withTransform({
+            translate(nameX - PEN / 2 - MARK_SIZE - 12, top)
+            scale(MARK_SCALE, MARK_SCALE, Offset.Zero)
+            translate(-MARK_START, -MARK_START)
+        }) { drawPath(logo.mark, color) }
     }
 
     private fun DrawScope.drawTexture(picture: ImageBitmap, whole: Size) = clipRect(0f, 0f, whole.width, whole.height) {
@@ -188,6 +216,14 @@ class QuotePicture(quote: Quote, origin: QuoteOrigin, private val cover: ImageBi
         const val GAP = 52f
         const val COVER_WIDTH = 128
         const val LINE = 1.42f
+
+        /** Where the square of the mark begins in its drawing, and the pages in the square. */
+        const val MARK_START = 18f
+        const val PAGES_TOP = 13f
+        const val MARK_SIZE = 38f
+        const val MARK_SCALE = MARK_SIZE / 72
+        const val NAME_SCALE = .3f
+        const val PEN = 3.4f
 
         /** How large the letters are, by the number of them. */
         val SIZES = listOf(90 to 66, 220 to 56, 500 to 48, 1100 to 42, Int.MAX_VALUE to 36)

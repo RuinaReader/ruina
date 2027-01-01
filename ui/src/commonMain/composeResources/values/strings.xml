@@ -922,6 +922,7 @@
     <string name="quote_chapter">Chapter</string>
     <string name="quote_page">Page</string>
     <string name="quote_on_page">page %1$d</string>
+    <string name="quote_logo">Ruina logo</string>
     <string name="quote_picture_copied">Picture copied</string>
     <string name="quote_copy_failed">That could not be copied</string>
     <string name="quote_copied">Quote copied</string>

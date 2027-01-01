@@ -137,6 +137,9 @@ object PropNames {
         // What was said about it: title, author, chapter and page, with commas between them
         const val QUOTE_DETAILS = "app.quote.details"
 
+        // Whether the picture of a quote has a small logo of Ruina
+        const val QUOTE_LOGO = "app.quote.logo"
+
         // Page background image (texture) Id
         const val BACKGROUND_IMAGE = "background.image.filename"
 

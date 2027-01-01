@@ -48,9 +48,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -67,6 +71,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Quote
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.isOn
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
@@ -111,6 +116,7 @@ fun QuoteScreen(shared: SharedQuote, covers: BookCovers?, onSave: (ImageBitmap) 
         val saved = app.settings.getString(PropNames.App.QUOTE_DETAILS)?.split(',')
         mutableStateOf(QuoteDetail.entries.filter { if (saved == null) it == QuoteDetail.Title || it == QuoteDetail.Author else it.code in saved }.toSet())
     }
+    var hasLogo by remember { mutableStateOf(app.settings.isOn(PropNames.App.QUOTE_LOGO, true)) }
     fun shows(detail: QuoteDetail) = detail in details.value && detail.isKnown(quote)
     val origin = QuoteOrigin(
         title = quote.title.takeIf { shows(QuoteDetail.Title) },
@@ -120,7 +126,7 @@ fun QuoteScreen(shared: SharedQuote, covers: BookCovers?, onSave: (ImageBitmap) 
             quote.page?.takeIf { shows(QuoteDetail.Page) }?.let { stringResource(Res.string.quote_on_page, it) }
         ).joinToString(" · ").ifEmpty { null }
     )
-    val picture = if (form.value == QuoteForm.Text) null else rememberPicture(shared, origin, form.value == QuoteForm.Cover, covers)
+    val picture = if (form.value == QuoteForm.Text) null else rememberPicture(shared, origin, form.value == QuoteForm.Cover, hasLogo, covers)
     val text = remember(origin.title, origin.author, origin.place) { textOf(quote, origin) }
 
     val scope = rememberCoroutineScope()
@@ -193,6 +199,10 @@ fun QuoteScreen(shared: SharedQuote, covers: BookCovers?, onSave: (ImageBitmap) 
                         )
                     }
                 }
+                if (!isText) LabeledSwitch(stringResource(Res.string.quote_logo), hasLogo) {
+                    hasLogo = it
+                    app.settings.changeSoon(PropNames.App.QUOTE_LOGO to if (it) "1" else "0")
+                }
             }
         }
         item(key = "quote") {
@@ -222,20 +232,32 @@ private fun textOf(quote: Quote, origin: QuoteOrigin): String = listOfNotNull(
 
 /** @return null until its parts are there */
 @Composable
-private fun rememberPicture(shared: SharedQuote, origin: QuoteOrigin, isOnCover: Boolean, covers: BookCovers?): QuotePicture? {
+private fun rememberPicture(shared: SharedQuote, origin: QuoteOrigin, isOnCover: Boolean, hasLogo: Boolean, covers: BookCovers?): QuotePicture? {
     val cover = if (isOnCover) rememberBookLook(shared.book, covers, COVER_PIXELS).value else null
     val colors = cover?.colors
-    val picture by produceState<QuotePicture?>(null, shared, origin.title, origin.author, origin.place, isOnCover, cover) {
+    val picture by produceState<QuotePicture?>(null, shared, origin.title, origin.author, origin.place, isOnCover, hasLogo, cover) {
         if (isOnCover && colors == null) return@produceState
         value = withContext(Dispatchers.Default) {
             val app = AppServices.current
             val font = app.pageFont(shared.settings.getProperty(PropNames.Engine.PROP_FONT_FACE, ""))
             val look = if (colors == null) paperOf(shared.settings, font)
             else QuoteLook(Color(colors.ground(.55f, .17f)), Color(0xFFF4EEE2), null, false, font)
-            QuotePicture(shared.quote, origin, cover?.cover?.takeIf { origin.title != null || origin.author != null }, look, app.printedText)
+            QuotePicture(shared.quote, origin, cover?.cover?.takeIf { origin.title != null || origin.author != null }, look, app.printedText, if (hasLogo) readLogo() else null)
         }
     }
     return picture
+}
+
+private suspend fun readLogo(): QuoteLogo {
+    suspend fun lines(name: String) = Res.readBytes("files/$name").decodeToString().lines().filter { it.isNotEmpty() }
+    fun path(data: String) = PathParser().parsePathString(data).toPath()
+    val mark = Path()
+    for (line in lines("ruina_mark.txt")) mark.addPath(path(line))
+    val name = Path()
+    for (line in lines("ruina_name.txt")) name.addPath(path(line.substringAfter('\t')), Offset(line.substringBefore('\t').toFloat(), 0f))
+    // Next to the book it is as high as the pages
+    name.transform(Matrix().apply { scale(y = NAME_HEIGHT) })
+    return QuoteLogo(mark, name)
 }
 
 /** The paper of the page. */
@@ -252,5 +274,6 @@ private fun paperOf(settings: SRProperties, font: FontFamily): QuoteLook {
     )
 }
 
+private const val NAME_HEIGHT = .62f
 private const val COVER_PIXELS = 220
 private const val TEXTURE_PIXELS = 1080

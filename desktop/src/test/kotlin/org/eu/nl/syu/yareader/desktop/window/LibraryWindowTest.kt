@@ -36,6 +36,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performImeAction
@@ -650,6 +651,15 @@ class LibraryWindowTest {
         val picture = ImageIO.read(copiedPicture!!.inputStream())
         assertEquals(1080, picture.width)
         assertTrue(picture.height in 600..1600)
+        val withLogo = copiedPicture!!
+        // The last one: the logo
+        onAllNodes(isToggleable()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        waitUntil("the logo is gone", 5_000) {
+            tap("Copy")
+            waitForIdle()
+            !copiedPicture.contentEquals(withLogo)
+        }
         tap("Text")
         onNode(hasText("Chapter") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()

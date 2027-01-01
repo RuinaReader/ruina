@@ -123,6 +123,14 @@ write(RES / "drawable/app_icon_monochrome.xml", vector(paths(mark), PLACE))
 # In notifications, as large as it fits
 write(RES / "drawable/ic_logo.xml", vector(paths(mark), 'android:translateX="-17.7" android:translateY="-19.2"', 74, 74, 24))
 
+# On pictures of quotes, in the colour of their text
+write(SHARED / "files/ruina_mark.txt", "".join(p.get("d") + "\n" for p in mark.iter(SVG + "path")))
+# Its letters, each with the place where it begins
+name = ET.parse(HERE / "one-colour/ruina-wordmark-black.svg").getroot()
+write(SHARED / "files/ruina_name.txt", "".join(
+    re.search(r"[0-9.]+", p.get("transform")).group() + "\t" + p.get("d") + "\n" for p in name.iter(SVG + "path")
+))
+
 banner = finished((HERE / f"banner/ruina-banner-{DEFAULT}.svg").read_text())
 render(banner.replace('viewBox="0 0 280 108"', 'viewBox="0 -14.36 280 136.72"').replace('<rect width="280" height="108"', '<rect y="-20" width="280" height="150"'), 1024, STORE / "featureGraphic.png", "-h", "500")
 print(len(colors), "icons:", " ".join(n for n, _, _ in colors))
