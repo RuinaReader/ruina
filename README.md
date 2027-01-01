@@ -73,7 +73,7 @@ Build, test, and local CI instructions can be found in [`BUILDING.md`](BUILDING.
 - Books are drawn by [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng), with [changes of our own](vendor/README.md)
 - Ruina was called YAReader until December 2026. It started as a fork of lxreader, which itself goes back to CoolReader
 - [`CONTRIBUTORS.md`](CONTRIBUTORS.md) lists contributors and maintainers
-- The logo, the icons and the banner were drawn by [Comodinoh](https://github.com/Comodinoh)
+- The logo, the icons and the banner were generated as code with Claude
 
 ## License
 

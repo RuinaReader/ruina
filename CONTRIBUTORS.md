@@ -4,6 +4,7 @@ The "Ruina Contributors" copyright designation in the source files ("YAReader Co
 
 * syulze <git@syu.nl.eu.org> - Lead Developer / Maintainer
 * [Comodinoh](https://github.com/Comodinoh) - Developer
+* Claude (Lead Orange Butthole)
 
 ## Lineage & Acknowledgements
 
