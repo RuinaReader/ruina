@@ -34,6 +34,7 @@
 #include "lvdocviewcmd_extra.h"
 
 #include <crbookformats.h>
+#include <fb2def.h>
 #include <ldomdocument.h>
 #include <lvcolordrawbuf.h>
 #include <lvgraydrawbuf.h>
@@ -1033,6 +1034,24 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelection_1native(
   return JNI_FALSE;
 }
 
+/// The engine doesn't draw it: whoever shows the page does, so that it needn't
+/// be drawn again for each move of a finger
+static bool selectRange(LVDocView *docView, ldomXRange &range, bool isWholeWords) {
+  if (range.getStart().isNull() || range.getEnd().isNull())
+    return false;
+  if (isWholeWords) {
+    if (!range.getStart().isVisibleWordStart())
+      range.getStart().prevVisibleWordStart();
+    if (!range.getEnd().isVisibleWordEnd())
+      range.getEnd().nextVisibleWordEnd();
+  }
+  if (range.isNull())
+    return false;
+  range.setFlags(0);
+  docView->selectRange(range);
+  return true;
+}
+
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    selectText_native
@@ -1048,48 +1067,163 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_selectText_1native(
     CRLog::debug("selectText_native: document is not opened");
     return JNI_FALSE;
   }
-  lvPoint startpt(start_x, start_y);
-  lvPoint endpt(end_x, end_y);
-  ldomXPointer startxp = docView->getNodeByPoint(startpt);
-  ldomXPointer endxp = docView->getNodeByPoint(endpt);
-  if (!startxp.isNull() && !endxp.isNull()) {
-    ldomXRange r(startxp, endxp);
-    if (!r.getStart().isNull() && !r.getEnd().isNull()) {
-      r.sort();
-      if (sticky_bounds) {
-        if (!r.getStart().isVisibleWordStart())
-          r.getStart().prevVisibleWordStart();
-        if (!r.getEnd().isVisibleWordEnd())
-          r.getEnd().nextVisibleWordEnd();
-      }
-      if (!r.isNull()) {
-        // lString32 end = r.getEnd().toString();
-        // CRLog::debug("Range: %s - %s", UnicodeToUtf8(start).c_str(),
-        // UnicodeToUtf8(end).c_str());
-        r.setFlags(1);
-        docView->selectRange(r);
-        return JNI_TRUE;
-      }
+  ldomXPointer start = docView->getNodeByPoint(lvPoint(start_x, start_y));
+  ldomXPointer end = docView->getNodeByPoint(lvPoint(end_x, end_y));
+  if (start.isNull() || end.isNull())
+    return JNI_FALSE;
+  ldomXRange range(start, end);
+  range.sort();
+  return selectRange(docView, range, sticky_bounds) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_extendSelection_1native(
+    JNIEnv *env_, jobject, jlong instance, jstring jFrom, jstring jTo, jint x,
+    jint y, jboolean sticky_bounds) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  auto *docView = wrapper->getDocView();
+  if (!docView->isDocumentOpened())
+    return JNI_FALSE;
+  CRJNIEnv env(env_);
+  ldomDocument *doc = docView->getDocument();
+  ldomXPointerEx from(doc->createXPointer(env.fromJavaString(jFrom)));
+  ldomXPointerEx to(doc->createXPointer(env.fromJavaString(jTo)));
+  ldomXPointerEx place(docView->getNodeByPoint(lvPoint(x, y)));
+  if (from.isNull() || to.isNull() || place.isNull())
+    return JNI_FALSE;
+  // What is between the place and the far end of that which stays
+  bool isBefore = place.compare(from) < 0;
+  ldomXRange range(isBefore ? place : from, isBefore ? to : place);
+  if (!isBefore && place.compare(to) < 0)
+    range.setEnd(to);
+  return selectRange(docView, range, sticky_bounds) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jintArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionPlaces_1native(
+    JNIEnv *env_, jobject, jlong instance) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  auto *docView = wrapper->getDocView();
+  LVArray<jint> places;
+  if (docView->isDocumentOpened()) {
+    ldomXRangeList &selections = docView->getDocument()->getSelections();
+    LVArray<lvRect> lines;
+    if (selections.length() > 0 && !selections[0]->isNull())
+      selections[0]->getSegmentRects(lines);
+    int height = docView->GetHeight();
+    for (int i = 0; i < lines.length(); i++) {
+      lvPoint corner(lines[i].left, lines[i].top);
+      // Not on a page that is shown
+      if (!docView->docToWindowPoint(corner))
+        continue;
+      int bottom = corner.y + lines[i].height();
+      if (bottom <= 0 || corner.y >= height)
+        continue;
+      places.add(corner.x);
+      places.add(corner.y);
+      places.add(corner.x + lines[i].width());
+      places.add(bottom);
     }
   }
-  return JNI_FALSE;
+  jintArray res = env_->NewIntArray(places.length());
+  if (nullptr != res && places.length() > 0)
+    env_->SetIntArrayRegion(res, 0, places.length(), places.get());
+  return res;
+}
+
+/// whether a <br> is right before the text
+static bool isAfterBreak(ldomNode *text, ldomNode *block) {
+  for (ldomNode *node = text; node && node != block; node = node->getParentNode()) {
+    int index = node->getNodeIndex();
+    if (index > 0) {
+      ldomNode *before = node->getParentNode()->getChildNode(index - 1);
+      return before && before->isElement() && before->getNodeId() == el_br;
+    }
+  }
+  return false;
+}
+
+/// Each paragraph begins with a line break (1: the next line of the same one)
+/// and, if it is in the middle of the page, 2. 3 and a digit are before text in
+/// another style: 1 italic, 2 bold, 4 raised
+JNIEXPORT jstring JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionText_1native(
+    JNIEnv *env_, jobject, jlong instance, jint most) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  auto *docView = wrapper->getDocView();
+  lString32 text;
+  if (docView->isDocumentOpened() && docView->getDocument()->getSelections().length() > 0) {
+    ldomXRange range(*docView->getDocument()->getSelections()[0]);
+    // Nobody wants to show others half a word
+    if (!range.getStart().isVisibleWordStart())
+      range.getStart().prevVisibleWordStart();
+    if (!range.getEnd().isVisibleWordEnd())
+      range.getEnd().nextVisibleWordEnd();
+    ldomXPointerEx end = range.getEnd();
+    ldomXPointerEx pos = range.getStart();
+    ldomNode *block = NULL;
+    int styleBefore = 0;
+    bool isThere = !pos.isNull() && !end.isNull() && (pos.isText() || pos.nextText());
+    for (; isThere && pos.compare(end) < 0 && text.length() < most; isThere = pos.nextText()) {
+      ldomNode *node = pos.getNode();
+      ldomNode *parent = node->getParentNode();
+      if (!pos.isVisible() || !parent)
+        continue;
+      lString32 part = node->getText();
+      if (node == end.getNode())
+        part = part.substr(0, end.getOffset());
+      part = part.substr(pos.getOffset());
+      ldomNode *itsBlock = pos.getFinalNode();
+      if (itsBlock != block) {
+        if (part.empty() || part == U" ")
+          continue;
+        block = itsBlock;
+        styleBefore = 0;
+        text << U"\n";
+        if (block && !block->getStyle().isNull() && block->getStyle()->text_align == css_ta_center)
+          text << lChar32(2);
+      } else if (isAfterBreak(node, block)) {
+        text << lChar32(1);
+      }
+      css_style_ref_t style = parent->getStyle();
+      int now = 0;
+      if (!style.isNull()) {
+        if (style->font_style == css_fs_italic || style->font_style == css_fs_oblique)
+          now |= 1;
+        if (style->font_weight == css_fw_bold || style->font_weight == css_fw_bolder ||
+            (style->font_weight >= css_fw_600 && style->font_weight <= css_fw_900))
+          now |= 2;
+        if (style->vertical_align.type == css_val_unspecified && style->vertical_align.value == css_va_super)
+          now |= 4;
+      }
+      if (now != styleBefore) {
+        text << lChar32(3) << lChar32('0' + now);
+        styleBefore = now;
+      }
+      text << part;
+    }
+  }
+  CRJNIEnv env(env_);
+  return env.toJavaString(text);
 }
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    clearSelection_native
- * Signature: (J)V
+ * Signature: (J)Z
  */
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_clearSelection_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
   if (!docView->isDocumentOpened()) {
     CRLog::debug("clearSelection_native: document is not opened");
-    return;
+    return JNI_FALSE;
   }
+  bool wasDrawn = docView->getMarkedRanges()->length() > 0;
   docView->clearSelection();
+  return wasDrawn ? JNI_TRUE : JNI_FALSE;
 }
 
 /*
@@ -1110,7 +1244,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_docToWindowPoint_1native(
   CRIntField point_x(pointAcc, "x");
   CRIntField point_y(pointAcc, "y");
   lvPoint point(point_x.get(), point_y.get());
-  docView->docToWindowPoint(point, true);
+  if (!docView->docToWindowPoint(point, true))
+    return JNI_FALSE;
   point_x.set(point.x);
   point_y.set(point.y);
   return JNI_TRUE;

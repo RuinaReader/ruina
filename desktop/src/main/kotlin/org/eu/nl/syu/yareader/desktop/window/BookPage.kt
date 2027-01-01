@@ -32,6 +32,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import java.lang.foreign.MemorySegment
@@ -53,6 +56,7 @@ import org.eu.nl.syu.yareader.reader.PageMotion
 import org.eu.nl.syu.yareader.reader.PageSurface
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.reader.ReaderSession
+import org.eu.nl.syu.yareader.reader.TextSelection
 import org.eu.nl.syu.yareader.settings.PageAnimationType
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -151,8 +155,22 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
 
     override fun show(images: PageImages) {
         val picture = images.use { it?.let(::pictureOf) } ?: return
-        TaskQueues.main.post { if (isCleared) picture.close() else replace(picture) }
+        val selected = session.selection.marked
+        TaskQueues.main.post {
+            if (isCleared) picture.close()
+            else {
+                replace(picture)
+                marked = selected
+            }
+        }
     }
+
+    override fun showSelection() {
+        val selected = session.selection.marked
+        TaskQueues.main.post { marked = selected }
+    }
+
+    private var marked by mutableStateOf<TextSelection.Marked?>(null)
 
     /** On the thread of the engine, so that nobody draws into the pixels in the meantime. */
     private fun pictureOf(page: PageImage) = Picture(imageOf(page.pixels as BufferTarget))
@@ -273,7 +291,10 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
             val turning = turn
             if (turning == null) {
                 drawRect(shown?.let { Color(session.backgroundColor).copy(alpha = 1f) } ?: paper)
-                shown?.let { draw(it, 0) }
+                shown?.let {
+                    draw(it, 0)
+                    marked?.let { selected -> drawSelection(it, selected) }
+                }
             } else {
                 val side = if (turning.direction > 0) 1 else -1
                 when (turning.kind) {
@@ -302,6 +323,18 @@ class BookPage(private val animation: () -> PageAnimationType) : PageSurface {
         val x = ((size.width - image.width) / 2).roundToInt() + left
         val y = ((size.height - image.height) / 2).roundToInt() + top
         drawIntoCanvas { it.nativeCanvas.drawImage(image, x.toFloat(), y.toFloat()) }
+    }
+
+    private fun DrawScope.drawSelection(picture: Picture, selected: TextSelection.Marked) {
+        val tint = session.selectionTint
+        val x = ((size.width - picture.image.width) / 2).roundToInt().toFloat()
+        val y = ((size.height - picture.image.height) / 2).roundToInt().toFloat()
+        selected.forEachLine { left, top, right, bottom ->
+            drawRect(
+                Color(tint.color), Offset(x + left, y + top), Size((right - left).toFloat(), (bottom - top).toFloat()),
+                blendMode = if (tint.isLight) BlendMode.Screen else BlendMode.Multiply
+            )
+        }
     }
 
     private fun DrawScope.drawPaper(turning: Turn) {

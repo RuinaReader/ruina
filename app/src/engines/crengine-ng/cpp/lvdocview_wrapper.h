@@ -306,11 +306,35 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_selectText_1native
         (JNIEnv *, jobject, jlong, jint, jint, jint, jint, jboolean);
 
 /*
+ * Method:    extendSelection_native
+ * Signature: (JLjava/lang/String;Ljava/lang/String;IIZ)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_extendSelection_1native
+        (JNIEnv *, jobject, jlong, jstring, jstring, jint, jint, jboolean);
+
+/*
+ * Method:    getSelectionPlaces_native
+ * Signature: (J)[I
+ */
+JNIEXPORT jintArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionPlaces_1native
+        (JNIEnv *, jobject, jlong);
+
+/*
+ * Method:    getSelectionText_native
+ * Signature: (JI)Ljava/lang/String;
+ */
+JNIEXPORT jstring JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionText_1native
+        (JNIEnv *, jobject, jlong, jint);
+
+/*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    clearSelection_native
- * Signature: (J)V
+ * Signature: (J)Z
  */
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_clearSelection_1native
         (JNIEnv *, jobject, jlong);
 

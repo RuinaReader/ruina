@@ -245,6 +245,8 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `ReaderSession` in `:core` is everything about the open book: loading, pages, commands, place, selection, bookmarks, reading time. It knows no view; what it shows is in `state`, and it draws on a `PageSurface`. Put logic there, not in a view
 - It is used on the main thread and works on the thread of the engine. Changes of title, series or bookmarks made elsewhere while the book is open have to be told to it (`onBookEdited`, `onSeriesChanged`)
 - `ReaderView` of `:app` shows the pages on Android and has the gestures, keys and the voice. What it wants of the window is in `ReaderHost`: navigation, messages, device
+- The page isn't drawn again while text is selected: `TextSelection` only asks the engine for the places of the lines, and the surface draws them over the page in the colour of `SelectionTint`. The engine draws only search results and what is read aloud
+- `QuoteScreen` shares selected text as a picture (`QuotePicture`) or as text. Giving something to other apps or the clipboard is `AppServices.sharing`
 - `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
 - `ReaderSessionTest` runs with the real engine on both systems
 - `ReadingClock` counts the reading time by pages: skimmed pages, short looks into a book and hours on one page don't count. A sitting is one `ReadingSession` that grows; `words` and `wordsTime` of it give the reading speed. Never count time by how long a book is open

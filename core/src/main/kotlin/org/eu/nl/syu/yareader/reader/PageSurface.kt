@@ -45,4 +45,7 @@ interface PageSurface {
 
     /** Shows the current page of [images], which was just drawn. On the thread of the engine. */
     fun show(images: PageImages)
+
+    /** The page is the same, but [TextSelection.marked] is not. On the thread of the engine. */
+    fun showSelection()
 }

@@ -343,7 +343,6 @@ void ldomXRange::getSegmentRects(LVArray<lvRect>& rects) {
     lvRect lineStartRect = lvRect();
     lvRect nodeStartRect = lvRect();
     lvRect curCharRect = lvRect();
-    lvRect prevCharRect = lvRect();
     ldomNode* prevFinalNode = NULL; // to add rect when we cross final nodes
 
     // We process range text node by text node (I thought rects' y-coordinates
@@ -493,45 +492,45 @@ void ldomXRange::getSegmentRects(LVArray<lvRect>& rects) {
         }
 
         // 3) Current text node's end is not on our line:
-        // scan it char by char to see where it changes line
-        // (we could use binary search to reduce the number of iterations)
-        curPos.setOffset(startOffset);
-        prevCharRect = nodeStartRect;
-        for (int i = startOffset + 1; i <= textLen - 1; i++) {
-            // skip spaces (but let soft-hyphens in, so they are part of the
-            // highlight when they are shown at end of line)
-            lChar32 c = nodeText[i];
-            if (c == ' ') // || c == 0x00AD)
-                continue;
-            curPos.setOffset(i);
-            curCharRect = lvRect(); // reset
-            if (!curPos.getRectEx(curCharRect, true)) {
-                // printf("#### curPos.getRectEx(char=%d) failed\n", i);
-                // Can happen with non-break-space and may be others,
-                // just try with next char
-                continue;
-            }
-            if (curPos.compare(rangeEnd) >= 0) {
-                // should not happen, we should have dealt with it as 1)
-                // printf("??????????? curPos.getRectEx(char=%d) end of range\n", i);
-                go_on = false;        // don't break yet, need to add what we met before
-                curCharRect.top = -1; // force adding prevCharRect
-            }
-            if (curCharRect.top != nodeStartRect.top) { // no more on the same line
-                if (!prevCharRect.isEmpty()) {          // (should never be empty)
-                    // We got previously a rect on this line: it's the end of line
-                    lineStartRect.extend(prevCharRect);
-                    rects.add(lineStartRect);
+        // look by halves where it changes line: for a long paragraph, the place
+        // of each of its chars would take far too long
+        int onLine = startOffset; // the last char that is known to be on our line
+        lvRect onLineRect = nodeStartRect;
+        int beyond = textLen; // from here on, all chars are on later lines
+        int beyondPos = curPos.getOffset(); // the first known one of them
+        lvRect beyondRect = curCharRect;
+        while (beyond - onLine > 1) {
+            int middle = (onLine + beyond) / 2;
+            int found = -1;
+            // Spaces have no place, and others may have none (soft-hyphens do have
+            // one, so they are part of the highlight at the end of a line)
+            for (int i = middle; i < beyond; i++) {
+                if (nodeText[i] == ' ')
+                    continue;
+                curPos.setOffset(i);
+                curCharRect = lvRect(); // reset
+                if (curPos.getRectEx(curCharRect, true)) {
+                    found = i;
+                    break;
                 }
-                // Continue with this text node, but on a new line
-                nodeStartRect = curCharRect;
-                lineStartRect = lvRect(); // reset
-                break;                    // break for (i<textLen) loop
             }
-            prevCharRect = curCharRect; // still on the line: candidate for end of line
-            if (!go_on)
-                break; // we're done
+            if (found >= 0 && curCharRect.top == nodeStartRect.top) {
+                onLine = found;
+                onLineRect = curCharRect;
+            } else {
+                beyond = middle;
+                if (found >= 0) {
+                    beyondPos = found;
+                    beyondRect = curCharRect;
+                }
+            }
         }
+        lineStartRect.extend(onLineRect);
+        rects.add(lineStartRect);
+        // Continue with this text node, but on a new line
+        curPos.setOffset(beyondPos);
+        nodeStartRect = beyondRect;
+        lineStartRect = lvRect(); // reset
     }
     // Add any lineStartRect not yet added
     if (!lineStartRect.isEmpty()) {

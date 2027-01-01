@@ -102,6 +102,7 @@ class EngineTest {
         assertTrue(picture!!.width >= 8 && picture.height >= 8)
         assertNull(document.getEmbeddedImage(0, 0, TestEngine.allocator))
         // Points of the document move with the page
+        document.processCommand(ReaderCommand.DCMD_BEGIN, 0)
         val point = document.docToWindowPoint(10, 20)
         assertNotNull(point)
     }

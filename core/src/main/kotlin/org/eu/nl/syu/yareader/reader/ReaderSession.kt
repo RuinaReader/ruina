@@ -167,7 +167,18 @@ class ReaderSession(
 
     /** The color behind the text, for where no page is. */
     @Volatile
-    var backgroundColor = 0
+    var backgroundColor = 0xFFFFFF
+        private set
+
+    @Volatile
+    private var textColor = 0
+
+    @Volatile
+    private var accentColor = 0x808080
+
+    /** For [TextSelection.marked]. */
+    @Volatile
+    var selectionTint = SelectionTint.of(0xFFFFFF, 0, 0x808080)
         private set
 
     /** The user has chosen to scroll instead of turning pages. */
@@ -637,7 +648,15 @@ class ReaderSession(
     }
 
     /** The colour of the ribbon in the status bar, which marks the open page. */
-    fun setAccentColor(color: Int) = change { document.setStatusAccentColor(color) }
+    fun setAccentColor(color: Int) {
+        accentColor = color
+        tintSelection()
+        change { document.setStatusAccentColor(color) }
+    }
+
+    private fun tintSelection() {
+        selectionTint = SelectionTint.of(backgroundColor, textColor, accentColor)
+    }
 
     /** @param isDrawn false if the page is about to get another size, and is drawn then */
     fun setScreenShape(shape: ScreenShape, isDrawn: Boolean) = BackgroundThread.executeBackground {
@@ -709,6 +728,9 @@ class ReaderSession(
         props.setInt(PropNames.Engine.PROP_RENDER_DPI, Utils.DPI_OF_BOOKS)
         useBackground(props.getProperty(PropNames.App.BACKGROUND_IMAGE, ""))
         backgroundColor = props.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF)
+        textColor = props.getColor(PropNames.Engine.PROP_FONT_COLOR, 0)
+        tintSelection()
+        props.setColor(PropNames.Engine.PROP_HIGHLIGHT_SELECTION_COLOR, SelectionTint.plain(backgroundColor, textColor))
         // Has no effect when using legacy rendering
         if (!language.isNullOrEmpty() && props.getBool(PropNames.App.TEXTLANG_FALLBACK_MAIN_LANG_AUTOSET, true)) {
             props.setProperty(PropNames.Engine.PROP_TEXTLANG_MAIN_LANG, language)
@@ -806,6 +828,11 @@ class ReaderSession(
         onEngine({
             if (id == lastDraw) surface.unlessTurning(::drawPage)
         }, onDrawn)
+    }
+
+    /** The page is the same, only what is marked on it has changed. On the thread of the engine. */
+    internal fun showSelection() {
+        surface.unlessTurning(surface::showSelection)
     }
 
     /** The page doesn't look as it did. Can be called from any thread. */
@@ -1121,6 +1148,22 @@ class ReaderSession(
         }
     }
 
+    /** What the user has selected now, for others to read. Null if that is nothing. */
+    suspend fun quoteOfSelection(): Quote? {
+        val about = bookmarkOfSelection() ?: return null
+        val page = shownPosition?.pageNo?.plus(1)
+        val current = book
+        val text = BackgroundThread.await { document.getSelectionText(MOST_QUOTED) } ?: return null
+        val paragraphs = Quote.parse(text).ifEmpty { return null }
+        return Quote(
+            paragraphs,
+            title = current?.title?.ifBlank { null },
+            authors = current?.authors.orEmpty().filter { it.isNotBlank() }.joinToString(", ").ifEmpty { null },
+            chapter = about.titleText?.ifBlank { null },
+            page = page
+        )
+    }
+
     // ---- What others know about the book
 
     /**
@@ -1194,6 +1237,9 @@ class ReaderSession(
 
         /** Of one page, in characters. */
         private const val MOST_TEXT = 50_000
+
+        /** As much as [Selection.text] has. */
+        private const val MOST_QUOTED = 8192
 
         /** In milliseconds. */
         private const val SAVE_DELAY = 2_000L

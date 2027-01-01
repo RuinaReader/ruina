@@ -27,6 +27,7 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.reader.ScreenShape
 import org.eu.nl.syu.yareader.reader.SearchResultItem
+import org.eu.nl.syu.yareader.reader.Quote
 import org.eu.nl.syu.yareader.reader.Selection
 import java.util.Properties
 
@@ -275,7 +276,7 @@ interface EngineDocument {
     fun getSelection(): Selection?
 
     /**
-     * Selects text in the specified rectangle.
+     * Selects text in the specified rectangle. See [getSelectionPlaces] for how it gets to be seen.
      * @param startX x coordinate of the start of the selection
      * @param startY Y coordinate of the start of the selection
      * @param endX x coordinate of the end of the selection
@@ -293,9 +294,31 @@ interface EngineDocument {
         selection: Selection? = null
     ): Boolean
 
-    fun clearSelection()
+    /**
+     * Selects what is between a place on the page and something that stays selected.
+     *
+     * @param from where that begins, as in [Selection.startXPtr]. @param to where it ends; can be the same
+     * @param isWholeWords both ends go on to the end of their word
+     * @param selection is told about the result
+     * @return false if there is no text
+     */
+    fun extendSelection(from: String, to: String, x: Int, y: Int, isWholeWords: Boolean, selection: Selection): Boolean
 
-    /** Where a point of the document is on the screen now. The end of a page still belongs to it. Null if no book is open. */
+    /**
+     * Where the selected text is on the page that is shown. The engine doesn't draw it, except for what it has found
+     * or chosen by itself: a search result or a sentence.
+     *
+     * @return left, top, right and bottom of each line
+     */
+    fun getSelectionPlaces(): IntArray
+
+    /** The selected text in whole words, with what is left of its look, see [Quote.parse]. Not much longer than [most] characters. */
+    fun getSelectionText(most: Int): String?
+
+    /** @return whether the engine has drawn something of it, so that the page looks different now */
+    fun clearSelection(): Boolean
+
+    /** Where a point of the document is on the screen now. The end of a page still belongs to it. Null if it can't be seen, or no book is open. */
     fun docToWindowPoint(x: Int, y: Int): PagePoint?
 
     /**

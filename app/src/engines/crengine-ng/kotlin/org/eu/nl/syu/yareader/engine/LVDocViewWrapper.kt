@@ -647,15 +647,24 @@ class LVDocViewWrapper : EngineDocument {
         }
     }
 
-    override fun clearSelection() {
+    override fun extendSelection(from: String, to: String, x: Int, y: Int, isWholeWords: Boolean, selection: Selection): Boolean = onView(false) {
+        extendSelection_native(it, from, to, x, y, isWholeWords) && getSelection_native(it, selection)
+    }
+
+    override fun getSelectionPlaces(): IntArray = onView(null) { getSelectionPlaces_native(it) } ?: IntArray(0)
+
+    override fun getSelectionText(most: Int): String? = onView(null) { getSelectionText_native(it, most) }
+
+    override fun clearSelection(): Boolean = onView(false) { clearSelection_native(it) }
+
+    /** @return [otherwise] if this is closed already */
+    private inline fun <T> onView(otherwise: T, work: (Long) -> T): T {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
-            return
+            return otherwise
         }
-        synchronized(mSyncObject) {
-            clearSelection_native(mNativeDataPointer)
-        }
+        return synchronized(mSyncObject) { work(mNativeDataPointer) }
     }
 
     override fun docToWindowPoint(x: Int, y: Int): PagePoint? {
@@ -907,7 +916,10 @@ class LVDocViewWrapper : EngineDocument {
         stickyBounds: Boolean
     ): Boolean
 
-    private external fun clearSelection_native(instance: Long)
+    private external fun extendSelection_native(instance: Long, from: String, to: String, x: Int, y: Int, isWholeWords: Boolean): Boolean
+    private external fun getSelectionPlaces_native(instance: Long): IntArray?
+    private external fun getSelectionText_native(instance: Long, most: Int): String?
+    private external fun clearSelection_native(instance: Long): Boolean
     private external fun docToWindowPoint_native(instance: Long, point: PagePoint): Boolean
     private external fun setBookmarks_native(instance: Long, bookmarks: Array<Bookmark>?)
     private external fun setForceScrollViewMode_native(instance: Long, value: Boolean): Boolean

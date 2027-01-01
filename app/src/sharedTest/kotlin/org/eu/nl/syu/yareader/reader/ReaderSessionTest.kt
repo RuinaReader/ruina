@@ -75,6 +75,10 @@ class ReaderSessionTest {
         override fun unlessTurning(work: () -> Unit) = !isTurning.also { if (!it) work() }
         override fun stopTurning() { isTurning = false }
         override fun show(images: PageImages) { shown++ }
+
+        @Volatile
+        var marked = 0
+        override fun showSelection() { marked++ }
     }
 
     private object EnglishTexts : ReaderSession.Texts {
@@ -559,9 +563,7 @@ class ReaderSessionTest {
         val word = session.selection.current!!.text!!
         assertTrue(word, word.isNotBlank() && word.trim().split(Regex("\\s+")).size <= 2)
         onMain {
-            session.selection.from.run { x = 100; y = 200 }
-            session.selection.to.run { x = 500; y = 600 }
-            session.selection.update(isWholeWords = true, isFinal = true)
+            session.selection.drag(100, 200, 500, 600, isWholeWords = true, isFinal = true)
         }
         settle()
         val text = session.selection.current!!.text!!
@@ -575,6 +577,42 @@ class ReaderSessionTest {
         assertEquals("cleared", events.last())
         session.end()
         assertEquals(text, stored().run { (0 until bookmarkCount).map(::getBookmark) }.single { it.type == Bookmark.TYPE_COMMENT }.posText)
+    }
+
+    @Test
+    fun oneEndOfTheSelectionStays() {
+        val session = session().open()
+        session.goToPageWithMostText()
+        onMain { session.selection.selectWord(300, 400, isFinal = false) }
+        settle()
+        val word = session.selection.current!!
+        val drawn = screen.shown
+        // Over the word and back to it, as a finger does
+        for (y in listOf(200, 600, 210, 590, 400)) {
+            onMain { session.selection.extendTo(300, y, isWholeWords = true, isFinal = false) }
+            settle()
+            assertTrue(session.selection.current!!.text!!.contains(word.text!!.trim()))
+        }
+        assertEquals(word.text, session.selection.current!!.text)
+        // The end is held, and goes over the beginning
+        onMain {
+            session.selection.hold(isStart = false)
+            session.selection.extendTo(300, 200, isWholeWords = false, isFinal = false)
+        }
+        settle()
+        assertEquals(word.startXPtr, session.selection.current!!.endXPtr)
+        onMain { session.selection.extendTo(500, 600, isWholeWords = false, isFinal = true) }
+        settle()
+        assertEquals(word.startXPtr, session.selection.current!!.startXPtr)
+        assertEquals("the page itself is not drawn for it", drawn, screen.shown)
+        assertTrue(screen.marked > 5)
+        val marked = session.selection.marked!!
+        assertTrue("${marked.lines.size / 4} lines", marked.lines.size / 4 > 3)
+        marked.forEachLine { left, top, right, bottom -> assertTrue(left < right && top < bottom && top >= 0 && right <= 600 && bottom <= 800) }
+        val quote = await { withContext(TaskQueues.main.asDispatcher()) { session.quoteOfSelection() } }!!
+        val (selected, quoted) = listOf(session.selection.current!!.text!!, quote.text).map { text -> text.filterNot { it.isWhitespace() } }
+        assertTrue("$selected in $quoted", selected in quoted && quoted.length < selected.length + 40)
+        session.end()
     }
 
     @Test
@@ -604,16 +642,13 @@ class ReaderSessionTest {
         settle()
         assertTrue(session.selection.isBeginning)
         onMain {
-            session.selection.from.run { x = 100; y = 300 }
-            session.selection.to.run { x = 500; y = 400 }
-            session.selection.update(isWholeWords = true, isFinal = false)
+            session.selection.drag(100, 300, 500, 400, isWholeWords = true, isFinal = false)
         }
         settle()
         assertTrue(session.images.isPageMode)
         val height = session.selection.current!!.startHandleWndPos.y
         onMain {
-            session.selection.to.run { x = 500; y = 760 }
-            session.selection.update(isWholeWords = true, isFinal = false)
+            session.selection.drag(100, 300, 500, 760, isWholeWords = true, isFinal = false)
         }
         settle()
         settle()
