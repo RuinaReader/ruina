@@ -3,6 +3,9 @@ name: Check
 on:
   push:
     branches: [main]
+    # Nothing to test, if all that a push changes is among these. Don't use [skip ci] for it:
+    # a tag on such a commit would not be released either
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
 
 # Only the newest commit of a branch matters

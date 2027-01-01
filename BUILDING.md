@@ -113,7 +113,7 @@ Two workflows do the same on GitHub, see `.github/workflows`:
 
 | Workflow | When | What |
 |---|---|---|
-| **Check** | each push to `main`, each pull request | Builds the engine and the Android app, runs the tests with the real engine |
+| **Check** | each push to `main` that changes more than `.md` files and `docs`, each pull request | Builds the engine and the Android app, runs the tests with the real engine |
 | **Release** | a tag such as `825-beta` is pushed | Builds and signs all files of a release, and puts them into a **draft** |
 
 The engine takes long, so it is only built again after a change in it.
