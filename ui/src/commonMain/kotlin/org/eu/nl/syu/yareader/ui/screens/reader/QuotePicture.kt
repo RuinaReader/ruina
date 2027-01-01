@@ -94,8 +94,7 @@ class QuotePicture(quote: Quote, origin: QuoteOrigin, private val cover: ImageBi
             val style = TextStyle(
                 color = look.ink, fontSize = size.sp, fontFamily = look.font, lineHeight = LINE.em,
                 textAlign = if (paragraph.isCentered) TextAlign.Center else TextAlign.Start,
-                // As in a book: a paragraph after another one begins a little to the right
-                textIndent = if (before != null && !before.isCentered && !paragraph.isCentered) TextIndent(firstLine = (size * 1.3f).sp) else null,
+                textIndent = if (quote.isIndented(index)) TextIndent(firstLine = (size * 1.3f).sp) else null,
                 lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
             )
             val line = text.layout(styled(paragraph), style, room)

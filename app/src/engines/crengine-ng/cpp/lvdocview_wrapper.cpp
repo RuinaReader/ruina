@@ -1188,9 +1188,22 @@ static bool isAfterBreak(ldomNode *text, ldomNode *block) {
   return false;
 }
 
+/// whether the book begins this paragraph a little to the right, and nothing of
+/// it is before the place
+static bool isIndentedStart(const ldomXPointerEx &place, ldomNode *block) {
+  if (!block || block->getStyle().isNull())
+    return false;
+  css_length_t indent = block->getStyle()->text_indent;
+  // The lowest bit: all lines but the first one
+  if (indent.value <= 0 || (indent.value & 1))
+    return false;
+  ldomXPointerEx before(place);
+  return !before.prevVisibleWordStart(true);
+}
+
 /// Each paragraph begins with a line break (1: the next line of the same one)
-/// and, if it is in the middle of the page, 2. 3 and a digit are before text in
-/// another style: 1 italic, 2 bold, 4 raised
+/// and, if it is in the middle of the page, 2, or if its first line is indented,
+/// 4. 3 and a digit are before text in another style: 1 italic, 2 bold, 4 raised
 JNIEXPORT jstring JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionText_1native(
     JNIEnv *env_, jobject, jlong instance, jint most) {
@@ -1224,6 +1237,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionText_1native(
         text << U"\n";
         if (block && !block->getStyle().isNull() && block->getStyle()->text_align == css_ta_center)
           text << lChar32(2);
+        else if (isIndentedStart(pos, block))
+          text << lChar32(4);
       } else if (isAfterBreak(node, block)) {
         text << lChar32(1);
       }

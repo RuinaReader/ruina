@@ -35,6 +35,17 @@ class QuoteTest {
     }
 
     @Test
+    fun firstLinesAreIndentedAsInTheBook() {
+        fun indented(text: String) = Quote(Quote.parse(text), null, null, null, null).run { paragraphs.indices.map(::isIndented) }
+        assertEquals("from the middle of a paragraph", listOf(false, true), indented("\none\n\u0004two"))
+        assertEquals("from its beginning", listOf(true, true), indented("\n\u0004one\n\u0004two"))
+        assertEquals("the book indents nothing", listOf(false, true, false, false), indented("\none\ntwo\n\u0002* * *\nthree"))
+        assertEquals("after a break", listOf(true, false, false, true), indented("\n\u0004one\n\u0002* * *\ntwo\n\u0004three"))
+        assertEquals("alone", listOf(false), indented("\n\u0004one"))
+        assertEquals("two", Quote.parse("\n\u0004two").single().text)
+    }
+
+    @Test
     fun selectedTextCanBeRead() {
         // Paper, text and accent of bright, sepia, gray, dark and black pages
         for ((paper, ink) in listOf(0xFFFFFF to 0, 0xF4ECD8 to 0x5B4636, 0xC0C0C0 to 0x202020, 0x202020 to 0xB0B0B0, 0 to 0x808080, 0x121212 to 0xFFFFFF))

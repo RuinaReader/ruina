@@ -239,7 +239,7 @@ class ReaderSessionTest {
     }
 
     /** So long that its first page comes before the rest. Another one each time, or the engine would have it in its cache. */
-    private fun writeLongBook(chapters: Int = 120) {
+    private fun writeLongBook(chapters: Int = 120, style: String = "") {
         val id = System.nanoTime()
         val file = ByteArrayOutputStream()
         ZipOutputStream(file).use { zip ->
@@ -252,7 +252,7 @@ class ReaderSessionTest {
             add("book.opf", """<package version="3.0" xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>A long book $id</dc:title><dc:language>en</dc:language></metadata><manifest>""" +
                 (1..chapters).joinToString("") { """<item id="c$it" href="c$it.xhtml" media-type="application/xhtml+xml"/>""" } + "</manifest><spine>" +
                 (1..chapters).joinToString("") { """<itemref idref="c$it"/>""" } + "</spine></package>")
-            for (chapter in 1..chapters) add("c$chapter.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter $chapter</h1>""" +
+            for (chapter in 1..chapters) add("c$chapter.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><head><style>$style</style></head><body><h1>Chapter $chapter</h1>""" +
                 (1..20).joinToString("") { "<p>" + "Paragraph $it of chapter $chapter goes on and on, as they do in long books. ".repeat(6) + "</p>" } + "</body></html>")
         }
         place.folder.write("files/long.epub", file.toByteArray())
@@ -612,6 +612,27 @@ class ReaderSessionTest {
         val quote = await { withContext(TaskQueues.main.asDispatcher()) { session.quoteOfSelection() } }!!
         val (selected, quoted) = listOf(session.selection.current!!.text!!, quote.text).map { text -> text.filterNot { it.isWhitespace() } }
         assertTrue("$selected in $quoted", selected in quoted && quoted.length < selected.length + 40)
+        session.end()
+    }
+
+    @Test
+    fun aQuoteKnowsWhereParagraphsBegin() {
+        writeLongBook(chapters = 2, style = "p { text-indent: 1.5em; margin: 0 }")
+        val session = session().open()
+        session.goToPageWithMostText()
+        val seen = mutableSetOf<Boolean>()
+        for (y in 60..400 step 20) {
+            onMain { session.selection.drag(60, y, 400, y + 300, isWholeWords = true, isFinal = false) }
+            settle()
+            val quote = await { withContext(TaskQueues.main.asDispatcher()) { session.quoteOfSelection() } } ?: continue
+            if (quote.paragraphs.size < 2) continue
+            val first = quote.paragraphs[0].text
+            val isWhole = first.startsWith("Paragraph") && first.split("Paragraph ").size == 7
+            assertEquals(first, isWhole, quote.isIndented(0))
+            assertTrue(quote.isIndented(1))
+            seen += isWhole
+        }
+        assertEquals("from the beginning and from the middle", setOf(true, false), seen)
         session.end()
     }
 
