@@ -134,6 +134,9 @@ if (NOT ANDROID)
             -static-libgcc -static-libstdc++
             -Wl,--exclude-libs,ALL -Wl,-Bsymbolic -Wl,--no-undefined -Wl,-z,relro
             -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/crengine_ng_jni.map)
+elseif (CMAKE_BUILD_TYPE STREQUAL "Release")
+    # Up to 30 MB, depending on how the libraries were built. The names of functions stay, for reports of crashes
+    target_link_options(crengine_ng_jni PRIVATE -Wl,--strip-debug)
 endif ()
 
 if (HAVE_POPPLER)
