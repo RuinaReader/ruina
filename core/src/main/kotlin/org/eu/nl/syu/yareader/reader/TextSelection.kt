@@ -95,7 +95,8 @@ class TextSelection internal constructor(private val session: ReaderSession) {
         isBeginning = false
         if (current == null || draggedFrom != fromX to fromY) {
             draggedFrom = fromX to fromY
-            stayAt(fromX, fromY, isWholeWords)
+            // Only the place: it is between two words as often as in one
+            stayAt(fromX, fromY, isWholeWords = false)
         }
         extendTo(toX, toY, isWholeWords, isFinal)
     }

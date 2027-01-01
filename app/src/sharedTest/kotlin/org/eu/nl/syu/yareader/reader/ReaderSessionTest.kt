@@ -616,6 +616,31 @@ class ReaderSessionTest {
     }
 
     @Test
+    fun aSpaceDoesNotSelectTheWordBehindIt() {
+        val session = session().open()
+        session.goToPageWithMostText()
+        fun words(select: TextSelection.() -> Unit): Pair<String, IntArray> {
+            onMain { session.selection.select() }
+            settle()
+            return session.selection.current!!.text!! to session.selection.marked!!.lines
+        }
+        val y = 400
+        val (word, place) = words { selectWord(200, y) }
+        // From the word to the right, until there is more than it
+        val x = (place[2] - 1..place[2] + 60).first { x -> words { drag(place[0] + 1, y, x, y, isWholeWords = true, isFinal = false) }.first != word }
+        val (next, nextPlace) = words { selectWord(x + 2, y) }
+        assertNotEquals(word, next)
+        assertTrue("$next is at ${nextPlace[0]}, and was selected at $x", x >= nextPlace[0])
+        // And from there to the left
+        val back = (nextPlace[0] + 1 downTo nextPlace[0] - 60).first { left -> words { drag(nextPlace[2] - 1, y, left, y, isWholeWords = true, isFinal = false) }.first != next }
+        assertTrue("$word ends at ${place[2]}, and was selected at $back", back <= place[2])
+        // A space alone is the word next to it
+        val gap = (place[2] + nextPlace[0]) / 2
+        assertTrue(words { selectWord(gap, y) }.first in listOf(word, next))
+        session.end()
+    }
+
+    @Test
     fun aWordAtTheEdgeDoesNotMoveThePage() {
         val session = session().open()
         val page = session.goToPageWithMostText()

@@ -1034,17 +1034,62 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelection_1native(
   return JNI_FALSE;
 }
 
+/// whether a place is between two letters of a word
+static bool isInsideWord(ldomXPointerEx place) {
+  if (!place.isText() || place.getOffset() <= 0 || place.getOffset() >= place.getNode()->getText().length())
+    return false;
+  return place.isVisibleWordChar() && !place.isVisibleWordStart() && !place.isVisibleWordEnd();
+}
+
+static bool isSpace(lChar32 ch) {
+  return ch <= ' ' || ch == 0xA0 || (ch >= 0x2000 && ch <= 0x200B) || ch == 0x202F || ch == 0x3000;
+}
+
+/// Words that are selected in part become whole, and spaces around them are
+/// left out. If there is nothing but a space, it becomes the word next to it
+static void toWholeWords(ldomXRange &range) {
+  ldomXPointerEx start = range.getStart();
+  ldomXPointerEx end = range.getEnd();
+  if (isInsideWord(start)) {
+    start.prevVisibleWordStart();
+  } else if (start.isText()) {
+    lString32 text = start.getNode()->getText();
+    int offset = start.getOffset();
+    while (offset < text.length() && isSpace(text[offset]))
+      offset++;
+    start.setOffset(offset);
+  }
+  if (isInsideWord(end)) {
+    end.nextVisibleWordEnd();
+  } else if (end.isText()) {
+    lString32 text = end.getNode()->getText();
+    int offset = end.getOffset();
+    while (offset > 0 && offset <= text.length() && isSpace(text[offset - 1]))
+      offset--;
+    end.setOffset(offset);
+  }
+  if (start.compare(end) >= 0) {
+    start = range.getStart();
+    if (!start.isVisibleWordStart() && !start.prevVisibleWordStart(true)) {
+      // Before the first word of a paragraph
+      start = range.getStart();
+      if (!start.nextVisibleWordEnd(true) || !start.prevVisibleWordStart(true))
+        return;
+    }
+    end = start;
+    end.nextVisibleWordEnd(true);
+  }
+  range.setStart(start);
+  range.setEnd(end);
+}
+
 /// The engine doesn't draw it: whoever shows the page does, so that it needn't
 /// be drawn again for each move of a finger
 static bool selectRange(LVDocView *docView, ldomXRange &range, bool isWholeWords) {
   if (range.getStart().isNull() || range.getEnd().isNull())
     return false;
-  if (isWholeWords) {
-    if (!range.getStart().isVisibleWordStart())
-      range.getStart().prevVisibleWordStart();
-    if (!range.getEnd().isVisibleWordEnd())
-      range.getEnd().nextVisibleWordEnd();
-  }
+  if (isWholeWords)
+    toWholeWords(range);
   if (range.isNull())
     return false;
   range.setFlags(0);
@@ -1155,10 +1200,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelectionText_1native(
   if (docView->isDocumentOpened() && docView->getDocument()->getSelections().length() > 0) {
     ldomXRange range(*docView->getDocument()->getSelections()[0]);
     // Nobody wants to show others half a word
-    if (!range.getStart().isVisibleWordStart())
-      range.getStart().prevVisibleWordStart();
-    if (!range.getEnd().isVisibleWordEnd())
-      range.getEnd().nextVisibleWordEnd();
+    toWholeWords(range);
     ldomXPointerEx end = range.getEnd();
     ldomXPointerEx pos = range.getStart();
     ldomNode *block = NULL;
