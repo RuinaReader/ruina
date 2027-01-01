@@ -47,10 +47,10 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.Insets
-import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -66,7 +66,6 @@ import org.eu.nl.syu.yareader.animation.ScrollAnimation
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Recyclable
-import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.pageBackgrounds
 import org.eu.nl.syu.yareader.db.LibraryAccess
@@ -89,6 +88,7 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryDatabase
+import org.eu.nl.syu.yareader.reader.helpers.SelectionDrawing
 import org.eu.nl.syu.yareader.reader.helpers.ReaderTtsBridge
 import org.eu.nl.syu.yareader.reader.helpers.ReaderTtsLifecycle
 import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
@@ -331,17 +331,9 @@ class ReaderView(
     // Text selection stuff
     private var mSelectionStickyWordBoundaries = false
     private var mSelectionGestureCompleted = false
-    private var mTextSelectHandleLeftDrawable: Drawable? = null
-    private var mTextSelectHandleRightDrawable: Drawable? = null
-    private var mTextSelectHandleLeftBounds = Rect()
-    private var mTextSelectHandleLeftPadding = Rect()
-    private var mTextSelectHandleRightBounds = Rect()
-    private var mTextSelectHandleRightPadding = Rect()
-    private var mTextSelectionIsDraggingLeftHandle = false
-    private var mTextSelectionIsDraggingRightHandle = false
-    private var mTextSelectionLeftHandleStartPos = Point()
-    private var mTextSelectionRightHandleStartPos = Point()
-    private var mSystemGestureExclusionRects = ArrayList<Rect>(2)
+    private var mSelectionDrawing = SelectionDrawing(context)
+    private var mSystemGestureExclusionRects = emptyList<Rect>()
+    private val mTouchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     // TTS stuff
     private var mTTSControlServiceAccessor: TTSControlServiceAccessor? = null
@@ -579,10 +571,8 @@ class ReaderView(
         private fun singleTapImpl(e: MotionEvent) {
             if (isInAllowedArea(e)) {
                 if (session.selection.isBeginning) {
-                    if (!mTextSelectionIsDraggingLeftHandle && !mTextSelectionIsDraggingRightHandle) {
-                        session.selection.endAt(e, isWholeWords = true, isFinal = true)
-                        mSelectionGestureCompleted = true
-                    }
+                    selectTo(e, isFinal = true)
+                    mSelectionGestureCompleted = true
                 } else {
                     val hasSelection = session.selection.isThere
                     // Call whether or not text is selected to force hide selection panel
@@ -642,42 +632,22 @@ class ReaderView(
             mmPauseAsked = false
             // Don't filter events by coordinates, since links processing will be broken
             if (session.selection.isBeginning) {
-                if (!mTextSelectionIsDraggingLeftHandle && !mTextSelectionIsDraggingRightHandle) {
-                    session.selection.from.x = e.x.toInt()
-                    session.selection.from.y = e.y.toInt()
-                    mSelectionGestureCompleted = false
-                }
+                mSelectionFrom = Point(e.x.toInt(), e.y.toInt())
+                mSelectionGestureCompleted = false
                 mmInBrightnessControl = false
-            } else {
-                session.selection.current?.let {
-                    if (it.isNotEmpty) {
-                        mTextSelectionIsDraggingLeftHandle =
-                            mTextSelectHandleLeftBounds.contains(e.x.toInt(), e.y.toInt())
-                        mTextSelectionIsDraggingRightHandle =
-                            mTextSelectHandleRightBounds.contains(e.x.toInt(), e.y.toInt())
-                        if (mTextSelectionIsDraggingLeftHandle) {
-                            mTextSelectionLeftHandleStartPos.x = it.startHandleWndPos.x
-                            mTextSelectionLeftHandleStartPos.y = it.startHandleWndPos.y
-                        } else if (mTextSelectionIsDraggingRightHandle) {
-                            mTextSelectionRightHandleStartPos.x = it.endHandleWndPos.x
-                            mTextSelectionRightHandleStartPos.y = it.endHandleWndPos.y
-                        }
-                    }
-                    mmInBrightnessControl = false
-                }
+            } else if (session.selection.current != null) {
+                mmInBrightnessControl = false
             }
             return true
         }
 
         override fun onUp(e: MotionEvent): Boolean {
             if (session.selection.isBeginning) {
-                if (!mTextSelectionIsDraggingLeftHandle && !mTextSelectionIsDraggingRightHandle) {
-                    if (!mSelectionGestureCompleted) {
-                        session.selection.endAt(e, isWholeWords = true, isFinal = true)
-                        mSelectionGestureCompleted = true
-                        session.selection.isBeginning = false
-                        return true
-                    }
+                if (!mSelectionGestureCompleted) {
+                    selectTo(e, isFinal = true)
+                    mSelectionGestureCompleted = true
+                    session.selection.isBeginning = false
+                    return true
                 }
             }
             if (mmInBrightnessControl) {
@@ -737,11 +707,8 @@ class ReaderView(
         private fun turnPageAtOnce(dir: Int) =
             session.run(if (dir > 0) ReaderCommand.DCMD_PAGEDOWN else ReaderCommand.DCMD_PAGEUP, 1)
 
-        private fun TextSelection.endAt(e: MotionEvent, isWholeWords: Boolean, isFinal: Boolean) {
-            to.x = e.x.toInt()
-            to.y = e.y.toInt()
-            update(isWholeWords, isFinal)
-        }
+        private fun selectTo(e: MotionEvent, isFinal: Boolean) =
+            session.selection.drag(mSelectionFrom.x, mSelectionFrom.y, e.x.toInt(), e.y.toInt(), isWholeWords = true, isFinal)
 
         /**
          * Lets the page follow the finger. With the lock of the animation.
@@ -813,22 +780,9 @@ class ReaderView(
                 return true
             val dX = (e2.x - e1.x).roundToInt()
             val dY = (e2.y - e1.y).roundToInt()
-            if (session.selection.isThere) {
-                if (mTextSelectionIsDraggingLeftHandle) {
-                    session.selection.from.x = e2.x.toInt() + (mTextSelectionLeftHandleStartPos.x - e1.x).roundToInt()
-                    session.selection.from.y = e2.y.toInt() - (e1.y - mTextSelectionLeftHandleStartPos.y + 3).roundToInt()
-                    session.selection.update(mSelectionStickyWordBoundaries, isFinal = false)
-                    return true
-                } else if (mTextSelectionIsDraggingRightHandle) {
-                    session.selection.to.x = e2.x.toInt() - (e1.x - mTextSelectionRightHandleStartPos.x).roundToInt()
-                    session.selection.to.y = e2.y.toInt() - (e1.y - mTextSelectionRightHandleStartPos.y + 3).roundToInt()
-                    session.selection.update(mSelectionStickyWordBoundaries, isFinal = false)
-                    return true
-                }
-            }
             if (session.selection.isBeginning) {
                 if (!mSelectionGestureCompleted) {
-                    session.selection.endAt(e2, isWholeWords = true, isFinal = false)
+                    selectTo(e2, isFinal = false)
                     return true
                 }
             }
@@ -984,7 +938,9 @@ class ReaderView(
                                     processReaderAction(action)
                                 completed = true
                             } else if (mIsLongTapForSelectionStart && session.isOpen) {
-                                session.selection.selectWord(x, y)
+                                mIsWordExtended = mIsFingerDown
+                                mSelectionFrom = Point(x, y)
+                                session.selection.selectWord(x, y, isFinal = !mIsFingerDown)
                                 mSelectionGestureCompleted = true
                                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
                                     // On Android 8.1+ haptic feedback performed in updateSelection()
@@ -1181,7 +1137,6 @@ class ReaderView(
             }
             start()
         }
-        updateTextSelectHandleAssets()
         session.selection.listener = SelectionListener()
         session.start(ReaderSession.MIN_SIZE, ReaderSession.MIN_SIZE, decimalSeparator)
         mScope.launch { session.state.map { it.progress }.distinctUntilChanged().drop(1).collect(::showProgress) }
@@ -1217,9 +1172,10 @@ class ReaderView(
         }
 
         override fun show(images: PageImages) {
-            updateTextSelectHandleBounds()
             drawOnSurface()
         }
+
+        override fun showSelection() = drawOnSurface()
     }
 
     /** What the engine writes on pages. */
@@ -1240,7 +1196,7 @@ class ReaderView(
     private inner class SelectionListener : TextSelection.Listener {
         override fun onChanged(selection: Selection?, hasNewText: Boolean, isFinal: Boolean) {
             if (selection != null) {
-                updateTextSelectHandleBounds()
+                keepHandlesFromSystem()
                 if (hasNewText && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1)
                     performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
             }
@@ -1249,89 +1205,90 @@ class ReaderView(
         }
 
         override fun onCleared() {
-            synchronized(mSystemGestureExclusionRects) {
-                mSystemGestureExclusionRects.clear()
-            }
-            updateSystemGestureExclusionRects()
-            mTextSelectionIsDraggingLeftHandle = false
-            mTextSelectionIsDraggingRightHandle = false
+            keepHandlesFromSystem()
+            mHeldHandle = null
+            mIsWordExtended = false
             showSelectionPanel(false)
         }
     }
 
     private fun clearSelection() = session.selection.clear()
 
-    @SuppressLint("ResourceType")
-    private fun updateTextSelectHandleAssets() {
-        val attrs = context.obtainStyledAttributes(
-            intArrayOf(
-                android.R.attr.textSelectHandleLeft,
-                android.R.attr.textSelectHandleRight,
-                android.R.attr.textColorHighlight
-            )
-        )
-        val color = attrs.getColor(2, Color.BLUE)
-        var drawable = attrs.getDrawable(0)
-        if (null != drawable) {
-            mTextSelectHandleLeftPadding.set(AndroidUtils.scanDrawableForVisibleArea(drawable))
-            drawable = DrawableCompat.wrap(drawable)
-            DrawableCompat.setTint(drawable, color)
-            mTextSelectHandleLeftBounds.set(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
-            mTextSelectHandleLeftDrawable = drawable
-        }
-        drawable = attrs.getDrawable(1)
-        attrs.recycle()
-        if (null != drawable) {
-            drawable = DrawableCompat.wrap(drawable)
-            mTextSelectHandleRightPadding.set(AndroidUtils.scanDrawableForVisibleArea(drawable))
-            DrawableCompat.setTint(drawable, color)
-            mTextSelectHandleRightBounds.set(
-                0,
-                0,
-                drawable.intrinsicWidth,
-                drawable.intrinsicHeight
-            )
-            mTextSelectHandleRightDrawable = drawable
-        }
+    /** A handle at the edge of the screen belongs to the page, and not to the gesture that goes back. */
+    private fun keepHandlesFromSystem() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val handles = session.selection.marked?.let(mSelectionDrawing::bounds).orEmpty()
+        if (handles == mSystemGestureExclusionRects) return
+        mSystemGestureExclusionRects = handles
+        ViewCompat.setSystemGestureExclusionRects(this, handles)
     }
 
-    private fun updateTextSelectHandleBounds() {
-        session.selection.current?.let { it ->
-            if (it.isNotEmpty) {
-                val leftHandleWidth = mTextSelectHandleLeftBounds.width()
-                val leftHandleHeight = mTextSelectHandleLeftBounds.height()
-                val rightHandleWidth = mTextSelectHandleRightBounds.width()
-                val rightHandleHeight = mTextSelectHandleRightBounds.height()
-                mTextSelectHandleLeftBounds.set(
-                    it.startHandleWndPos.x - mTextSelectHandleLeftPadding.right,
-                    it.startHandleWndPos.y + mTextSelectHandleLeftPadding.top,
-                    it.startHandleWndPos.x + leftHandleWidth - mTextSelectHandleLeftPadding.right,
-                    it.startHandleWndPos.y + leftHandleHeight - mTextSelectHandleLeftPadding.top
-                )
-                mTextSelectHandleRightBounds.set(
-                    it.endHandleWndPos.x - mTextSelectHandleRightPadding.left,
-                    it.endHandleWndPos.y + mTextSelectHandleRightPadding.top,
-                    it.endHandleWndPos.x - mTextSelectHandleRightPadding.left + rightHandleWidth,
-                    it.endHandleWndPos.y + rightHandleHeight - mTextSelectHandleRightPadding.top
-                )
-                mTextSelectHandleLeftDrawable?.bounds = mTextSelectHandleLeftBounds
-                mTextSelectHandleRightDrawable?.bounds = mTextSelectHandleRightBounds
-                synchronized(mSystemGestureExclusionRects) {
-                    while (mSystemGestureExclusionRects.size < 2) {
-                        mSystemGestureExclusionRects.add(Rect())
-                    }
-                    mSystemGestureExclusionRects[0].set(mTextSelectHandleLeftBounds)
-                    mSystemGestureExclusionRects[1].set(mTextSelectHandleRightBounds)
-                }
-                updateSystemGestureExclusionRects()
+    // ---- The finger on selected text
+
+    /** Where the user has pressed the page for what is being selected. */
+    private var mSelectionFrom = Point()
+
+    /** Whether the one is held that is at the beginning of the text. Null if there is none below the finger. */
+    private var mHeldHandle: Boolean? = null
+
+    /** From the finger to the line that the handle hangs from. */
+    private var mHeldAt = Point()
+    private var mIsFingerDown = false
+
+    /** The finger still lies on the word that it has selected, and can go on from there. */
+    private var mIsWordExtended = false
+
+    /** @return true if it has nothing to do with the rest of the page */
+    private fun changeSelection(e: MotionEvent): Boolean {
+        val x = e.x.toInt()
+        val y = e.y.toInt()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                mIsFingerDown = true
+                mIsWordExtended = false
+                mHeldHandle = null
+                val marked = session.selection.marked ?: return false
+                val isStart = mSelectionDrawing.handleAt(marked, x, y) ?: return false
+                val corner = (if (isStart) marked.start else marked.end) ?: return false
+                val lines = marked.lines
+                val line = if (isStart) 0 else lines.size - 4
+                val height = if (lines.isEmpty()) 0 else lines[line + 3] - lines[line + 1]
+                mHeldAt = Point(corner.x - x, corner.y - height / 2 - y)
+                mHeldHandle = isStart
+                session.selection.hold(isStart)
+                return true
             }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (mHeldHandle != null) {
+                    hideSelectionPanel()
+                    session.selection.extendTo(x + mHeldAt.x, y + mHeldAt.y, mSelectionStickyWordBoundaries, isFinal = false)
+                    return true
+                }
+                if (!mIsWordExtended) return false
+                // Nobody can keep a finger quite still
+                if (abs(x - mSelectionFrom.x) + abs(y - mSelectionFrom.y) > mTouchSlop)
+                    session.selection.extendTo(x, y, isWholeWords = true, isFinal = false)
+                return true
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                mIsFingerDown = false
+                val wasHeld = mHeldHandle != null
+                if (wasHeld || mIsWordExtended) session.selection.finish()
+                mHeldHandle = null
+                mIsWordExtended = false
+                return wasHeld
+            }
+
+            else -> return mHeldHandle != null
         }
     }
 
-    private fun updateSystemGestureExclusionRects() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            BackgroundThread.executeGUI { requestLayout() }
-        }
+    /** As long as a handle is moved. If the user has hidden it, it stays like that. */
+    private fun hideSelectionPanel() {
+        val panel = readerViewModel?.selectionPanel ?: return
+        if (panel.value == ReaderViewModel.SelectionPanel.Open) panel.value = ReaderViewModel.SelectionPanel.Closed
     }
 
     /** Where the user is now. Waits for the engine. */
@@ -1798,12 +1755,7 @@ class ReaderView(
             } else {
                 canvas.drawColor(session.backgroundColor)
             }
-            if (session.selection.isThere) {
-                for (handle in listOfNotNull(mTextSelectHandleLeftDrawable, mTextSelectHandleRightDrawable)) {
-                    readerViewModel?.accentColor?.let { color -> DrawableCompat.setTint(handle, color) }
-                    handle.draw(canvas)
-                }
-            }
+            session.selection.marked?.let { mSelectionDrawing.draw(canvas, it, session.selectionTint, readerViewModel?.accentColor) }
         }
     } catch (e: Exception) {
         log.error("cannot draw the page", e)
@@ -1880,7 +1832,7 @@ class ReaderView(
     }
 
     fun onUiThemeOrLanguageChanged() {
-        updateTextSelectHandleAssets()
+        mSelectionDrawing = SelectionDrawing(context)
         session.setDecimalSeparator(decimalSeparator)
     }
 
@@ -2007,27 +1959,15 @@ class ReaderView(
         super.onDetachedFromWindow()
     }
 
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            synchronized(mSystemGestureExclusionRects) {
-                ViewCompat.setSystemGestureExclusionRects(this, mSystemGestureExclusionRects)
-            }
-        }
-        super.onLayout(changed, left, top, right, bottom)
-    }
-
     override fun onDraw(canvas: Canvas) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            synchronized(mSystemGestureExclusionRects) {
-                ViewCompat.setSystemGestureExclusionRects(this, mSystemGestureExclusionRects)
-            }
-        }
         session.draw()
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (mIsTouchScreenLocked)
+            return true
+        if (changeSelection(event))
             return true
         return mGestureDetector.onTouchEvent(event)
     }
@@ -2484,15 +2424,6 @@ class ReaderView(
                     }
                 }
             },
-            onShare = {
-                session.selection.current?.let { sel ->
-                    session.book?.let { bookInfo ->
-                        sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
-                            host.device.shareQuote(bookInfo, text)
-                        }
-                    }
-                }
-            },
             onNewBookmark = { panels?.editSelection() },
             onDefine = {
                 session.selection.current?.let { sel ->
@@ -2522,7 +2453,9 @@ class ReaderView(
             val height = session.images.height.coerceAtLeast(1).toFloat()
             readerViewModel?.selectionExtent?.value = it.startHandleWndPos.y / height to it.endHandleWndPos.y / height
         }
-        readerViewModel?.selectionPanel?.value = ReaderViewModel.SelectionPanel.Open
+        readerViewModel?.selectionPanel?.run {
+            if (value != ReaderViewModel.SelectionPanel.Hidden) value = ReaderViewModel.SelectionPanel.Open
+        }
         mSelectionPanelActive = true
     }
 

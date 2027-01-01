@@ -47,5 +47,4 @@ object NoHost : ReaderNavigation, ReaderMessages, ReaderDevice {
     override fun unlockOrientation() = Unit
     override fun askForNotifications() = Unit
     override fun copyQuote(book: BookInfo, quote: String) = Unit
-    override fun shareQuote(book: BookInfo, quote: String) = Unit
 }

@@ -131,6 +131,12 @@ object PropNames {
         // Keep selection after sending to dictionary
         const val SELECTION_PERSIST = "app.selection.persist"
 
+        // How the last quote was shared: paper, cover or text
+        const val QUOTE_FORM = "app.quote.form"
+
+        // What was said about it: title, author, chapter and page, with commas between them
+        const val QUOTE_DETAILS = "app.quote.details"
+
         // Page background image (texture) Id
         const val BACKGROUND_IMAGE = "background.image.filename"
 

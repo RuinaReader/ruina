@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
 
 /** The fonts that come with the app, for the pages of books. */
@@ -25,13 +27,22 @@ object ReaderFonts {
     /** The folder with their files, in the files of the app. */
     const val FOLDER = "fonts"
 
-    /** Their names, as the engine reads them from the files, and the file that shows what they look like. */
-    private val SAMPLES = mapOf(
-        ReadingDefaults.FONT to "Literata-Regular.ttf",
-        ReadingDefaults.BOOK_FONT to "EBGaramond-Regular.ttf"
+    /** Their names, as the engine reads them from the files, and how the files begin. */
+    private val FAMILIES = mapOf(
+        ReadingDefaults.FONT to "Literata",
+        ReadingDefaults.BOOK_FONT to "EBGaramond"
     )
-    val names: Set<String> get() = SAMPLES.keys
+    val names: Set<String> get() = FAMILIES.keys
+
+    class FontFile(val path: String, val weight: FontWeight, val style: FontStyle)
 
     /** The system doesn't know the fonts of the app by their names. Null if [face] isn't one of them. */
-    fun sample(face: String): String? = SAMPLES[face]?.let { "$FOLDER/$it" }
+    fun files(face: String): List<FontFile>? = FAMILIES[face]?.let { name ->
+        listOf(
+            FontFile("$FOLDER/$name-Regular.ttf", FontWeight.Normal, FontStyle.Normal),
+            FontFile("$FOLDER/$name-Italic.ttf", FontWeight.Normal, FontStyle.Italic),
+            FontFile("$FOLDER/$name-Bold.ttf", FontWeight.Bold, FontStyle.Normal),
+            FontFile("$FOLDER/$name-BoldItalic.ttf", FontWeight.Bold, FontStyle.Italic)
+        )
+    }
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
@@ -52,6 +53,7 @@ import java.nio.file.Files
 import java.time.LocalTime
 import java.util.Calendar
 import java.util.Locale
+import javax.imageio.ImageIO
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.io.encoding.Base64
@@ -103,6 +105,7 @@ class LibraryWindowTest {
     private var giveBackQueues = {}
     private val language = Locale.getDefault()
     private var copied = ""
+    private var copiedPicture: ByteArray? = null
     private val asked = ArrayList<List<String>>()
     private val saved = File(home, "saved/backup.json.gz")
     private val chosenExtension = File(home, "chosen.yarx")
@@ -143,6 +146,7 @@ class LibraryWindowTest {
                 asked += command
             }
             override fun copy(text: String) = true.also { copied = text }
+            override fun copyPicture(png: ByteArray) = true.also { copiedPicture = png }
         }
         program.mediaControls = {
             object : MediaControls {
@@ -624,6 +628,38 @@ class LibraryWindowTest {
         waitUntil("a word is selected", 5_000) { book.session.selection.isThere }
         onNode(page).performMouseInput { release() }
         assertTrue(copied.contains(book.session.selection.current!!.text!!))
+    }
+
+    @Test
+    fun aQuoteCanBeShared() = use {
+        chooseFolder()
+        val book = read("A Long Night")
+        onNode(page).performMouseInput {
+            moveTo(Offset(150f, 310f))
+            press()
+            moveBy(Offset(150f, 90f))
+            release()
+        }
+        waitUntil("text is selected", 5_000) { book.session.selection.isThere }
+        tap("Share")
+        await("Share a quote")
+        waitUntil("nothing is selected", 5_000) { !book.session.selection.isThere }
+        waitUntil("the picture is there", 5_000) { onAllNodes(hasText("Copy") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        tap("Copy")
+        waitUntil("the picture is copied", 5_000) { copiedPicture != null }
+        val picture = ImageIO.read(copiedPicture!!.inputStream())
+        assertEquals(1080, picture.width)
+        assertTrue(picture.height in 600..1600)
+        tap("Text")
+        onNode(hasText("Chapter") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        tap("Copy")
+        assertTrue(copied, copied.contains("the night is long and quiet"))
+        assertTrue(copied, copied.endsWith("— A Long Night, Mara Lind, One"))
+        // The one of the page below it is still there
+        onAllNodes(hasContentDescription("Back") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        awaitGone("Share a quote")
+        waitUntil("the page can be turned again", 5_000) { book.isPageFree }
     }
 
     /** The menu once took a click for the second one of two if it came right after the mouse had moved into it. */

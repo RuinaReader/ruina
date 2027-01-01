@@ -26,6 +26,7 @@ import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.screens.reader.OpenPicture
+import org.eu.nl.syu.yareader.ui.screens.reader.SharedQuote
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
@@ -336,7 +337,6 @@ class ReaderViewModel : ViewModel() {
 
     data class SelectionCallbacks(
         val onCopyToClipboard: () -> Unit,
-        val onShare: () -> Unit,
         val onNewBookmark: () -> Unit,
         val onDefine: () -> Unit,
         val onOpenDefinitionHistory: () -> Unit,
@@ -361,6 +361,9 @@ class ReaderViewModel : ViewModel() {
     var accentColor: Int? = null
 
     val selectionCallbacks = mutableStateOf<SelectionCallbacks?>(null)
+
+    /** The quote that is about to be given to others. */
+    val sharedQuote = mutableStateOf<SharedQuote?>(null)
 
     // ── Search state ──
 
@@ -444,6 +447,7 @@ class ReaderViewModel : ViewModel() {
         progressState.value = ProgressState()
         openPicture.value = null
         selectionCallbacks.value = null
+        sharedQuote.value = null
         readerBookmarks.value = emptyList()
         bookmarkEditRequest.value = null
         searchBookInfo.value = null

@@ -66,6 +66,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.ui.components.WindowButtonsOnPaper
 import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.icons.Icons
@@ -290,7 +291,8 @@ fun ReaderScreen(
     onTtsOpenOptions: () -> Unit = {},
     onTtsStopAndClose: () -> Unit = {},
     onSelectionCopyToClipboard: () -> Unit = {},
-    onSelectionShare: (() -> Unit)? = null,
+    onSelectionShare: () -> Unit = {},
+    covers: BookCovers? = null,
     onSelectionNewBookmark: () -> Unit = {},
     onSelectionDefine: () -> Unit = {},
     onSelectionOpenDefinitionHistory: () -> Unit = {},
@@ -341,6 +343,7 @@ fun ReaderScreen(
     var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(0, 120)) }
     val definitionHistoryViewModel: SearchViewModel = viewModel { SearchViewModel() }
     var openPicture by readerViewModel.openPicture
+    var sharedQuote by readerViewModel.sharedQuote
     val bookLoadingState = readerViewModel.bookLoadingState.value
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
@@ -449,7 +452,7 @@ fun ReaderScreen(
     val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
     val shouldPauseTimer = showReaderMenu || showReaderToc || showReaderGo ||
             showReaderStyle || showReaderSelection || showReaderSearch ||
-            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode ||
+            showReaderBookmarks || showReaderBookmarkEdit || sharedQuote != null || tapZoneVisible || incognitoMode ||
             readerViewModel.paused.value
     LaunchedEffect(shouldPauseTimer) {
         if (shouldPauseTimer) {
@@ -459,7 +462,7 @@ fun ReaderScreen(
         }
     }
 
-    val isCovered = showReaderBookmarkEdit || showReaderSearch || showReaderBookmarks || showDefinitionHistory ||
+    val isCovered = showReaderBookmarkEdit || sharedQuote != null || showReaderSearch || showReaderBookmarks || showDefinitionHistory ||
             showReaderMenu || showReaderToc || showReaderGo || showReaderTts || showReaderStyle || showReaderSelection || tapZoneVisible
     LaunchedEffect(isCovered) { onPageFree(!isCovered) }
 
@@ -473,6 +476,7 @@ fun ReaderScreen(
                 bookmarkOverlayExpanded = true
                 readerViewModel.clearFocusedBookmark()
             }
+            sharedQuote != null -> sharedQuote = null
             showReaderBookmarkEdit -> {
                 showReaderBookmarkEdit = false
                 activeBookmarkEditItem = null
@@ -773,6 +777,12 @@ fun ReaderScreen(
                         onTtsStopAndClose()
                     }
                 )
+            }
+
+            sharedQuote?.let { shared ->
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    QuoteScreen(shared, covers, onSave = onSavePicture, onClose = { sharedQuote = null })
+                }
             }
 
             if (showReaderBookmarkEdit) {

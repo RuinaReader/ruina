@@ -349,21 +349,6 @@ open class LibraryActivity : AppCompatActivity() {
                 ).show()
             }
         }
-
-        override fun shareQuote(book: BookInfo, quote: String) {
-            val title = book.title ?: book.fileInfo.fileName ?: textOf(Res.string.untitled)
-            val authors = book.authors.orEmpty().joinToString(", ")
-            startActivity(
-                Intent.createChooser(
-                    Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "$authors $title".trim())
-                        putExtra(Intent.EXTRA_TEXT, quote)
-                    },
-                    null
-                )
-            )
-        }
     }
 
     /** The ways out of the reader that lead to other pages of this window. */
@@ -1224,7 +1209,7 @@ open class LibraryActivity : AppCompatActivity() {
                         readerViewModel.selectionCallbacks.value?.onCopyToClipboard?.invoke()
                     },
                     onSelectionShare = {
-                        readerViewModel.selectionCallbacks.value?.onShare?.invoke()
+                        mRouteReaderView?.panels?.shareSelection()
                     },
                     onSelectionNewBookmark = {
                         readerViewModel.selectionCallbacks.value?.onNewBookmark?.invoke()
@@ -1257,6 +1242,7 @@ open class LibraryActivity : AppCompatActivity() {
                     },
                     onSaveAllImages = { mRouteReaderView?.panels?.saveAllPictures() },
                     onSavePicture = { mRouteReaderView?.panels?.savePicture(it) },
+                    covers = mBookCovers,
                     onPictureClosed = { mRouteReaderView?.drawAgain() },
                     onApplyStyleProps = ::applyTextSettings,
                     onLeft = {

@@ -62,7 +62,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ReaderSelectionPanelScreen(
     onCopyToClipboard: () -> Unit,
-    onShare: (() -> Unit)?,
+    onShare: () -> Unit,
     onNewBookmark: () -> Unit,
     onDefine: () -> Unit,
     onOpenDictionary: (() -> Unit)?,
@@ -77,7 +77,7 @@ fun ReaderSelectionPanelScreen(
     val tools = listOfNotNull(
         Triple(Icons.Outlined.ContentCopy, Res.string.selection_copy, onCopyToClipboard),
         Triple(Icons.Outlined.BookmarkAdd, Res.string.selection_bookmark, onNewBookmark),
-        onShare?.let { Triple(Icons.Outlined.Share, Res.string.share, it) },
+        Triple(Icons.Outlined.Share, Res.string.share, onShare),
         Triple(Icons.Outlined.Search, Res.string.define, onDefine),
         onOpenDictionary?.let { Triple(Icons.Outlined.Translate, Res.string.translate, it) },
         Triple(Icons.Outlined.History, Res.string.selection_history, onDefinitionHistory)
@@ -94,7 +94,8 @@ fun ReaderSelectionPanelScreen(
                     for ((icon, label, action) in row) {
                         SelectionTool(icon, stringResource(label), Modifier.weight(1f)) {
                             action()
-                            onCancel()
+                            // That one still needs the selection, and ends it by itself
+                            if (action != onShare) onCancel()
                         }
                     }
                 }

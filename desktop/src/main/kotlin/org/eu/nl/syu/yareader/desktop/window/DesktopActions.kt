@@ -19,10 +19,14 @@
 package org.eu.nl.syu.yareader.desktop.window
 
 import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
 import org.eu.nl.syu.yareader.core.SRLog
 
 /** What a screen asks of the desktop around the program. Another one can be set for tests. */
@@ -30,6 +34,7 @@ interface DesktopActions {
     /** Opens a page in the browser. @return false if that didn't work */
     fun browse(url: String): Boolean
     fun copy(text: String): Boolean
+    fun copyPicture(png: ByteArray): Boolean
 
     /**
      * Starts a program as it is, without a shell.
@@ -71,8 +76,19 @@ interface DesktopActions {
             }
         }
 
-        override fun copy(text: String): Boolean = try {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        override fun copy(text: String) = copy(StringSelection(text))
+
+        override fun copyPicture(png: ByteArray): Boolean {
+            val picture = ImageIO.read(png.inputStream()) ?: return false
+            return copy(object : Transferable {
+                override fun getTransferDataFlavors() = arrayOf(DataFlavor.imageFlavor)
+                override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.imageFlavor
+                override fun getTransferData(flavor: DataFlavor): Any = if (isDataFlavorSupported(flavor)) picture else throw UnsupportedFlavorException(flavor)
+            })
+        }
+
+        private fun copy(content: Transferable): Boolean = try {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(content, null)
             true
         } catch (e: IllegalStateException) {
             // Another program is using it

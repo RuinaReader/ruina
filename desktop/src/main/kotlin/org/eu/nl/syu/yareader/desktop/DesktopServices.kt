@@ -31,6 +31,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.LastPage
+import org.eu.nl.syu.yareader.Sharing
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryConnection
@@ -50,9 +51,13 @@ import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.ScreenUnits
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.desktop.window.DesktopActions
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * @param files what is installed with the program
@@ -92,8 +97,8 @@ class DesktopServices(
 
     @OptIn(ExperimentalTextApi::class)
     override fun pageFont(face: String): FontFamily {
-        val sample = ReaderFonts.sample(face) ?: return FontFamily(SystemFont(face))
-        return FontFamily(Font(File(files.folder, sample)))
+        val own = ReaderFonts.files(face) ?: return FontFamily(SystemFont(face))
+        return FontFamily(own.map { Font(File(files.folder, it.path), it.weight, it.style) })
     }
 
     override fun readLicense(name: String): String {
@@ -103,6 +108,16 @@ class DesktopServices(
 
     override val licenses = LICENSES.filter { it.id !in NOT_ON_LINUX } + LINUX_LICENSES
 
+
+    override val sharing = object : Sharing {
+        // Linux has no such place
+        override val canSend get() = false
+        override fun sendText(text: String) = copyText(text)
+        override fun sendPicture(png: ByteArray) = copyPicture(png)
+        override fun copyText(text: String) = tell(DesktopActions.current.copy(text), Res.string.quote_copied)
+        override fun copyPicture(png: ByteArray) = tell(DesktopActions.current.copyPicture(png), Res.string.quote_picture_copied)
+        private fun tell(isDone: Boolean, message: StringResource) = showMessage(textOf(if (isDone) message else Res.string.quote_copy_failed))
+    }
 
     override fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int? {
         val library = PlainFolder(libraryFolder() ?: return null)

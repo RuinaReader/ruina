@@ -382,6 +382,8 @@ class DesktopReader(
                 onGoToPage = book::goToPage,
                 onSelectionCopyToClipboard = book::copySelection,
                 onSelectionNewBookmark = panels::editSelection,
+                onSelectionShare = panels::shareSelection,
+                covers = covers(),
                 onSelectionDefine = { session.selection.current?.text?.let(::define) },
                 onSelectionOpenDefinitionHistory = model::requestDefinitionHistoryOpen,
                 onOpenDefinitionQuery = ::define,

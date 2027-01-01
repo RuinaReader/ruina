@@ -163,6 +163,16 @@ class ReaderPanels(private val model: ReaderViewModel, private val session: Read
         })
     }
 
+    /** Shows the selected text as others get to see it. Afterwards, nothing is selected any more. */
+    fun shareSelection() {
+        val book = session.book ?: return
+        model.viewModelScope.launch {
+            val quote = session.quoteOfSelection()
+            session.selection.clear()
+            if (quote != null) model.sharedQuote.value = SharedQuote(quote.withoutNotes(), book, session.settingsOfBook())
+        }
+    }
+
     private fun edit(bookmark: Bookmark, isNew: Boolean, listener: BookmarkEditActionsListener) {
         model.bookmarkEditRequest.value = ReaderViewModel.BookmarkEditRequest(Bookmark(bookmark), isNew, listener)
         model.bookmarkEditOpenRequestToken.value += 1

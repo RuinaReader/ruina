@@ -72,7 +72,8 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
     }
     override val pageBackgrounds get() = app.pageBackgrounds
 
-    override fun pageFont(face: String): FontFamily = ReaderFonts.sample(face)?.let { FontFamily(Font(it, app.assets)) }
+    override fun pageFont(face: String): FontFamily = ReaderFonts.files(face)
+        ?.let { files -> FontFamily(files.map { Font(it.path, app.assets, it.weight, it.style) }) }
         ?: FontFamily(Typeface.create(face, Typeface.NORMAL))
 
     override val extensions get() = extensionManager
@@ -103,6 +104,8 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
         val library = settings.getString(PropNames.App.SYNC_DIR)?.ifEmpty { null } ?: return null
         return ImageExporter(app).save(library.toUri(), folder, pictures)
     }
+
+    override val sharing: Sharing by lazy { AndroidSharing(app, ::showMessage) }
 
     override fun showMessage(text: String) = ContextCompat.getMainExecutor(app).execute { Toast.makeText(app, text, Toast.LENGTH_LONG).show() }
 }

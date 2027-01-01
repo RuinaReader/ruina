@@ -915,6 +915,16 @@
     <string name="definition_history_hint">Tap a word to look it up again.</string>
     <string name="definition_history_clear">Clear the list</string>
     <string name="selection_copy">Copy</string>
+    <string name="quote_share">Share a quote</string>
+    <string name="quote_form_page">Paper</string>
+    <string name="quote_form_cover">Cover</string>
+    <string name="quote_form_text">Text</string>
+    <string name="quote_chapter">Chapter</string>
+    <string name="quote_page">Page</string>
+    <string name="quote_on_page">page %1$d</string>
+    <string name="quote_picture_copied">Picture copied</string>
+    <string name="quote_copy_failed">That could not be copied</string>
+    <string name="quote_copied">Quote copied</string>
     <string name="selection_bookmark">Bookmark</string>
     <string name="selection_history">Looked up</string>
     <string name="selection_whole_words">Whole words only</string>

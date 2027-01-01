@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -54,6 +55,11 @@ class PrintedText(private val literata: FontFamily, private val fonts: FontFamil
         TextOverflow.Ellipsis, maxLines = lines,
         constraints = if (width == Constraints.Infinity) Constraints() else Constraints.fixedWidth(width)
     )
+
+    /** Words in any style. One sp is one pixel. */
+    fun layout(text: AnnotatedString, style: TextStyle, width: Int, lines: Int = Int.MAX_VALUE): TextLayoutResult =
+        TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, 0)
+            .measure(text, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints.fixedWidth(width))
 
     private companion object {
         /** A little closer than Literata has it. */

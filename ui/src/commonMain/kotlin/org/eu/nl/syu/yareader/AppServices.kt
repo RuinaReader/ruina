@@ -119,6 +119,8 @@ interface AppServices {
      */
     fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int?
 
+    val sharing: Sharing
+
     /** Says something in passing, over whatever is on the screen. Can be called from any thread. */
     fun showMessage(text: String)
 
@@ -126,4 +128,14 @@ interface AppServices {
         /** Set at the start, before the first screen. */
         lateinit var current: AppServices
     }
+}
+
+/** Gives something to other programs. Tells the user about it where the system doesn't. */
+interface Sharing {
+    /** The system has a place where the user chooses who gets something. If not, it can only be copied. */
+    val canSend: Boolean
+    fun sendText(text: String)
+    fun sendPicture(png: ByteArray)
+    fun copyText(text: String)
+    fun copyPicture(png: ByteArray)
 }

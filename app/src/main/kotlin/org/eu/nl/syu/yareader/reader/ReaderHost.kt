@@ -71,5 +71,4 @@ interface ReaderDevice {
     /** Without them, reading aloud can't be paused from the lock screen. */
     fun askForNotifications()
     fun copyQuote(book: BookInfo, quote: String)
-    fun shareQuote(book: BookInfo, quote: String)
 }
