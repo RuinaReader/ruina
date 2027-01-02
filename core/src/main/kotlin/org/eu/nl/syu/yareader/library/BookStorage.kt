@@ -25,6 +25,7 @@ import java.io.InputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookAddress.Place
 
@@ -61,12 +62,17 @@ class LibraryScan(val books: List<FolderEntry>, val isComplete: Boolean, val isS
 
 /** Reads all of it. As the engine writes the fingerprint of a file. */
 internal fun fingerprintOf(source: InputStream): String {
-    val digest = MessageDigest.getInstance("SHA-256")
+    val digest = ReaderEngines.newSha256()
     val buffer = ByteArray(64 * 1024)
     while (true) digest.update(buffer, 0, source.read(buffer).takeIf { it > 0 } ?: return digest.toFingerprint())
 }
 
-private fun MessageDigest.toFingerprint() = "sha256:" + digest().joinToString("") { "%02x".format(it) }
+// Without format(): that takes longer than the hash of a small book
+private fun MessageDigest.toFingerprint() = digest().joinTo(StringBuilder("sha256:"), "") { byte ->
+    String(charArrayOf(HEX[byte.toInt() shr 4 and 15], HEX[byte.toInt() and 15]))
+}.toString()
+
+private const val HEX = "0123456789abcdef"
 
 /** To notice when a file has changed. */
 data class FileStamp(val modifiedAt: Long, val size: Long)
@@ -111,7 +117,7 @@ class BookStorage(
         } catch (_: IOException) {
             FileState.NO_ACCESS
         }
-        is Place.Nowhere -> FileState.NOT_THERE
+        is Place.Nowhere, is Place.Left -> FileState.NOT_THERE
     }
 
     fun open(address: BookAddress): OpenResult = try {
@@ -120,7 +126,7 @@ class BookStorage(
                 is Place.InLibrary -> openInLibrary(library() ?: return OpenResult.NoAccess, place.path)
                 is Place.OnDevice -> PlainFile(File(place.path))
                 is Place.FromOutside -> openFromOutside(place.address)
-                is Place.Nowhere -> return OpenResult.NotThere
+                is Place.Nowhere, is Place.Left -> return OpenResult.NotThere
             }
         )
     } catch (e: IOException) {
@@ -182,7 +188,7 @@ class BookStorage(
      */
     @Throws(IOException::class)
     fun prepareCopy(source: InputStream, size: Long? = null): PreparedCopy {
-        val digest = MessageDigest.getInstance("SHA-256")
+        val digest = ReaderEngines.newSha256()
         val file = ownFolder().prepare("", DigestInputStream(source, digest), size)
         return PreparedCopy(file, digest.toFingerprint())
     }
@@ -228,7 +234,7 @@ class BookStorage(
                 else -> DeleteResult.LEFT_ALONE
             }
         }
-        is Place.FromOutside, is Place.Nowhere -> DeleteResult.LEFT_ALONE
+        is Place.FromOutside, is Place.Nowhere, is Place.Left -> DeleteResult.LEFT_ALONE
     }
 
     private fun removeFromLibrary(path: String, title: String?): DeleteResult {

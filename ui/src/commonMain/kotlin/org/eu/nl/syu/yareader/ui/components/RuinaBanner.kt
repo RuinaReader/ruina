@@ -23,12 +23,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -78,6 +81,7 @@ import org.eu.nl.syu.yareader.ui.theme.gray
  *
  * @param progress how much of the name is written, 0 to 1. Without it, it is written at once.
  * @param isCovered it waits as long as something is in front of it.
+ * @param comesToRest once everything is written the ribbon sways less and less, and then nothing is drawn any more.
  * @param isStill it is finished from the start, and does not move. The other two mean nothing then.
  */
 @Composable
@@ -85,6 +89,7 @@ fun RuinaBanner(
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
     isCovered: () -> Boolean = { false },
+    comesToRest: () -> Boolean = { false },
     isStill: Boolean = false
 ) {
     val icon = LocalAppIcon.current
@@ -95,12 +100,14 @@ fun RuinaBanner(
     }
     val written by rememberUpdatedState(progress)
     val covered by rememberUpdatedState(isCovered)
+    val rests by rememberUpdatedState(comesToRest)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val moves = remember { AppServices.current.areAnimationsOn }
     var width by remember { mutableIntStateOf(0) }
     var drawing by remember { mutableStateOf<BannerDrawing?>(null) }
-    var time by remember { mutableFloatStateOf(if (moves) 0f else STILL) }
-    var pen by remember { mutableFloatStateOf(if (moves || progress != null) 0f else 1f) }
+    // Saved, because a list forgets what is scrolled away, and it would begin again each time it comes back
+    var time by rememberSaveable(saver = MomentSaver) { mutableFloatStateOf(if (moves) 0f else STILL) }
+    var pen by rememberSaveable(saver = MomentSaver) { mutableFloatStateOf(if (moves || progress != null) 0f else 1f) }
     LaunchedEffect(icon, isGray, width) {
         if (width > 0) {
             val next = withContext(Dispatchers.Default) { BannerDrawing(icon.readBanner(), width / WIDTH, isGray) }
@@ -121,16 +128,18 @@ fun RuinaBanner(
             if (!moves) snapshotFlow { written?.invoke()?.coerceIn(0f, 1f) ?: 1f }.collect { pen = it }
             snapshotFlow { covered() }.first { !it }
             var last = withFrameNanos { it }
-            while (true) withFrameNanos { now ->
+            var pace = 1f
+            while (pace > .01f) withFrameNanos { now ->
                 // After a frame that took long it goes on from where it was, and does not jump
                 val step = ((now - last) / 1e9f).coerceAtMost(.05f)
                 last = now
-                time += step
+                if (rests() && pen == 1f) pace *= exp(-step * 2.5f)
+                time += step * pace
                 val share = written?.invoke()?.coerceIn(0f, 1f)
                 pen = when {
                     share == null -> Motion.pen(time)
                     time < Motion.FIRST_STROKE -> 0f
-                    else -> pen + (share - pen) * (1 - exp(-step * 4))
+                    else -> Motion.follow(pen, share, step)
                 }
             }
         }
@@ -193,6 +202,8 @@ private const val HEIGHT = 88f
 private const val LEFT = -3f
 private const val TOP = 11f
 
+private val MomentSaver = Saver<MutableFloatState, Float>(save = { it.floatValue }, restore = { mutableFloatStateOf(it) })
+
 /** A moment long after everything is written. */
 private const val STILL = 1000f
 
@@ -223,6 +234,13 @@ internal object Motion {
         val writing = ((share(time) - .2f) / .8f).coerceIn(0f, 1f)
         return writing * .55f + soft(writing) * .45f
     }
+
+    /**
+     * Where the pen is [step] seconds later, if it has to write up to [share]. It is never faster than a hand, also when
+     * everything can be written at once, and slows down at the end.
+     */
+    fun follow(pen: Float, share: Float, step: Float): Float = (pen + ((share - pen) * (1 - exp(-step * 5))).coerceAtMost(step * .8f))
+        .let { if (share - it in 0f..<.002f) share else it }
 
     /** How far the ribbon is from a straight line. At the book it is held, and it swings more while it comes out. */
     fun height(x: Float, time: Float): Float {

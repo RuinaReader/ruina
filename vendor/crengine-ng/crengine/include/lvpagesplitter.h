@@ -260,6 +260,10 @@ public:
     bool hasNonLinearFlows() {
         return has_nonlinear_flows;
     }
+    void swap(LVRendPageList& other) {
+        LVPtrVector<LVRendPageInfo>::swap(other);
+        std::swap(has_nonlinear_flows, other.has_nonlinear_flows);
+    }
     bool serialize(SerialBuf& buf);
     bool deserialize(SerialBuf& buf);
 };
@@ -469,6 +473,9 @@ public:
     lString32Collection* getLinkIds() {
         return &link_ids;
     }
+
+    /// whether some links lead to something that isn't a footnote, or hasn't been laid out yet
+    bool hasOpenLinks() const;
 
     /// mark start of foot note
     void enterFootNote(lString32 id);

@@ -94,6 +94,31 @@ interface EngineDocument {
     /** Draw the current page. [target] must have the size that was given to [resize]. */
     fun renderPage(target: PixelTarget): Boolean
 
+    /**
+     * Draw the current page as it will be when the book is laid out again, before that is done. Only of use if laying out
+     * the book takes so long that a user would notice it, and this doesn't.
+     *
+     * The text has to be the same as [renderPage] would draw, but the number of the page need not be known yet.
+     *
+     * @param position go there before, as [goToPosition] does. null to stay
+     * @return false if nothing was drawn: the book is laid out already, or that page can't be known before
+     */
+    fun renderPageAhead(target: PixelTarget, position: String? = null): Boolean = false
+
+    /**
+     * Lay out the book again if something has changed that needs it. Everything that asks for a place in the book would do
+     * that by itself, but only this can be ended by [stopLayout].
+     *
+     * @return false if it was ended. Nothing is lost then: it is done again the next time.
+     */
+    fun layOut(): Boolean = true
+
+    /**
+     * End [layOut] if it runs now, because something else is about to change. Can be called from any thread, and must not
+     * wait for it.
+     */
+    fun stopLayout() = Unit
+
     fun resize(width: Int, height: Int): Boolean
 
     /**

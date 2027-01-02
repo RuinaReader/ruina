@@ -69,6 +69,9 @@ object TestEngine {
     /** One of assets/books as a file. */
     fun book(name: String) = File(home, name).apply { if (!exists()) writeBytes(asset("books/$name")) }
 
+    /** A new file for a test. */
+    fun file(name: String, content: ByteArray) = File(home, name).apply { writeBytes(content) }
+
     open class Callback : DocViewCallback {
         override fun onLoadFileStart(filename: String?) = Unit
         override fun onLoadFileFormatDetected(fileFormat: DocumentFormat?) =

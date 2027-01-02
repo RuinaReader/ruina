@@ -97,6 +97,7 @@ set(CRENGINE_NG_SOURCES
     src/lvfont/lvcolrv1.cpp
     src/lvfont/lvfreetypeface.cpp
     src/lvfont/lvshapedwords.cpp
+    src/lvfont/lvfontthreads.cpp
     src/lvfont/lvfreetypefontman.cpp
     src/lvdrawbuf/lvbasedrawbuf.cpp
     src/lvdrawbuf/lvgraydrawbuf.cpp
@@ -125,6 +126,7 @@ set(CRENGINE_NG_SOURCES
     src/lvtinydom/ldomxrangelist.cpp
     src/lvtinydom/ldommarkedrange.cpp
     src/lvtinydom/ldomdocument.cpp
+    src/lvtinydom/ldomparagraphsahead.cpp
     src/lvtinydom/lvimportstylesheetparser.cpp
     src/lvtinydom/ldomdoccache.cpp
     src/lvtinydom/ldomdoccacheimpl.cpp

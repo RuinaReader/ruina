@@ -393,6 +393,11 @@ public:
         return false;
     }
 
+    /// Called by the thread of the document. \return whether several threads may now measure text with this font at the same time
+    virtual bool prepareForThreads() {
+        return false;
+    }
+
     /// Like DrawTextString(), for a word that starts between two pixels.
     /// x_fine, spacing_fine: 1/64 pixels to add to x and letter_spacing, for fonts whose measureFine() works.
     virtual int DrawFineTextString(LVDrawBuf* buf, int x, int x_fine, int y,

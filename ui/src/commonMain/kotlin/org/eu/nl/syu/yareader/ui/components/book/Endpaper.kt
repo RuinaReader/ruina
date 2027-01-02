@@ -44,8 +44,10 @@ import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.ui.theme.gray
 
 /** The papers of the last few books. */
-private object Endpapers {
+internal object Endpapers {
     private val papers = MemoryCache<Int, ImageBitmap>(4)
+
+    fun clear() = papers.clear()
 
     fun cached(colors: IntArray): ImageBitmap? = papers[colors.contentHashCode()]
 

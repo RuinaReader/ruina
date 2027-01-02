@@ -287,10 +287,14 @@ struct text_highlight_options_t
     }
 };
 
+/// Memory of a text formatter container, see lvtextfm.cpp
+struct text_memory_t;
+
 /** \brief Text formatter container
 */
 typedef struct
 {
+    struct text_memory_t* memory; /**< where the texts, lines and words are */
     src_text_fragment_t* srctext; /**< source text lines */
     lInt32 srctextlen;            /**< number of source text lines */
     formatted_line_t** frmlines;  /**< formatted lines */
@@ -512,6 +516,8 @@ public:
     void requestLightFormatting() {
         m_pbuffer->light_formatting = true;
     }
+    /// Forgets the text, but keeps the options and the memory for another one
+    void reuse();
 
     LFormattedText() {
         m_pbuffer = lvtextAllocFormatter(0);

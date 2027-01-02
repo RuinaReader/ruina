@@ -30,6 +30,7 @@ import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.platform.SpareMemory
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.desktop.window.LibraryWindow
@@ -65,6 +66,7 @@ fun main(arguments: Array<String>) {
     program.logBook.apply(program.settings)
     library.begin(toOpen)
     program.imports.watch()
+    SpareMemory().start()
     MainWindow(program, library, WindowMemory(JsonFileStore.open(File(program.folders.state, "window.json")))).show()
     program.end()
 }

@@ -266,6 +266,15 @@ lString8 ldomTextStorageChunk::getText(int offset) {
     return lString8::empty_str;
 }
 
+lString32 ldomTextStorageChunk::getText32(int offset) {
+    offset <<= 4;
+    if (_buf && offset >= 0 && offset < (int)_bufpos) {
+        TextDataStorageItem* item = (TextDataStorageItem*)(_buf + offset);
+        return item->getText();
+    }
+    return lString32::empty_str;
+}
+
 void ldomTextStorageChunk::setunpacked(const lUInt8* buf, int bufsize) {
     if (_buf) {
         _manager->_uncompressedSize -= _bufsize;

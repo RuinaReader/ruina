@@ -18,7 +18,9 @@
 
 package org.eu.nl.syu.yareader.engine
 
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
+import org.eu.nl.syu.yareader.models.BookInfo
 
 /** The engine compiled into the app, see [ReaderEngineProvider]. */
 val activeReaderEngine: ReaderEngineProvider = CREngineNGProvider
@@ -32,6 +34,11 @@ object CREngineNGProvider : ReaderEngineProvider {
     override fun createEngine(): ReaderEngine = CREngineNGBinding()
 
     override fun createDocument(): EngineDocument = LVDocViewWrapper()
+
+    override fun readDetails(input: EngineInput, name: String, info: BookInfo): BookDetails? =
+        if (name.endsWith(".epub", ignoreCase = true)) CREngineNGBinding.readDetails(input, info) else null
+
+    override fun createSha256(): MessageDigest = EngineSha256.create() ?: super.createSha256()
 
     // Not in the constructor: reading the version loads the native library
     override val defaultRenderingMode by lazy {

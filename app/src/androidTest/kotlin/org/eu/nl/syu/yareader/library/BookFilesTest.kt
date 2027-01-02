@@ -26,8 +26,6 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.eu.nl.syu.yareader.db.AndroidLibraryPlatform
-import org.eu.nl.syu.yareader.db.BookFilters
-import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBOpenHelper
 import org.eu.nl.syu.yareader.db.DBWrapper
 import org.eu.nl.syu.yareader.db.SqlDatabase
@@ -280,10 +278,8 @@ class BookFilesTest {
     @Test
     fun missingBooks() {
         fun isMissing() = books.findBooks(BookInfo().apply { fileInfo.fingerprint = "fingerprint" })!!.single().isFileMissing
-        fun update(vararg found: String): Int {
-            val all = books.loadBookList(BooksSorting(), BookFilters())!!
-            return books.recordMissingBooks(findMissingChanges(context.bookStorage, all, found.mapTo(HashSet(), BookAddress::inLibrary)))
-        }
+        fun update(vararg found: String): Int =
+            books.recordMissingBooks(findMissingChanges(context.bookStorage, books.loadKnownFiles(), found.mapTo(HashSet(), BookAddress::inLibrary)))
         val file = File(outside, "book.epub").apply { writeBytes(BYTES) }
 
         fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
@@ -328,8 +324,8 @@ class BookFilesTest {
     @Test
     fun aBookThatWasMovedMeanwhileIsNotMissing() {
         folder.write("files/other.epub", BYTES)
-        val book = fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
-        val changes = findMissingChanges(context.bookStorage, listOf(book), setOf(BookAddress.inLibrary("files/other.epub")))
+        fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
+        val changes = findMissingChanges(context.bookStorage, books.loadKnownFiles(), setOf(BookAddress.inLibrary("files/other.epub")))
         assertEquals(listOf(true), changes.map { it.isMissing })
         assertTrue(books.updateBookPathByFingerprint("fingerprint", "stream:/files/moved.epub", "stream:/files", "moved.epub"))
         assertEquals(0, books.recordMissingBooks(changes))

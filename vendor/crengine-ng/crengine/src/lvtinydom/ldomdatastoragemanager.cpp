@@ -280,6 +280,10 @@ lString8 ldomDataStorageManager::getText(lUInt32 address) {
     return chunk->getText(address & 0xFFFF);
 }
 
+lString32 ldomDataStorageManager::getText32(lUInt32 address) {
+    return getChunk(address)->getText32(address & 0xFFFF);
+}
+
 /// get pointer to element data
 ElementDataStorageItem* ldomDataStorageManager::getElem(lUInt32 addr) {
     ldomTextStorageChunk* chunk = getChunk(addr);

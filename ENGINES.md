@@ -92,7 +92,7 @@ They are in `core/src/main/kotlin/org/eu/nl/syu/yareader/engine/`. The comments 
 ### Threads and life cycle
 
 - Functions of `EngineDocument` are called on one thread, the `BackgroundThread`, and must finish before they return: there are no asynchronous results. Slow work blocks everything else that uses the engine.
-- `cancelLongCachingOperation()` is the exception. It is called while `updateCache()` runs, so it must not wait for it.
+- `cancelLongCachingOperation()` and `stopLayout()` are the exceptions. They are called from other threads while `updateCache()` or `layOut()` runs, so they must not wait for it.
 - `createDocument()` can be called on any thread, the reader does it on the UI thread. It must be cheap; allocate in `createDocView()`.
 - Before `createDocView()` and after `recycle()`, functions must do nothing and return `false`, `null` or an empty value. The same goes for anything the engine does not support.
 - Imports can open documents before `setup()` was called. Metadata and covers must work without it.
@@ -109,6 +109,8 @@ The reader does this, in this order:
 6. `getPositionProps(null)`, then `renderPage()` into a `PixelTarget` of the size given to `resize()`.
 
 Nothing is drawn while `getPositionProps(null)` returns `null`. Before a book is open, and after an error, the reader calls `createDefaultDocument()` to show a message instead of a book.
+
+When the style changes, the reader calls `renderPageAhead()`, shows that page, and then calls `layOut()`. If the style changes again meanwhile, it ends that with `stopLayout()`. An engine that lays out a long book within a few hundredths of a second doesn't need any of them: without them the reader lays out the book first, and then draws.
 
 To prepare the next page, the reader sends `DCMD_PAGEDOWN`, draws, and goes back with `DCMD_PAGEUP`. So the two must be exact opposites. Images are cached by `PositionProperties`: it must be equal for the same page and different for another one.
 
@@ -161,6 +163,11 @@ The others are only logged or do nothing.
 ### Imports
 
 `updateBookInfo()` must set `format` and `fileInfo.fingerprint`, which is `sha256:` and the hash of the file. Without the fingerprint, copies and moved books are not recognised. `updateBookInfo()` must call `info.reApplyExtraData()` at the end. For FB2 it also turns genre codes into `genresIds`, see `LVDocViewWrapper.updateBookInfo()`.
+
+Two functions of `ReaderEngineProvider` make imports fast. Both are optional, and both are called on many threads at once:
+
+- `readDetails()` gives the details, the cover and, if it is missing, the fingerprint of a book without opening it. They must be exactly the same as those of an open document. For everything unusual it returns null, and the book is opened as always. The default engine does it for simple EPUBs (`epubdetails.cpp`). Test: `EpubDetailsTest`; with `-Druina.compare=<folder>` it compares both ways for books of your own.
+- `createSha256()` gives a faster SHA-256 than that of Java, if the engine has one.
 
 ### Files
 

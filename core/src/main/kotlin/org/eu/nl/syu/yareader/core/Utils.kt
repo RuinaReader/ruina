@@ -31,9 +31,9 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.security.MessageDigest
 import kotlin.math.abs
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 
 object Utils {
 
@@ -212,9 +212,7 @@ object Utils {
             return null
         var data: ByteArray? = null
         try {
-            val inputStream = FileInputStream(f)
-            data = readFromStream(inputStream, f.length().toInt())
-            inputStream.close()
+            data = FileInputStream(f).use { readFromStream(it, f.length().toInt()) }
         } catch (e: Exception) {
             log.error("Cannot read file \"$f\": $e")
         }
@@ -284,10 +282,7 @@ object Utils {
 
     fun calcSHA256(file: File): String {
         try {
-            val inputStream = FileInputStream(file)
-            val hash = calcSHA256(inputStream)
-            inputStream.close()
-            return hash
+            return FileInputStream(file).use { calcSHA256(it) }
         } catch (e: Exception) {
             log.error("calcSHA256() failed: $e")
         }
@@ -296,7 +291,7 @@ object Utils {
 
     fun calcSHA256(stream: InputStream): String {
         try {
-            val messageDigest = MessageDigest.getInstance("SHA-256")
+            val messageDigest = ReaderEngines.newSha256()
             val buf = ByteArray(READ_BUF_SZ)
             var readBytes: Int
             while (true) {

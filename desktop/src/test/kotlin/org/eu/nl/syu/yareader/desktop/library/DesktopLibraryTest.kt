@@ -18,7 +18,12 @@
 
 package org.eu.nl.syu.yareader.desktop.library
 
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.NewerDatabaseException
@@ -35,6 +40,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -72,6 +78,23 @@ class DesktopLibraryTest {
             assertEquals(here, awaitFindBooksByPathName(here).single().title)
             close()
         }
+    }
+
+    @Test
+    fun aBigCoverIsMadeSmallerAndWhereItIsTransparentWhite() {
+        val picture = BufferedImage(3200, 4800, BufferedImage.TYPE_INT_ARGB)
+        picture.createGraphics().run { color = Color.RED; fillRect(0, 0, 3200, 2400); dispose() }
+        val png = ByteArrayOutputStream().also { ImageIO.write(picture, "png", it) }.toByteArray()
+        val small = ImageIO.read(DesktopLibraryPlatform.shrinkCover(png)!!.inputStream())
+        assertEquals(1600 to 2400, small.width to small.height)
+        assertColor(Color.RED, small.getRGB(800, 600))
+        assertColor(Color.WHITE, small.getRGB(800, 1800))
+        assertNull(DesktopLibraryPlatform.shrinkCover(ByteArray(1000)))
+    }
+
+    private fun assertColor(expected: Color, found: Int) = Color(found).let {
+        val difference = maxOf(abs(it.red - expected.red), abs(it.green - expected.green), abs(it.blue - expected.blue))
+        assertTrue("$it", difference < 6)
     }
 
     @Test

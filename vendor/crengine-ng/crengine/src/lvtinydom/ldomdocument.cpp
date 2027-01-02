@@ -37,6 +37,7 @@
 #include <lvdocviewprops.h>
 #include <crlog.h>
 
+#include "ldomparagraphsahead.h"
 #include "lxmlattribute.h"
 #include "lvimportstylesheetparser.h"
 #include "renderrectaccessor.h"
@@ -173,6 +174,8 @@ ldomDocument::ldomDocument()
         : lxmlDocBase(DEF_DOC_DATA_BUFFER_SIZE)
         , m_toc(this)
         , m_pagemap(this)
+        , _ahead(NULL)
+        , _stop(NULL)
         , _last_docflags(0)
         , _page_height(0)
         , _page_width(0)
@@ -197,6 +200,8 @@ ldomDocument::ldomDocument(ldomDocument& doc)
         : lxmlDocBase(doc)
         , m_toc(this)
         , m_pagemap(this)
+        , _ahead(NULL)
+        , _stop(NULL)
         , _def_font(doc._def_font) // default font
         , _def_style(doc._def_style)
         , _last_docflags(doc._last_docflags)
@@ -528,6 +533,11 @@ bool ldomDocument::render(LVRendPageList* pages, LVDocViewCallback* callback, in
         getRootNode()->initNodeStyleRecursive(callback);
         CRLog::trace("Restoring stylesheet...");
         _stylesheet.pop();
+        if (isStopped()) {
+            _hdr.render_style_hash = 0;
+            _rendered = false;
+            return false;
+        }
 
         CRLog::trace("init render method...");
         getRootNode()->initNodeRendMethodRecursive();
@@ -564,7 +574,17 @@ bool ldomDocument::render(LVRendPageList* pages, LVDocViewCallback* callback, in
         context.setCallback(callback, numFinalBlocks);
         //updateStyles();
         CRLog::trace("rendering...");
+        if (ldomParagraphsAhead::isUseful(numFinalBlocks))
+            _ahead = new ldomParagraphsAhead(this, getRootNode());
         renderBlockElement(context, getRootNode(), 0, y0, width, usable_left_overflow, usable_right_overflow);
+        delete _ahead;
+        _ahead = NULL;
+        if (isStopped()) {
+            context.Finalize();
+            _renderedBlockCache.restoreSize();
+            _hdr.render_style_hash = 0;
+            return false;
+        }
         _rendered = true;
 #if 0 //def _DEBUG
         LVStreamRef ostream = LVOpenFileStream( "test_save_after_init_rend_method.xml", LVOM_WRITE );
@@ -617,6 +637,99 @@ bool ldomDocument::render(LVRendPageList* pages, LVDocViewCallback* callback, in
 
         return false; // no (re-)rendering needed
     }
+}
+
+ldomNode* ldomDocument::getFragment(const ldomXPointer& place) {
+    ldomNode* node = place.isNull() ? NULL : place.getNode();
+    while (node && !node->isNull() && node->getNodeId() != el_DocFragment)
+        node = node->getParentNode();
+    return node && !node->isNull() && node->getRendMethod() == erm_block ? node : NULL;
+}
+
+static void countTexts(ldomNode* node, int most, int& count) {
+    for (int i = 0; i < (int)node->getChildCount() && count < most; i++) {
+        ldomNode* child = node->getChildNode(i);
+        if (child->isText())
+            count++;
+        else
+            countTexts(child, most, count);
+    }
+}
+
+int ldomDocument::countTexts(ldomNode* fragment, double most) {
+    int count = 0;
+    ::countTexts(fragment, (int)(_textCount * most) + 1, count);
+    return count;
+}
+
+bool ldomDocument::isPartOfText(ldomNode* fragment, double most) {
+    return countTexts(fragment, most) <= _textCount * most;
+}
+
+/// Whether what is in an element is as wide as what the element is in
+static bool isAsWideAsPage(ldomNode* node, int width) {
+    css_style_ref_t style = node->getStyle();
+    if (style->width.type != css_val_unspecified)
+        return false;
+    for (int side = 0; side < 2; side++) {
+        if (lengthToPx(node, style->margin[side], width) != 0 || lengthToPx(node, style->padding[side], width) != 0)
+            return false;
+    }
+    return measureBorder(node, 1) == 0 && measureBorder(node, 3) == 0;
+}
+
+bool ldomDocument::renderFragment(LVRendPageList* pages, ldomNode* fragment, bool has_footnotes, int width, int dy, font_ref_t def_font,
+                                  int def_interline_space, CRPropRef props, int usable_left_overflow, int usable_right_overflow) {
+    if (!BLOCK_RENDERING(getRenderBlockRenderingFlags(), ENHANCED))
+        return false;
+    ldomNode* root = getRootNode();
+    // What is in the cache file isn't up to date from now on, and render() has to do everything
+    _hdr.render_style_hash = 0;
+    setCacheFileStale(true);
+    setRenderProps(width, dy, false, 0, def_font, def_interline_space, props);
+    _renderedBlockCache.clear();
+    TextLangMan::resetCounters();
+    resetNodeNumberingProps();
+    _stylesheet.push();
+    applyDocumentStyleSheet();
+    root->initNodeStyleOf(fragment);
+    _stylesheet.pop();
+    fragment->initNodeRendMethodRecursive();
+    // Then nothing before it makes a difference
+    if (fragment->getRendMethod() != erm_block || fragment->getStyle()->page_break_before != css_pb_always)
+        return false;
+    int outer_y = 0;
+    for (ldomNode* outer = fragment->getParentNode(); outer && !outer->isNull(); outer = outer->getParentNode()) {
+        if (!isAsWideAsPage(outer, width))
+            return false;
+        outer_y += RenderRectAccessor(outer).getY();
+    }
+    // At a place of its own, where nothing is: it can be longer than before
+    lvRect all;
+    root->getAbsRect(all);
+    const int top = all.bottom + _page_height;
+    LVRendPageContext context(pages, _page_height, _def_font->getSize());
+    // As in render(): lines are only made completely when they are drawn
+    _rendered = false;
+    _renderedBlockCache.reduceSize(1);
+    if (ldomParagraphsAhead::isUseful(countTexts(fragment, 1)))
+        _ahead = new ldomParagraphsAhead(this, fragment);
+    const int bottom = renderBlockElement(context, fragment, 0, top, width, usable_left_overflow, usable_right_overflow);
+    delete _ahead;
+    _ahead = NULL;
+    _renderedBlockCache.restoreSize();
+    _rendered = true;
+    const bool is_complete = !has_footnotes || !context.hasOpenLinks();
+    context.Finalize();
+    RenderRectAccessor(fragment).setY(top - outer_y);
+    // All that it is in has to reach there, or it wouldn't be drawn
+    for (ldomNode* outer = fragment->getParentNode(); outer && !outer->isNull(); outer = outer->getParentNode()) {
+        RenderRectAccessor fmt(outer);
+        fmt.setX(0);
+        fmt.setWidth(width);
+        fmt.setHeight(bottom - all.top);
+    }
+    return is_complete && pages->length() > 0;
 }
 
 /// create xpointer from pointer string
@@ -1814,7 +1927,7 @@ void ldomDocument::updateRenderContext() {
     int dy = _page_height;
     _nodeStyleHash = 0; // force recalculation by calcStyleHash()
     lUInt32 styleHash = calcStyleHash(_rendered);
-    lUInt32 stylesheetHash = (((_stylesheet.getHash() * 31) + calcHash(_def_style)) * 31 + calcHash(_def_font));
+    lUInt32 stylesheetHash = calcStylesheetHash();
     _hdr.render_style_hash = styleHash;
     _hdr.stylesheet_hash = stylesheetHash;
     _hdr.render_dx = dx;
@@ -1837,6 +1950,18 @@ void ldomDocument::updateRenderContext() {
                            (lUInt32)styleHash);
 }
 
+bool ldomDocument::isLayoutNeeded(int width, int dy, font_ref_t def_font, int def_interline_space, CRPropRef props) {
+    setRenderProps(width, dy, false, 0, def_font, def_interline_space, props);
+    ldomNode* root = getRootNode();
+    return !_rendered || !root || root->getFont().isNull() ||
+           _docFlags != _hdr.render_docflags || _page_width != (int)_hdr.render_dx || _page_height != (int)_hdr.render_dy ||
+           calcStylesheetHash() != _hdr.stylesheet_hash || calcStyleHash(_rendered) != _hdr.render_style_hash;
+}
+
+lUInt32 ldomDocument::calcStylesheetHash() {
+    return ((_stylesheet.getHash() * 31) + calcHash(_def_style)) * 31 + calcHash(_def_font);
+}
+
 /// check document formatting parameters before render - whether we need to reformat; returns false if render is necessary
 bool ldomDocument::checkRenderContext() {
     bool res = true;
@@ -1852,7 +1977,7 @@ bool ldomDocument::checkRenderContext() {
     int dx = _page_width;
     int dy = _page_height;
     lUInt32 styleHash = calcStyleHash(_rendered);
-    lUInt32 stylesheetHash = (((_stylesheet.getHash() * 31) + calcHash(_def_style)) * 31 + calcHash(_def_font));
+    lUInt32 stylesheetHash = calcStylesheetHash();
     if (styleHash != _hdr.render_style_hash) {
         CRLog::info("checkRenderContext: Style hash doesn't match %x!=%x", styleHash, _hdr.render_style_hash);
         res = false;

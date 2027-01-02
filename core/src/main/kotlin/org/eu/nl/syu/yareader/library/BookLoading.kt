@@ -53,7 +53,7 @@ fun EngineDocument.updateBookInfo(info: BookInfo, address: BookAddress, name: St
 fun ReaderEngine.getBookCoverData(book: BookHandle, address: BookAddress): ByteArray? =
     getBookCoverData(book.forEngine(), book.name, address.entryToOpen)
 
-internal fun FileInfo.setLoaded(address: BookAddress, name: String, file: LoadedFile) {
+fun FileInfo.setLoaded(address: BookAddress, name: String, file: LoadedFile) {
     val entry = file.entryInArchive
     size = file.size
     packSize = file.packedSize

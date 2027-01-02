@@ -20,8 +20,10 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +45,7 @@ import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.AppInfo
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BooksSorting
+import org.eu.nl.syu.yareader.db.awaitAllBooks
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.library.FileState
 import org.eu.nl.syu.yareader.models.BookAddress
@@ -294,8 +297,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
 
     composable(LibraryRoutes.History) {
         val bookId by app.main.selectedBookId.collectAsState()
-        val books by library.allBooks.collectAsState()
-        LaunchedEffect(Unit) { if (books.isEmpty()) library.requestLibraryRefresh() }
+        val books by rememberBooksOfHistory(app, library)
         ReadingStatsScreen(
             library = app.connection,
             books = books,
@@ -310,8 +312,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
     }
 
     composable<RewindRoute> { entry ->
-        val books by library.allBooks.collectAsState()
-        LaunchedEffect(Unit) { if (books.isEmpty()) library.requestLibraryRefresh() }
+        val books by rememberBooksOfHistory(app, library)
         RewindScreen(entry.toRoute<RewindRoute>().year, app.connection, books, app.covers, app.hasStatusStrip, app::back)
     }
 
@@ -331,6 +332,14 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
             )
         }
     }
+}
+
+/** What was read was read, even if the library shows another folder now. */
+@Composable
+private fun rememberBooksOfHistory(app: AppScreens, library: LibraryViewModel): State<List<BookInfo>> {
+    val shown by library.allBooks.collectAsState()
+    LaunchedEffect(Unit) { if (shown.isEmpty()) library.requestLibraryRefresh() }
+    return produceState(shown, shown) { value = app.connection.awaitAllBooks() }
 }
 
 private fun sayNotMoved() = AppServices.current.showMessage(textOf(Res.string.missing_book_not_moved))

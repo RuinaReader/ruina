@@ -25,14 +25,20 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.LibraryAccess
+import org.eu.nl.syu.yareader.db.awaitAllBooks
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitListFiles
+import org.eu.nl.syu.yareader.db.awaitLoadMissingBooks
+import org.eu.nl.syu.yareader.db.awaitRecentBooks
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.db.awaitSearchBooks
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.extensions.BookExtensions
@@ -41,6 +47,7 @@ import org.eu.nl.syu.yareader.extensions.ExtensionFulfillResult
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.junit.After
@@ -63,6 +70,9 @@ class ImportTest {
     private val results = sortedMapOf<String, ItemStatus>()
     private val encrypted = sortedMapOf<String, BookEncryption>()
     private val errors = ArrayList<ImportError>()
+
+    /** What the library had each time the import has said that there are new books. */
+    private val news = ArrayList<List<BookInfo>>()
 
     @Before
     fun prepare() {
@@ -87,6 +97,7 @@ class ImportTest {
         results.clear()
         encrypted.clear()
         errors.clear()
+        news.clear()
         var startedCount = 0
         val listener = object : ImportListener {
             override fun isStopRequested() = startedCount >= stopAfter
@@ -97,6 +108,7 @@ class ImportTest {
                 assertNull("$item was finished before", results.put(item, status))
             }
             override fun onError(error: ImportError) { errors.add(error) }
+            override fun onLibraryChanged() { news += books() }
         }
         val decryption = BookDecryption(extensions, place.settings, place.sources, place.temporary)
         val job = ImportJob(place.storage, database, extensions, decryption, place.sources, place.temporary, isPdfSupported = false, listener)
@@ -107,8 +119,9 @@ class ImportTest {
         isForced: Boolean = false,
         stopAfter: Int = Int.MAX_VALUE,
         extensions: BookExtensions = BookExtensions.None,
+        folderId: String = "the folder",
         isBeingWritten: (FolderEntry) -> Boolean = { false },
-    ): ImportJob.LibraryResult = run(extensions, stopAfter) { searchLibraryFolder("the folder", isForced, isBeingWritten) }
+    ): ImportJob.LibraryResult = run(extensions, stopAfter) { searchLibraryFolder(folderId, isForced, isBeingWritten) }
 
     /** Copies files of the folder, as from another place. */
     private fun copy(vararg names: String, stopAfter: Int = Int.MAX_VALUE, extensions: BookExtensions = BookExtensions.None) =
@@ -331,6 +344,148 @@ class ImportTest {
         assertEquals(listOf("stream:/files/one.fb2"), paths())
         assertTrue(import().signature.isNotEmpty())
         assertEquals(2, books().size)
+    }
+
+    // Books that are listed before they are read
+
+    @Test
+    fun allNewFilesAreInTheLibraryBeforeTheFirstIsRead() {
+        for (n in 1..60) folder.write("files/book$n.fb2", fb2("Book $n", "Text ".repeat(n)))
+        import()
+        val listed = news.first()
+        assertEquals((1..60).map { "book$it.fb2" }.toSet(), listed.map { it.fileInfo.fileName }.toSet())
+        assertTrue(listed.all { it.isOnlyListed && it.fileInfo.size > 0 && !it.isFileMissing })
+        val read = books()
+        assertEquals((1..60).map { "Book $it" }.toSet(), read.map { it.title }.toSet())
+        assertEquals(emptyList<BookInfo>(), read.filter { it.isOnlyListed })
+        // They are the same books, for whoever has seen them already
+        assertEquals(listed.associate { it.id to it.fileInfo.pathNameWA }, read.associate { it.id to it.fileInfo.pathNameWA })
+        import()
+        assertEquals("nothing is new", emptyList<List<BookInfo>>(), news)
+    }
+
+    /** Shown and then taken away again would be worse than shown later. */
+    @Test
+    fun whatMayBeNoNewBookIsNotListed() {
+        folder.write("files/one.fb2", fb2("One"))
+        folder.write("files/damaged.epub", ByteArray(500) { it.toByte() })
+        folder.write("files/empty.fb2", ByteArray(0))
+        import()
+        assertEquals(setOf("one.fb2", "damaged.epub"), news.first().map { it.fileInfo.fileName }.toSet())
+        assertEquals(listOf("stream:/files/one.fb2"), paths())
+        // Moved, a copy, and nothing new about the others
+        folder.write("files/copy.fb2", fb2("One"))
+        import()
+        assertEquals(emptyList<List<BookInfo>>(), news)
+        assertEquals(ItemStatus.Failed, results["stream:/files/damaged.epub"])
+        // It was still being copied the last time, and is complete now
+        folder.write("files/damaged.epub", TestEngine.asset("books/test.epub"), replace = true)
+        import()
+        assertTrue("damaged.epub" in news.first().map { it.fileInfo.fileName })
+        assertEquals(listOf("stream:/files/damaged.epub", "stream:/files/one.fb2"), paths())
+    }
+
+    @Test
+    fun whatAStoppedImportHasOnlyListedIsNoBook() {
+        for (n in 1..5) folder.write("files/book$n.fb2", fb2("Book $n", "Text ".repeat(n)))
+        assertTrue(import(stopAfter = 2).isCanceled)
+        assertEquals(5, news.first().size)
+        assertEquals(2, books().size)
+        assertEquals(emptyList<BookInfo>(), books().filter { it.isOnlyListed })
+    }
+
+    /** Android can end the app at any time. */
+    @Test
+    fun whatAnImportThatWasKilledHasListedIsReadByTheNext() {
+        folder.write("files/one.fb2", fb2("One"))
+        val files = listOf("one.fb2", "gone.fb2").map { name -> FileInfo("stream:/files/$name").apply { size = 100 } }
+        assertEquals(2, await { database.awaitListFiles(files) })
+        assertEquals(0, await { database.awaitListFiles(files) })
+        import()
+        assertEquals(mapOf("stream:/files/one.fb2" to ItemStatus.Ok), results.toMap().mapValues { if (it.value.isInLibrary) ItemStatus.Ok else it.value })
+        assertEquals("One", book().title)
+    }
+
+    // Another folder for the library
+
+    /** It is the same folder for the system, but the import only knows what it is told. */
+    private fun fill(vararg files: Pair<String, ByteArray>) {
+        folder.empty()
+        for ((name, content) in files) folder.write(name, content)
+    }
+
+    @Test
+    fun anotherFolderHasOtherBooks() {
+        val first = arrayOf("files/one.fb2" to fb2("One"), "files/lost.fb2" to fb2("Lost"))
+        fill(*first)
+        import(folderId = "first")
+        folder.delete("files/lost.fb2")
+        import(folderId = "first")
+        assertEquals(listOf("Lost"), await { database.awaitLoadMissingBooks() }.map { it.title })
+
+        fill("files/one.fb2" to fb2("Eins", "Another book at the same place"), "files/two.fb2" to fb2("Zwei"))
+        import(folderId = "second")
+        fun titles(books: List<BookInfo>) = books.map { it.title }.toSet()
+        assertEquals(setOf("Eins", "Zwei"), titles(books()))
+        assertEquals("not even for a moment", emptyList<BookInfo>(), news.flatten().filter { it.title == "One" || it.isFileMissing })
+        assertEquals(emptyList<BookInfo>(), await { database.awaitLoadMissingBooks() })
+        assertEquals(setOf("Eins"), titles(await { database.awaitSearchBooks("ein", BooksSorting()) }))
+        // Nothing is forgotten about the others
+        assertEquals(setOf("Eins", "Zwei", "One", "Lost"), titles(await { database.awaitAllBooks() }))
+        // And it stays like that
+        import(folderId = "second")
+        assertEquals(setOf("Eins", "Zwei"), titles(books()))
+
+        fill(first[0])
+        import(folderId = "first")
+        assertEquals("they are there before anything is read", setOf("One"), titles(news.first()))
+        assertEquals(setOf("One"), titles(books()))
+        assertEquals(mapOf("stream:/files/one.fb2" to ItemStatus.SkippedCopy), results.toMap())
+        assertEquals(listOf("stream:/files/one.fb2"), paths())
+    }
+
+    @Test
+    fun aBookThatIsBackInItsFolderIsStillReadAndEdited() {
+        fill("files/one.fb2" to fb2("One"))
+        import(folderId = "first")
+        readAndEdit()
+        fill("files/one.fb2" to fb2("Eins"))
+        import(folderId = "second")
+        assertEquals("Eins", book().title)
+        assertEquals(listOf("Eins"), await { database.awaitRecentBooks(10) + books() }.map { it.title }.distinct())
+        assertEquals("the same path is another book", "", await { database.awaitCurrentBook() })
+        fill("files/one.fb2" to fb2("One"))
+        import(folderId = "first")
+        assertStillReadAndEdited("stream:/files/one.fb2")
+    }
+
+    /** The user has moved all books there. */
+    @Test
+    fun aBookThatIsInTheOtherFolderAsWellIsStillReadAndEdited() {
+        fill("files/one.fb2" to fb2("One"))
+        import(folderId = "first")
+        readAndEdit()
+        fill("read/the same.fb2" to fb2("One"))
+        import(folderId = "second")
+        assertEquals(listOf("stream:/read/the same.fb2"), paths())
+        assertStillReadAndEdited("stream:/read/the same.fb2")
+        assertEquals(1, await { database.awaitAllBooks() }.size)
+    }
+
+    /** The reader, or a page of the book, has loaded it before the user has chosen another folder. */
+    @Test
+    fun savingABookOfTheOtherFolderDoesNotBringItBack() {
+        fill("files/one.fb2" to fb2("One"))
+        import(folderId = "first")
+        val open = book()
+        fill("files/one.fb2" to fb2("Eins"))
+        import(folderId = "second")
+        open.title = "Read until now"
+        assertTrue(await { database.awaitSaveBookInfo(open) })
+        assertEquals("Eins", book().title)
+        fill("files/one.fb2" to fb2("One"))
+        import(folderId = "first")
+        assertEquals("Read until now", book().title)
     }
 
     // Copies
@@ -563,6 +718,7 @@ class ImportTest {
             folder.write("same.otf", ByteArray(100) { 1 })
             folder.write("a.txt", ByteArray(100) { 1 })
             val progress = ImportProgress()
+            progress.observe(object : ImportObserver {}, TaskQueues.main)
             repeat(2) { round ->
                 assertTrue(progress.begin(ImportKind.ImportFonts))
                 assertFalse(progress.begin(ImportKind.FileCopy))
@@ -576,6 +732,9 @@ class ImportTest {
                 assertEquals(ItemStatus.UnsupportedType, processedItems["a.txt"])
                 assertTrue(completed && !isBusy)
             }
+            progress.stopObserving()
+            assertEquals("nobody looks at it any more", emptyMap<String, ItemStatus>(), progress.status.processedItems)
+            assertEquals(4, progress.status.skippedCount)
         } finally {
             fonts.deleteRecursively()
         }

@@ -4375,6 +4375,7 @@ LVCssSelector::LVCssSelector(LVCssSelector& v)
 
 void LVStyleSheet::set(LVPtrVector<LVCssSelector>& v) {
     _selectors.clear();
+    _same_for_siblings.clear();
     if (!v.size())
         return;
     _selectors.reserve(v.size());
@@ -4392,6 +4393,33 @@ LVStyleSheet::LVStyleSheet(LVStyleSheet& sheet)
     set(sheet._selectors);
     _selector_count = sheet._selector_count;
     _charset = sheet._charset;
+}
+
+bool LVCssSelector::looksAtSiblings() const {
+    // (The text before and after an element is a part of it, and is made while its style is)
+    if (_pseudo_elem > 0)
+        return true;
+    for (LVCssSelectorRule* rule = _rules; rule; rule = rule->getNext()) {
+        if (rule->looksAtSiblings())
+            return true;
+    }
+    return false;
+}
+
+bool LVStyleSheet::isSameForSiblings(lUInt16 id) {
+    while (_same_for_siblings.length() <= id)
+        _same_for_siblings.add(0);
+    if (_same_for_siblings[id] == 0) {
+        bool isSame = true;
+        if (_selectors.length() > 0) {
+            for (LVCssSelector* s = _selectors[0]; s && isSame; s = s->getNext())
+                isSame = !s->looksAtSiblings();
+            for (LVCssSelector* s = id > 0 && id < _selectors.length() ? _selectors[id] : NULL; s && isSame; s = s->getNext())
+                isSame = !s->looksAtSiblings();
+        }
+        _same_for_siblings[id] = isSame ? 2 : 1;
+    }
+    return _same_for_siblings[id] == 2;
 }
 
 void LVStyleSheet::apply(const ldomNode* node, css_style_rec_t* style) {
@@ -4481,6 +4509,7 @@ bool LVStyleSheet::parse(const char* str, bool higher_importance, lString32 code
         // We can't parse anything if no _doc to get element name ids from
         return false;
     }
+    _same_for_siblings.clear();
     LVCssSelector* selector = NULL;
     LVCssSelector* prev_selector;
     int err_count = 0;

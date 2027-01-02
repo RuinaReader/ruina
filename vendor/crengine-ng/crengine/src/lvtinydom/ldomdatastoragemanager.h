@@ -73,6 +73,7 @@ public:
     lUInt32 allocElem(lUInt32 dataIndex, lUInt32 parentIndex, lUInt32 childCount, lUInt32 attrCount);
     /// get text by address
     lString8 getText(lUInt32 address);
+    lString32 getText32(lUInt32 address);
     /// get pointer to text data
     TextDataStorageItem* getTextItem(lUInt32 addr);
     /// get pointer to element data

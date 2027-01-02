@@ -133,6 +133,15 @@ void LVRendPageContext::addLink(lString32 id, int pos) {
     lines.last()->addLink(note.get(), pos);
 }
 
+bool LVRendPageContext::hasOpenLinks() const {
+    LVHashTable<lString32, LVFootNoteRef>::iterator it = footNotes.forwardIterator();
+    while (LVHashTable<lString32, LVFootNoteRef>::pair* note = it.next()) {
+        if (note->value->empty())
+            return true;
+    }
+    return false;
+}
+
 /// mark start of foot note
 void LVRendPageContext::enterFootNote(lString32 id) {
     if (!page_list)

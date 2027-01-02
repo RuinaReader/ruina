@@ -22,7 +22,14 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
@@ -31,11 +38,15 @@ import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooksByFingerprint
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitLimitedCover
+import org.eu.nl.syu.yareader.db.awaitLoadFingerprints
 import org.eu.nl.syu.yareader.db.awaitSaveNewBooks
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineInput
+import org.eu.nl.syu.yareader.engine.ReaderEngineProvider
 import org.eu.nl.syu.yareader.engine.ReaderEngines
+import org.eu.nl.syu.yareader.image.CoverSize
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -47,9 +58,10 @@ data class ImportResult(val status: ItemStatus, val encryption: BookEncryption? 
 
 /**
  * Makes one file after the other a book of the library. Nothing that goes wrong with one of them matters to the others.
- * Only [prepare] can be used for many at once.
+ * Only [prepare] can be used for many at once. Most books don't need the engine after it, see [ReaderEngineProvider.readDetails].
  *
- * What it has read is only saved with [save], many books at once. That is much faster than one by one.
+ * What it has read is only saved by [takeGroup] and [Group.save], many books at once. That is much faster than one by one, and
+ * the next books can be read meanwhile.
  *
  * It waits for the engine, the database and the extensions, so it must not run on one of the queues.
  */
@@ -73,29 +85,44 @@ class BookImporter(
      * @property copy what will be the file of the book, null if that stays where it is
      * @property before books of the same contents that have lost their file
      */
-    private class ReadBook(
+    internal class ReadBook(
         val item: ImportItem,
         val info: BookInfo,
-        val cover: ByteArray?,
+        val cover: Deferred<ByteArray>?,
         val copy: PreparedCopy?,
         val isDecrypted: Boolean,
         val isKnown: Boolean,
         val before: List<BookInfo>,
     )
 
-    private class LoadedBook(val info: BookInfo, val cover: ByteArray?)
+    internal class LoadedBook(val info: BookInfo, val cover: ByteArray?)
 
     private val waiting = ArrayList<ReadBook>()
+
+    /** The contents of all books that were read and aren't in the library yet. */
+    private val unsaved = HashSet<String>()
+
+    /** Big covers are made smaller while the engine reads the next books. */
+    private val covers = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The contents that the library has. Asking for them book by book takes longer than reading a book. */
+    private var knownFingerprints: MutableSet<String>? = null
+
     private var document: EngineDocument? = null
 
-    /** How many books have been read, but not saved. */
+    /** How many books have been read, but belong to no group yet. */
     val waitingCount: Int get() = waiting.size
+
+    /** The size of their covers, which are in memory until they are saved. */
+    var waitingBytes = 0L
+        private set
 
     /**
      * The file of a book is ready for [read]: opened, copied if the app gets one of its own, and it is known what is in it.
      *
      * @property result if it is no book, or can't be read
      * @property fingerprint of the file, if that is known already
+     * @property loaded null if the engine has to open the book
      */
     class PreparedBook internal constructor(
         internal val item: ImportItem,
@@ -104,10 +131,15 @@ class BookImporter(
         internal var copy: PreparedCopy? = null,
         internal val fingerprint: String? = null,
         internal val encryption: BookEncryption? = null,
+        internal val loaded: LoadedBook? = null,
     )
 
     /** For a file that is not to be looked at. */
     fun refused(item: ImportItem, status: ItemStatus) = PreparedBook(item, ImportResult(status))
+
+    /** Judges by the name alone. Of an archive nobody knows what is in it. */
+    fun looksLikeBook(name: String): Boolean = SyncFolderRules.whyNotBook(name) == null && !name.endsWith(".zip", ignoreCase = true) &&
+        (isPdfSupported || DocumentFormat.byExtension(name) != DocumentFormat.PDF)
 
     /**
      * Does what needs no other book, no engine and no library, so many files can be prepared at once, on any threads.
@@ -137,8 +169,7 @@ class BookImporter(
         var isGood = false
         try {
             kept = PlainFile(copy.file, file.name)
-            val encryption = EncryptionDetector.detect(kept.parts(), item.address.entryInArchive)
-            PreparedBook(item, null, kept, copy, copy.fingerprint, encryption).also { isGood = true }
+            prepared(item, kept, copy, copy.fingerprint).also { isGood = true }
         } finally {
             if (!isGood) {
                 kept?.close()
@@ -150,14 +181,29 @@ class BookImporter(
     private fun prepareLink(item: ImportItem, file: BookHandle): PreparedBook {
         var isGood = false
         try {
-            val encryption = EncryptionDetector.detect(file.parts(), item.address.entryInArchive)
             // Of an archive the engine wants the one of the book in it
             val isArchive = item.address.entryInArchive != null || item.name.endsWith(".zip", ignoreCase = true)
-            val fingerprint = if (isArchive || file.forEngine() is EngineInput.InMemory) null else file.stream().use(::fingerprintOf)
-            return PreparedBook(item, null, file, null, fingerprint, encryption).also { isGood = true }
+            val hasFingerprint = !isArchive && file.forEngine() !is EngineInput.InMemory
+            val loaded = if (hasFingerprint) readDetails(item, file, null) else null
+            return if (loaded != null) PreparedBook(item, null, file, null, loaded.info.fileInfo.fingerprint, BookEncryption.None, loaded).also { isGood = true }
+            else prepared(item, file, null, if (hasFingerprint) file.stream().use(::fingerprintOf) else null).also { isGood = true }
         } finally {
             if (!isGood) file.close()
         }
+    }
+
+    private fun prepared(item: ImportItem, file: BookHandle, copy: PreparedCopy?, fingerprint: String?): PreparedBook {
+        // It doesn't know encrypted ones
+        val loaded = if (fingerprint == null || item.address.entryInArchive != null) null else readDetails(item, file, fingerprint)
+        val encryption = if (loaded != null) BookEncryption.None else EncryptionDetector.detect(file.parts(), item.address.entryInArchive)
+        return PreparedBook(item, null, file, copy, fingerprint, encryption, loaded)
+    }
+
+    private fun readDetails(item: ImportItem, file: BookHandle, fingerprint: String?): LoadedBook? {
+        val info = BookInfo(item.address.toText())
+        val details = ReaderEngines.active.readDetails(file.forEngine().withFingerprint(fingerprint), file.name, info) ?: return null
+        info.fileInfo.setLoaded(item.address, file.name, details.file)
+        return LoadedBook(info, details.cover)
     }
 
     private class StoppableStream(source: InputStream, private val isStopped: () -> Boolean) : FilterInputStream(source) {
@@ -179,7 +225,7 @@ class BookImporter(
      * @param prepared used up in any case
      * @param isKnown the library has a book of this address, which is only read again
      * @param isInPlace whether a book of the library still has its file. If not, this file takes its place
-     * @return null if the book is good and waits for [save]
+     * @return null if the book is good and waits for [takeGroup]
      */
     suspend fun read(prepared: PreparedBook, isKnown: Boolean = false, isInPlace: (BookInfo) -> Boolean = storage::hasFileOf): ImportResult? = try {
         prepared.result ?: attempt(prepared.item) { readPrepared(prepared, prepared.file!!, isKnown, isInPlace) }
@@ -227,7 +273,7 @@ class BookImporter(
             }
         }
         val input = book.copy?.let { EngineInput.OnDisk(it.file, it.fingerprint) } ?: file.forEngine().withFingerprint(book.fingerprint)
-        val loaded = BackgroundThread.await { load(input, file.name, item.address) }
+        val loaded = book.loaded ?: BackgroundThread.await { load(input, file.name, item.address) }
             ?: return ImportResult(if (encryption.isEncrypted) ItemStatus.Encrypted else ItemStatus.Failed, encryption)
         loaded.info.encryption = encryption
         // Only now is the fingerprint of a book in an archive known
@@ -235,9 +281,19 @@ class BookImporter(
         // If the file was moved, the database recognizes it and keeps the reading data
         val before = if (isKnown) emptyList() else twins.of(fingerprint)
         if (!isKnown && isDuplicate(before, fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy, encryption)
-        waiting.add(ReadBook(item, loaded.info, loaded.cover, book.copy, isDecrypted, isKnown, before))
+        waiting.add(ReadBook(item, loaded.info, loaded.cover?.let { startLimiting(it) }, book.copy, isDecrypted, isKnown, before))
+        if (!fingerprint.isNullOrEmpty()) unsaved.add(fingerprint)
+        waitingBytes += loaded.cover?.size ?: 0
         book.copy = null
         return null
+    }
+
+    /** Not too many at once: until then they are in memory as big as they are in the book. */
+    private suspend fun startLimiting(cover: ByteArray): Deferred<ByteArray> {
+        if (cover.size <= CoverSize.MAX_UNCHANGED_SIZE) return CompletableDeferred(cover)
+        val running = waiting.mapNotNull { it.cover }.filter { !it.isCompleted }
+        if (running.size >= COVERS_AT_ONCE) running.first().await()
+        return covers.async { library.awaitLimitedCover(cover) }
     }
 
     private fun EngineInput.withFingerprint(fingerprint: String?) = when (this) {
@@ -253,7 +309,10 @@ class BookImporter(
 
         suspend fun of(fingerprint: String?): List<BookInfo> {
             if (fingerprint.isNullOrEmpty()) return emptyList()
-            if (fingerprint != this.fingerprint) books = library.awaitFindBooksByFingerprint(fingerprint)
+            if (fingerprint != this.fingerprint) {
+                val known = knownFingerprints ?: library.awaitLoadFingerprints()?.toMutableSet()?.also { knownFingerprints = it }
+                books = if (known == null || fingerprint in known) library.awaitFindBooksByFingerprint(fingerprint) else emptyList()
+            }
             this.fingerprint = fingerprint
             return books
         }
@@ -261,7 +320,7 @@ class BookImporter(
 
     /** Whether the library, or what will be saved, has a book of the same contents and its file. */
     private fun isDuplicate(twins: List<BookInfo>, fingerprint: String?, isInPlace: (BookInfo) -> Boolean): Boolean =
-        !fingerprint.isNullOrEmpty() && (waiting.any { it.info.fileInfo.fingerprint == fingerprint } || twins.any(isInPlace))
+        !fingerprint.isNullOrEmpty() && (fingerprint in unsaved || twins.any(isInPlace))
 
     private suspend fun decryptKnown(item: ImportItem, encryption: BookEncryption): ImportResult {
         val book = library.awaitFindBooksByPathName(item.address.toText()).firstOrNull() ?: return ImportResult(ItemStatus.Failed, encryption)
@@ -283,28 +342,50 @@ class BookImporter(
         return LoadedBook(info, document.getBookCoverData())
     }
 
-    /** Saves the books that wait. It is not interrupted: a book would lose its file, or the file its book. */
-    suspend fun save(): List<Pair<ImportItem, ImportResult>> = withContext(NonCancellable) {
-        val group = waiting.toList()
-        waiting.clear()
-        val named = group.mapNotNull { book ->
-            (if (book.copy == null) book.info else storage.addOwnCopy(book.info, book.copy))?.let { book to it }
-        }
-        val isSaved = library.awaitSaveNewBooks(named.map { (book, info) -> info to book.cover })
-        val saved = HashMap<ReadBook, BookInfo>()
-        for ((index, entry) in named.withIndex()) {
-            val (book, info) = entry
-            if (isSaved[index]) saved[book] = info else if (book.copy != null) info.fileInfo.address?.let(storage::undoAdd)
-        }
-        group.map { book ->
-            val info = saved[book]
-            if (info != null) {
-                if (book.isDecrypted) decryption.recordSource(book.item.address.toText(), info.fileInfo.pathNameWA.orEmpty())
-                if (book.before.isNotEmpty()) followLastBook(book.before, info)
+    /** Books that are saved together. */
+    inner class Group internal constructor(private val books: List<ReadBook>) {
+        val size: Int get() = books.size
+        private lateinit var named: List<Pair<ReadBook, BookInfo>>
+        private lateinit var isSaved: List<Boolean>
+
+        /**
+         * On any thread, while the next books are read, but only one group after the other. It is not interrupted: a book would
+         * lose its file, or the file its book. [finish] has to follow.
+         */
+        suspend fun save() = withContext(NonCancellable) {
+            named = books.mapNotNull { book ->
+                (if (book.copy == null) book.info else storage.addOwnCopy(book.info, book.copy))?.let { book to it }
             }
-            val status = if (info == null) ItemStatus.SaveFailed else if (book.isKnown || book.before.isNotEmpty()) ItemStatus.Updated else ItemStatus.Ok
-            book.item to ImportResult(status, book.info.encryption)
+            isSaved = library.awaitSaveNewBooks(named.map { (book, info) -> info to book.cover?.await() })
         }
+
+        /** Where the books are read. */
+        suspend fun finish(): List<Pair<ImportItem, ImportResult>> = withContext(NonCancellable) {
+            val saved = HashMap<ReadBook, BookInfo>()
+            for ((index, entry) in named.withIndex()) {
+                val (book, info) = entry
+                if (isSaved[index]) saved[book] = info else if (book.copy != null) info.fileInfo.address?.let(storage::undoAdd)
+            }
+            books.map { book ->
+                val info = saved[book]
+                if (info != null) {
+                    if (book.isDecrypted) decryption.recordSource(book.item.address.toText(), info.fileInfo.pathNameWA.orEmpty())
+                    if (book.before.isNotEmpty()) followLastBook(book.before, info)
+                }
+                book.info.fileInfo.fingerprint?.let {
+                    if (info != null) knownFingerprints?.add(it)
+                    unsaved.remove(it)
+                }
+                val status = if (info == null) ItemStatus.SaveFailed else if (book.isKnown || book.before.isNotEmpty()) ItemStatus.Updated else ItemStatus.Ok
+                book.item to ImportResult(status, book.info.encryption)
+            }
+        }
+    }
+
+    /** The books that wait now. They are only in the library when it has been saved. */
+    fun takeGroup(): Group = Group(waiting.toList()).also {
+        waiting.clear()
+        waitingBytes = 0
     }
 
     /** The book that is read now is remembered by its path. */
@@ -318,11 +399,14 @@ class BookImporter(
     suspend fun close() = withContext(NonCancellable) {
         for (book in waiting) book.copy?.let(storage::discard)
         waiting.clear()
+        unsaved.clear()
+        covers.cancel()
         document?.let { BackgroundThread.await { it.recycle() } }
         document = null
     }
 
     private companion object {
         val log = SRLog.create("bookimport")
+        const val COVERS_AT_ONCE = 6
     }
 }

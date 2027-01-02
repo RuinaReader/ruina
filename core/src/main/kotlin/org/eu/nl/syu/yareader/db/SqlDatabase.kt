@@ -79,6 +79,13 @@ interface SqlDatabase : AutoCloseable {
     fun endTransaction()
 
     /**
+     * For much that can be done again, such as an import: [block] doesn't wait until what it saves is safe on the disk, which can
+     * take longer than all the rest. If the computer loses its power right after it, the last of it may be gone, but nothing is
+     * damaged. Not within a transaction.
+     */
+    fun <T> withoutWaiting(block: () -> T): T = block()
+
+    /**
      * True for a row whose [column] contains the words in this order, whatever their case. Quotes, `%`, `_`, `*`, `?`
      * and `[` in them are ordinary characters.
      */

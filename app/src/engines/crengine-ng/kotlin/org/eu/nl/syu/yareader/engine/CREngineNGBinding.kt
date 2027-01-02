@@ -36,6 +36,8 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.dictionary.HyphenationDict
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.DocumentFormat
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class CREngineNGBinding : ReaderEngine {
@@ -329,6 +331,39 @@ class CREngineNGBinding : ReaderEngine {
             return list
         }
 
+        /** See [ReaderEngineProvider.readDetails]. Not synchronized: the native code for it shares nothing. */
+        internal fun readDetails(input: EngineInput, info: BookInfo): BookDetails? {
+            val texts = arrayOfNulls<String>(7)
+            val isHashWanted = input.fingerprint == null
+            val numbers = LongArray(2)
+            val cover = when (input) {
+                is EngineInput.OnDisk -> readDetails_native(input.file.path, -1, isHashWanted, texts, numbers)
+                is EngineInput.Opened -> readDetails_native(null, input.descriptor, isHashWanted, texts, numbers)
+                is EngineInput.InMemory -> null
+            } ?: return null
+            val (title, authors, series, language, keywords) = texts
+            info.title = title
+            info.authors = namesIn(authors)
+            info.series = series?.ifEmpty { null }
+            info.seriesNumber = numbers[0].toInt().takeIf { it != 0 && info.series != null }
+            info.language = language
+            info.keywords = namesIn(keywords)
+            info.description = texts[5]
+            info.format = DocumentFormat.EPUB
+            info.fileInfo.fingerprint = input.fingerprint ?: "sha256:${texts[6]}"
+            info.reApplyExtraData()
+            return BookDetails(LoadedFile().apply { size = numbers[1] }, cover)
+        }
+
+        // For EngineSha256. The state of a hash is in the array
+        internal fun startHash(): ByteArray? = startHash_native()
+        internal fun updateHash(state: ByteArray, data: ByteArray, offset: Int, length: Int) = updateHash_native(state, data, offset, length)
+        internal fun finishHash(state: ByteArray): ByteArray = finishHash_native(state)
+
+        /** As CRJNIEnv::updateBookInfo() does it. */
+        private fun namesIn(list: String?): Set<String>? =
+            list.orEmpty().split(',').mapNotNullTo(HashSet()) { name -> name.trim(' ', '\t').ifEmpty { null } }.ifEmpty { null }
+
         /**
          * Adds hyphens to the specified string using a soft hyphen for the specified language
          * @param langTag language tag (ISO-639)
@@ -405,6 +440,23 @@ class CREngineNGBinding : ReaderEngine {
                 return getHumanReadableLocaleName_native(langTag)
             }
         }
+
+        /**
+         * @param texts gets title, authors, series, language, keywords, description, and the hash of the file if it [isHashWanted]
+         * @param numbers gets the number in the series and the size of the file
+         * @return the cover; null if the engine has to read the book
+         */
+        @JvmStatic
+        private external fun readDetails_native(path: String?, descriptor: Int, isHashWanted: Boolean, texts: Array<String?>, numbers: LongArray): ByteArray?
+
+        @JvmStatic
+        private external fun startHash_native(): ByteArray?
+
+        @JvmStatic
+        private external fun updateHash_native(state: ByteArray, data: ByteArray, offset: Int, length: Int)
+
+        @JvmStatic
+        private external fun finishHash_native(state: ByteArray): ByteArray
 
         @JvmStatic
         private external fun getArchiveItems_native(arcName: String?): Array<Triplet<String?, Long?, Long?>?>?

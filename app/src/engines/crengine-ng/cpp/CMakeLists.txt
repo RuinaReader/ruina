@@ -102,6 +102,7 @@ set(SRC_LIST
         platform.cpp
         crjnienv.cpp
         bookinput.cpp
+        epubdetails.cpp
         lvtocitem-binding.cpp
         jnigraphicslib.cpp
         lvcolordrawbufex.cpp

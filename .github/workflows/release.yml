@@ -120,8 +120,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      # makepkg makes the package for Arch Linux
-      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends makepkg libarchive-tools zstd zip > /dev/null
+      # makepkg makes the package for Arch Linux. The others are for the start that is recorded, see record-start.sh
+      - run: >
+          sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends makepkg libarchive-tools zstd zip
+          xvfb xauth dbus libfontconfig1 libgl1 libxext6 libxi6 libxrender1 libxtst6 > /dev/null
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: true

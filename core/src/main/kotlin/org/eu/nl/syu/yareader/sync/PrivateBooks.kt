@@ -21,10 +21,8 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.db.BookFilters
-import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.LibraryAccess
-import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitAllBooks
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateBookPath
@@ -61,7 +59,7 @@ object PrivateBooks {
         onMoved: (BookAddress, BookAddress) -> Unit,
         allBooks: List<BookInfo>? = null
     ): Boolean {
-        val books = (allBooks ?: database.awaitBookList(BooksSorting(), BookFilters())).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
+        val books = (allBooks ?: database.awaitAllBooks()).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
         if (books.isEmpty()) return false
         val fpCounts = HashMap<String, Int>(books.size)
         val fileCounts = HashMap<BookAddress, Int>(books.size)

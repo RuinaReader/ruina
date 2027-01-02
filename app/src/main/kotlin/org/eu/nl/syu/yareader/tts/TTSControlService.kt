@@ -734,6 +734,9 @@ class TTSControlService : AbstractService("tts") {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             mNotificationManager?.deleteNotificationChannel(NOTIFICATION_CHANNEL_ID)
         }
+        // It would keep this service until its time has come, and then report an error
+        mInitTTSTimer?.cancel()
+        mInitTTSTimer = null
         if (null != mTTS) {
             mTTSEnginePackage = null
             try {
@@ -840,6 +843,8 @@ class TTSControlService : AbstractService("tts") {
                 listener?.onFailed()
             }
         }
+        // That of the engine before, which would shut down this one
+        mInitTTSTimer?.cancel()
         mInitTTSTimer = Timer().also {
             it.schedule(object : TimerTask() {
                 override fun run() {

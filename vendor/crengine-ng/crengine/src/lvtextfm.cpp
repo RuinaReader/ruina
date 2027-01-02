@@ -90,7 +90,6 @@
 #define TR(x)
 #endif
 
-#define FRM_ALLOC_SIZE 16
 #define FLT_ALLOC_SIZE 4
 
 // lvfreetypeface.cpp
@@ -98,50 +97,84 @@
 extern bool isHBScriptCursive(hb_script_t script);
 #endif
 
-formatted_line_t* lvtextAllocFormattedLine() {
-    formatted_line_t* pline = (formatted_line_t*)calloc(1, sizeof(*pline));
-    return pline;
-}
+// A paragraph has dozens of small parts that are all freed together. So it has blocks of memory of its own, and gives out
+// one part after the other. A long book has 100000 paragraphs, and with malloc() for each part, laying them out takes
+// a third longer, more when other threads free what this one has allocated.
+#define MEMORY_BLOCK_SIZE 4000
 
-formatted_line_t* lvtextAllocFormattedLineCopy(formatted_word_t* words, int word_count) {
-    formatted_line_t* pline = (formatted_line_t*)calloc(1, sizeof(*pline));
-    lUInt32 size = (word_count + FRM_ALLOC_SIZE - 1) / FRM_ALLOC_SIZE * FRM_ALLOC_SIZE;
-    pline->words = (formatted_word_t*)malloc(sizeof(formatted_word_t) * (size));
-    memcpy(pline->words, words, word_count * sizeof(formatted_word_t));
-    return pline;
-}
+struct memory_block_t
+{
+    memory_block_t* next;
+    size_t size;
+    size_t used;
+    // followed by the memory
+};
 
-void lvtextFreeFormattedLine(formatted_line_t* pline) {
-    if (pline->words)
-        free(pline->words);
-    free(pline);
-}
+struct text_memory_t
+{
+    memory_block_t* first;
+    memory_block_t* current;
+};
 
-formatted_word_t* lvtextAddFormattedWord(formatted_line_t* pline) {
-    int size = (pline->word_count + FRM_ALLOC_SIZE - 1) / FRM_ALLOC_SIZE * FRM_ALLOC_SIZE;
-    if (pline->word_count >= size) {
-        size += FRM_ALLOC_SIZE;
-        pline->words = cr_realloc(pline->words, size);
+static void* allocate(text_memory_t* memory, size_t size) {
+    size = (size + 7) / 8 * 8;
+    memory_block_t* block = memory->current;
+    while (!block || block->used + size > block->size) {
+        memory_block_t* next = block ? block->next : memory->first;
+        if (!next) {
+            size_t next_size = block ? block->size * 2 : MEMORY_BLOCK_SIZE;
+            if (next_size < size)
+                next_size = size;
+            next = (memory_block_t*)malloc(sizeof(memory_block_t) + next_size);
+            if (!next)
+                crFatalError(-3, "no memory for text");
+            next->next = NULL;
+            next->size = next_size;
+            if (block)
+                block->next = next;
+            else
+                memory->first = next;
+        }
+        next->used = 0;
+        memory->current = block = next;
     }
+    void* res = (char*)(block + 1) + block->used;
+    block->used += size;
+    return res;
+}
+
+/// Makes room for one more item in an array that has count
+template <typename T>
+static void growArray(text_memory_t* memory, T*& items, int count) {
+    // The room is for 4, 8, 16... items
+    if (count >= 4 ? (count & (count - 1)) != 0 : count != 0)
+        return;
+    T* larger = (T*)allocate(memory, sizeof(T) * (count < 4 ? 4 : 2 * count));
+    if (count > 0)
+        memcpy((void*)larger, (const void*)items, sizeof(T) * count);
+    items = larger;
+}
+
+static void freeMemory(text_memory_t* memory) {
+    memory_block_t* block = memory->first;
+    while (block) {
+        memory_block_t* next = block->next;
+        free(block);
+        block = next;
+    }
+    free(memory);
+}
+
+formatted_word_t* lvtextAddFormattedWord(formatted_text_fragment_t* pbuffer, formatted_line_t* pline) {
+    growArray(pbuffer->memory, pline->words, pline->word_count);
     return &pline->words[pline->word_count++];
 }
 
 formatted_line_t* lvtextAddFormattedLine(formatted_text_fragment_t* pbuffer) {
-    int size = (pbuffer->frmlinecount + FRM_ALLOC_SIZE - 1) / FRM_ALLOC_SIZE * FRM_ALLOC_SIZE;
-    if (pbuffer->frmlinecount >= size) {
-        size += FRM_ALLOC_SIZE;
-        pbuffer->frmlines = cr_realloc(pbuffer->frmlines, size);
-    }
-    return (pbuffer->frmlines[pbuffer->frmlinecount++] = lvtextAllocFormattedLine());
-}
-
-formatted_line_t* lvtextAddFormattedLineCopy(formatted_text_fragment_t* pbuffer, formatted_word_t* words, int words_count) {
-    int size = (pbuffer->frmlinecount + FRM_ALLOC_SIZE - 1) / FRM_ALLOC_SIZE * FRM_ALLOC_SIZE;
-    if (pbuffer->frmlinecount >= size) {
-        size += FRM_ALLOC_SIZE;
-        pbuffer->frmlines = cr_realloc(pbuffer->frmlines, size);
-    }
-    return (pbuffer->frmlines[pbuffer->frmlinecount++] = lvtextAllocFormattedLineCopy(words, words_count));
+    growArray(pbuffer->memory, pbuffer->frmlines, pbuffer->frmlinecount);
+    formatted_line_t* pline = (formatted_line_t*)allocate(pbuffer->memory, sizeof(formatted_line_t));
+    memset(pline, 0, sizeof(formatted_line_t));
+    return (pbuffer->frmlines[pbuffer->frmlinecount++] = pline);
 }
 
 embedded_float_t* lvtextAllocEmbeddedFloat() {
@@ -160,6 +193,7 @@ embedded_float_t* lvtextAddEmbeddedFloat(formatted_text_fragment_t* pbuffer) {
 
 formatted_text_fragment_t* lvtextAllocFormatter(lUInt16 width) {
     formatted_text_fragment_t* pbuffer = (formatted_text_fragment_t*)calloc(1, sizeof(*pbuffer));
+    pbuffer->memory = (text_memory_t*)calloc(1, sizeof(text_memory_t));
     pbuffer->width = width;
     pbuffer->strut_height = 0;
     pbuffer->strut_baseline = 0;
@@ -185,20 +219,7 @@ formatted_text_fragment_t* lvtextAllocFormatter(lUInt16 width) {
     return pbuffer;
 }
 
-void lvtextFreeFormatter(formatted_text_fragment_t* pbuffer) {
-    if (pbuffer->srctext) {
-        for (int i = 0; i < pbuffer->srctextlen; i++) {
-            if (pbuffer->srctext[i].flags & LTEXT_FLAG_OWNTEXT)
-                free((void*)pbuffer->srctext[i].u.t.text);
-        }
-        free(pbuffer->srctext);
-    }
-    if (pbuffer->frmlines) {
-        for (int i = 0; i < pbuffer->frmlinecount; i++) {
-            lvtextFreeFormattedLine(pbuffer->frmlines[i]);
-        }
-        free(pbuffer->frmlines);
-    }
+static void freeFloats(formatted_text_fragment_t* pbuffer) {
     if (pbuffer->floats) {
         for (int i = 0; i < pbuffer->floatcount; i++) {
             if (pbuffer->floats[i]->links) {
@@ -208,7 +229,42 @@ void lvtextFreeFormatter(formatted_text_fragment_t* pbuffer) {
         }
         free(pbuffer->floats);
     }
+    pbuffer->floats = NULL;
+    pbuffer->floatcount = 0;
+}
+
+void lvtextFreeFormatter(formatted_text_fragment_t* pbuffer) {
+    freeFloats(pbuffer);
+    freeMemory(pbuffer->memory);
     free(pbuffer);
+}
+
+void LFormattedText::reuse() {
+    freeFloats(m_pbuffer);
+    text_memory_t* memory = m_pbuffer->memory;
+    if (memory->first) {
+        // A very long paragraph is rare, its memory isn't needed for the next ones
+        memory_block_t* others = memory->first->next;
+        memory->first->next = NULL;
+        while (others) {
+            memory_block_t* next = others->next;
+            free(others);
+            others = next;
+        }
+        memory->first->used = 0;
+    }
+    memory->current = memory->first;
+    m_pbuffer->srctext = NULL;
+    m_pbuffer->srctextlen = 0;
+    m_pbuffer->frmlines = NULL;
+    m_pbuffer->frmlinecount = 0;
+    m_pbuffer->height = 0;
+    m_pbuffer->width = 0;
+    m_pbuffer->page_height = 0;
+    m_pbuffer->strut_height = 0;
+    m_pbuffer->strut_baseline = 0;
+    m_pbuffer->is_reusable = true;
+    m_pbuffer->light_formatting = false;
 }
 
 void lvtextAddSourceLine(formatted_text_fragment_t* pbuffer,
@@ -225,11 +281,7 @@ void lvtextAddSourceLine(formatted_text_fragment_t* pbuffer,
                          void* object,        /* pointer to custom object */
                          lUInt16 offset,
                          lInt16 letter_spacing) {
-    int srctextsize = (pbuffer->srctextlen + FRM_ALLOC_SIZE - 1) / FRM_ALLOC_SIZE * FRM_ALLOC_SIZE;
-    if (pbuffer->srctextlen >= srctextsize) {
-        srctextsize += FRM_ALLOC_SIZE;
-        pbuffer->srctext = cr_realloc(pbuffer->srctext, srctextsize);
-    }
+    growArray(pbuffer->memory, pbuffer->srctext, pbuffer->srctextlen);
     src_text_fragment_t* pline = &pbuffer->srctext[pbuffer->srctextlen++];
     pline->u.t.font = font;
     //    if (font) {
@@ -248,11 +300,7 @@ void lvtextAddSourceLine(formatted_text_fragment_t* pbuffer,
             ;
     if (flags & LTEXT_FLAG_OWNTEXT) {
         /* make own copy of text */
-        // We do a bit ugly to avoid clang-tidy warning "call to 'malloc' has an
-        // allocation size of 0 bytes" without having to add checks for NULL pointer
-        // (in lvrend.cpp, we're normalling not adding empty text with LTEXT_FLAG_OWNTEXT)
-        lUInt32 alloc_len = len > 0 ? len : 1;
-        pline->u.t.text = (lChar32*)malloc(alloc_len * sizeof(lChar32));
+        pline->u.t.text = (lChar32*)allocate(pbuffer->memory, len * sizeof(lChar32));
         memcpy((void*)pline->u.t.text, text, len * sizeof(lChar32));
     } else {
         pline->u.t.text = text;
@@ -281,11 +329,7 @@ void lvtextAddSourceObject(
         void* object,     /* pointer to custom object */
         TextLangCfg* lang_cfg,
         lInt16 letter_spacing) {
-    int srctextsize = (pbuffer->srctextlen + FRM_ALLOC_SIZE - 1) / FRM_ALLOC_SIZE * FRM_ALLOC_SIZE;
-    if (pbuffer->srctextlen >= srctextsize) {
-        srctextsize += FRM_ALLOC_SIZE;
-        pbuffer->srctext = cr_realloc(pbuffer->srctext, srctextsize);
-    }
+    growArray(pbuffer->memory, pbuffer->srctext, pbuffer->srctextlen);
     src_text_fragment_t* pline = &pbuffer->srctext[pbuffer->srctextlen++];
     pline->index = (lUInt16)(pbuffer->srctextlen - 1);
     pline->u.o.width = width;
@@ -368,6 +412,67 @@ void LFormattedText::AddSourceObject(
     //   width) and can better apply values in %
 }
 
+#define STATIC_BUFS_SIZE       8192
+#define MAX_TEXT_CHUNK_SIZE    4096
+#define MAX_MEASURED_WORD_SIZE 127
+#define MAX_LINE_SIZE          4096
+#define MAX_WORD_SIZE          64
+
+/// What a formatter works with, to spare it the allocations. Each thread has its own, see LVFontThreads.
+struct FormatterBuffers {
+    bool in_use; // by a formatter: one within another (for tables and floats) allocates its own ones
+    // The text
+    lChar32 text[STATIC_BUFS_SIZE];
+    lUInt16 flags[STATIC_BUFS_SIZE];
+    src_text_fragment_t* srcs[STATIC_BUFS_SIZE];
+    lUInt16 charindex[STATIC_BUFS_SIZE];
+    int widths[STATIC_BUFS_SIZE];
+    // What fonts give for a part of it, and for a word
+    lUInt16 chunk_widths[MAX_TEXT_CHUNK_SIZE + 1];
+    lUInt8 chunk_flags[MAX_TEXT_CHUNK_SIZE + 1];
+    lUInt16 word_widths[MAX_MEASURED_WORD_SIZE + 1];
+    lUInt8 word_flags[MAX_MEASURED_WORD_SIZE + 1];
+    lUInt16 hyph_widths[MAX_WORD_SIZE];
+#if (USE_FRIBIDI == 1)
+    FriBidiCharType bidi_ctypes[STATIC_BUFS_SIZE];
+    FriBidiBracketType bidi_btypes[STATIC_BUFS_SIZE];
+    FriBidiLevel bidi_levels[STATIC_BUFS_SIZE];
+    // For reordering a line
+    lChar32 line_text[MAX_LINE_SIZE];
+    lUInt16 line_flags[MAX_LINE_SIZE];
+    src_text_fragment_t* line_srcs[MAX_LINE_SIZE];
+    lUInt16 line_charindex[MAX_LINE_SIZE];
+    int line_widths[MAX_LINE_SIZE];
+    FriBidiStrIndex line_indices_map[MAX_LINE_SIZE];
+#endif
+};
+
+/// Frees the buffers when the thread ends
+struct FormatterBuffersOwner {
+    FormatterBuffers* buffers;
+    ~FormatterBuffersOwner() {
+        free(buffers);
+    }
+};
+
+static FormatterBuffers* getFormatterBuffers() {
+    static thread_local FormatterBuffersOwner owner = { NULL };
+    if (!owner.buffers) {
+        owner.buffers = (FormatterBuffers*)calloc(1, sizeof(FormatterBuffers)); // only what is used of it takes memory
+        if (!owner.buffers)
+            crFatalError(-3, "no memory for text");
+    }
+    return owner.buffers;
+}
+
+#if (USE_LIBUNIBREAK == 1)
+/// Has libunibreak build up a few lookup tables for quicker computation
+static bool initLineBreaks() {
+    init_linebreak();
+    return true;
+}
+#endif
+
 class LVFormatter
 {
 public:
@@ -376,11 +481,8 @@ public:
     formatted_text_fragment_t* m_pbuffer;
     int m_length;
     int m_size;
+    FormatterBuffers* m_buffers;
     bool m_staticBufs;
-    static bool m_staticBufs_inUse;
-#if (USE_LIBUNIBREAK == 1)
-    static bool m_libunibreak_init_done;
-#endif
     lChar32* m_text;
     lUInt16* m_flags;
     src_text_fragment_t** m_srcs;
@@ -426,16 +528,14 @@ public:
             : m_pbuffer(pbuffer)
             , m_length(0)
             , m_size(0)
+            , m_buffers(getFormatterBuffers())
             , m_staticBufs(true)
             , m_y(0) {
 #if (USE_LIBUNIBREAK == 1)
-        if (!m_libunibreak_init_done) {
-            m_libunibreak_init_done = true;
-            // Have libunibreak build up a few lookup tables for quicker computation
-            init_linebreak();
-        }
+        static const bool initialized = initLineBreaks();
+        CR_UNUSED(initialized);
 #endif
-        if (m_staticBufs_inUse)
+        if (m_buffers->in_use)
             m_staticBufs = false;
         m_text = NULL;
         m_flags = NULL;
@@ -928,7 +1028,6 @@ public:
         // to zero the additional slot seems enough, as all previous slots seems
         // to be correctly filled.)
 
-#define STATIC_BUFS_SIZE 8192
 #define ITEMS_RESERVED   16
 
         // "m_length+1" to keep room for the additional slot to be zero'ed
@@ -954,28 +1053,18 @@ public:
             m_staticBufs = false;
         } else {
             // static buffer space
-            static lChar32 m_static_text[STATIC_BUFS_SIZE];
-            static lUInt16 m_static_flags[STATIC_BUFS_SIZE];
-            static src_text_fragment_t* m_static_srcs[STATIC_BUFS_SIZE];
-            static lUInt16 m_static_charindex[STATIC_BUFS_SIZE];
-            static int m_static_widths[STATIC_BUFS_SIZE];
-#if (USE_FRIBIDI == 1)
-            static FriBidiCharType m_static_bidi_ctypes[STATIC_BUFS_SIZE];
-            static FriBidiBracketType m_static_bidi_btypes[STATIC_BUFS_SIZE];
-            static FriBidiLevel m_static_bidi_levels[STATIC_BUFS_SIZE];
-#endif
-            m_text = m_static_text;
-            m_flags = m_static_flags;
-            m_charindex = m_static_charindex;
-            m_srcs = m_static_srcs;
-            m_widths = m_static_widths;
+            m_text = m_buffers->text;
+            m_flags = m_buffers->flags;
+            m_charindex = m_buffers->charindex;
+            m_srcs = m_buffers->srcs;
+            m_widths = m_buffers->widths;
             m_staticBufs = true;
-            m_staticBufs_inUse = true;
+            m_buffers->in_use = true;
 // printf("using static buffers\n");
 #if (USE_FRIBIDI == 1)
-            m_bidi_ctypes = m_static_bidi_ctypes;
-            m_bidi_btypes = m_static_bidi_btypes;
-            m_bidi_levels = m_static_bidi_levels;
+            m_bidi_ctypes = m_buffers->bidi_ctypes;
+            m_bidi_btypes = m_buffers->bidi_btypes;
+            m_bidi_levels = m_buffers->bidi_levels;
 #endif
         }
         memset(m_flags, 0, sizeof(lUInt16) * m_length); // start with all flags set to zero
@@ -1688,9 +1777,8 @@ public:
         LVFont* srcfont = (LVFont*)srcline->u.t.font;
         const lChar32* str = srcline->u.t.text + word->u.t.start;
 // Avoid malloc by using static buffers. Returns false if word too long.
-#define MAX_MEASURED_WORD_SIZE 127
-        static lUInt16 widths[MAX_MEASURED_WORD_SIZE + 1];
-        static lUInt8 flags[MAX_MEASURED_WORD_SIZE + 1];
+        lUInt16* widths = m_buffers->word_widths;
+        lUInt8* flags = m_buffers->word_flags;
         if (word->u.t.len > MAX_MEASURED_WORD_SIZE)
             return false;
         lUInt32 hints = WORD_FLAGS_TO_FNT_FLAGS(word->flags);
@@ -1716,9 +1804,8 @@ public:
         lInt16 lastLetterSpacing = 0;
         int start = 0;
         int lastWidth = 0;
-#define MAX_TEXT_CHUNK_SIZE 4096
-        static lUInt16 widths[MAX_TEXT_CHUNK_SIZE + 1];
-        static lUInt8 flags[MAX_TEXT_CHUNK_SIZE + 1];
+        lUInt16* widths = m_buffers->chunk_widths;
+        lUInt8* flags = m_buffers->chunk_flags;
         int tabIndex = -1;
 #if (USE_FRIBIDI == 1)
         FriBidiLevel lastBidiLevel = 0;
@@ -2164,7 +2251,6 @@ public:
 #define MIN_WORD_LEN_TO_HYPHENATE 4
 // How much of a line, in percent, has to be empty before a word is hyphenated where it wouldn't look good
 #define HYPHENATION_THRESHOLD_SELDOM 15
-#define MAX_WORD_SIZE             64
 
     /// Like alignLine(), for a line of a font that places letters between pixels: words and spaces keep their
     /// exact widths, and what is left is shared equally by the gaps.
@@ -2639,17 +2725,16 @@ public:
 // make 1000 glyphs, which with a small font of width 4px, would
 // allow them to be displayed on a 4000px screen.
 // Increase that if not enough.)
-#define MAX_LINE_SIZE 4096
             if (end - start > MAX_LINE_SIZE) {
                 // Show a warning and truncate to avoid a segfault.
                 printf("CRE WARNING: bidi processing line overflow (%d > %d)\n", end - start, MAX_LINE_SIZE);
                 end = start + MAX_LINE_SIZE;
             }
-            static lChar32 bidi_tmp_text[MAX_LINE_SIZE];
-            static lUInt16 bidi_tmp_flags[MAX_LINE_SIZE];
-            static src_text_fragment_t* bidi_tmp_srcs[MAX_LINE_SIZE];
-            static lUInt16 bidi_tmp_charindex[MAX_LINE_SIZE];
-            static int bidi_tmp_widths[MAX_LINE_SIZE];
+            lChar32* bidi_tmp_text = m_buffers->line_text;
+            lUInt16* bidi_tmp_flags = m_buffers->line_flags;
+            src_text_fragment_t** bidi_tmp_srcs = m_buffers->line_srcs;
+            lUInt16* bidi_tmp_charindex = m_buffers->line_charindex;
+            int* bidi_tmp_widths = m_buffers->line_widths;
             // Map of string indices which is reordered to reflect where each
             // glyph ends up. Note that fribidi will access it starting
             // from 0 (and not from 'start'): this would need us to allocate
@@ -2659,7 +2744,7 @@ public:
             // if some other part than [start:end] would be accessed, but
             // we know fribid doesn't - by contract as it shouldn't reorder
             // any other part except between start:end).
-            static FriBidiStrIndex bidi_indices_map[MAX_LINE_SIZE];
+            FriBidiStrIndex* bidi_indices_map = m_buffers->line_indices_map;
             for (int i = start; i < end; i++) {
                 bidi_indices_map[i - start] = i;
             }
@@ -3034,7 +3119,7 @@ public:
                 }
 
                 // Create/add a new word to this frmline
-                formatted_word_t* word = lvtextAddFormattedWord(frmline);
+                formatted_word_t* word = lvtextAddFormattedWord(m_pbuffer, frmline);
                 src_text_fragment_t* srcline = m_srcs[wstart]; // should be identical to lastSrc
                 word->src_text_index = srcline->index;
 
@@ -4231,7 +4316,7 @@ public:
                     // flags on our upgraded (from lUInt8 to lUInt16) m_flags.
                     lUInt8* flags = (lUInt8*)(m_flags + wstart);
                     // Fill static array with cumulative widths relative to word start
-                    static lUInt16 widths[MAX_WORD_SIZE];
+                    lUInt16* widths = m_buffers->hyph_widths;
                     int wordStart_w = wstart > 0 ? m_widths[wstart - 1] : 0;
                     for (int i = 0; i < len; i++) {
                         widths[i] = m_widths[wstart + i] - wordStart_w;
@@ -4473,7 +4558,7 @@ public:
             frmline->flags = 0; // no flags needed once page split has been done
             // printf("final line %d>%d\n", frmline->y, frmline->height);
             // This line has a single word: the inlineBox.
-            formatted_word_t* word = lvtextAddFormattedWord(frmline);
+            formatted_word_t* word = lvtextAddFormattedWord(m_pbuffer, frmline);
             word->src_text_index = idx;
             word->flags = LTEXT_WORD_IS_INLINE_BOX;
             word->x = 0;
@@ -4567,7 +4652,7 @@ public:
             m_staticBufs = true;
             // printf("freeing dynamic buffers\n");
         } else {
-            m_staticBufs_inUse = false;
+            m_buffers->in_use = false;
             // printf("releasing static buffers\n");
         }
     }
@@ -4583,42 +4668,15 @@ public:
     }
 };
 
-bool LVFormatter::m_staticBufs_inUse = false;
-#if (USE_LIBUNIBREAK == 1)
-bool LVFormatter::m_libunibreak_init_done = false;
-#endif
-
-static void freeFrmLines(formatted_text_fragment_t* m_pbuffer) {
-    // clear existing formatted data, if any
-    if (m_pbuffer->frmlines) {
-        for (int i = 0; i < m_pbuffer->frmlinecount; i++) {
-            lvtextFreeFormattedLine(m_pbuffer->frmlines[i]);
-        }
-        free(m_pbuffer->frmlines);
-    }
-    m_pbuffer->frmlines = NULL;
-    m_pbuffer->frmlinecount = 0;
-
-    // Also clear floats
-    if (m_pbuffer->floats) {
-        for (int i = 0; i < m_pbuffer->floatcount; i++) {
-            if (m_pbuffer->floats[i]->links) {
-                delete m_pbuffer->floats[i]->links;
-            }
-            free(m_pbuffer->floats[i]);
-        }
-        free(m_pbuffer->floats);
-    }
-    m_pbuffer->floats = NULL;
-    m_pbuffer->floatcount = 0;
-}
-
 // experimental formatter
 lUInt32 LFormattedText::Format(lUInt16 width, lUInt16 page_height, int para_direction,
                                int usable_left_overflow, int usable_right_overflow, bool hanging_punctuation,
                                BlockFloatFootprint* float_footprint) {
     // clear existing formatted data, if any
-    freeFrmLines(m_pbuffer);
+    // (their memory is only used again after reuse(), but hardly anything is formatted twice)
+    m_pbuffer->frmlines = NULL;
+    m_pbuffer->frmlinecount = 0;
+    freeFloats(m_pbuffer);
     // setup new page size
     m_pbuffer->width = width;
     m_pbuffer->height = 0;

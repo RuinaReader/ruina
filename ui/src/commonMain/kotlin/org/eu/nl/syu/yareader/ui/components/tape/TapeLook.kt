@@ -73,6 +73,8 @@ internal object TapeLooks {
     private val worker = Dispatchers.Default.limitedParallelism(1)
     private val ready = MemoryCache<String, TapeLook>(16 shl 20) { it.case.memorySize + it.marble.memorySize }
 
+    fun clear() = ready.clear()
+
     private fun key(book: AudiobookInfo, width: Int) = "${book.id}|${book.coverUri}|${book.title}|${book.artist}|$width"
 
     fun cached(book: AudiobookInfo, width: Int): TapeLook? = ready[key(book, width)]

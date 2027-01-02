@@ -138,8 +138,16 @@ class LibraryProcessingService : Service() {
     }
 
     internal fun syncFolder(treeUri: Uri, forceImport: Boolean) {
-        // If this is another search of the folder, its progress and results are what the caller needs
-        if (progress.isBusy && progress.kind == ImportKind.LibraryFolder) return
+        if (progress.isBusy && progress.kind == ImportKind.LibraryFolder) {
+            // If this is another search of the folder, its progress and results are what the caller needs
+            if (treeUri == searchedFolder) return
+            // Nobody wants the books of the last one any more
+            nextFolder = treeUri to forceImport
+            progress.requestStop()
+            return
+        }
+        // Another import is in the way, but the library would go on showing the last folder
+        if (progress.isBusy) nextFolder = treeUri to forceImport else searchedFolder = treeUri
         start(ImportKind.LibraryFolder, treeUri.lastPathSegment?.substringAfterLast(':') ?: "$treeUri") { engine ->
             // The user can choose another folder while this runs
             val result = job(engine, bookStorageIn(treeUri)).searchLibraryFolder(treeUri.toString(), forceImport)
@@ -169,6 +177,13 @@ class LibraryProcessingService : Service() {
 
     // private implementation
 
+    /** The folder whose books are searched now, and the one that was chosen in the meantime. */
+    @Volatile
+    private var searchedFolder: Uri? = null
+
+    @Volatile
+    private var nextFolder: Pair<Uri, Boolean>? = null
+
     private class Running {
         /** Besides those that were added. */
         var changedBooks = 0
@@ -181,6 +196,7 @@ class LibraryProcessingService : Service() {
             // Nobody needs to hear about books that were there before
             if (!isQuiet || status != ItemStatus.SkippedCopy) show(NOTIFICATION_PROGRESS_ID) { buildProgressNotification(subject, kind, count, total) }
         }
+        progress.onNewBooks = { mLibraryChanges.tryEmit(1) }
         scope.launch {
             if (!isQuiet) show(NOTIFICATION_PROGRESS_ID) { buildProgressNotification(subject, kind, -1, -1) }
             val running = Running()
@@ -204,6 +220,9 @@ class LibraryProcessingService : Service() {
             if (kind != ImportKind.ImportFonts) notifyLibraryChanged(result.addedCount + running.changedBooks)
             if (!isQuiet) show(NOTIFICATION_RESULT_ID) { buildResultNotification(subject, kind) }
             progress.end()
+            val next = nextFolder
+            nextFolder = null
+            if (next != null) syncFolder(next.first, next.second)
         }
     }
 

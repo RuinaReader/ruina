@@ -40,6 +40,7 @@
 #ifndef __LV_TEXT_VIEW_H_INCLUDED__
 #define __LV_TEXT_VIEW_H_INCLUDED__
 
+#include <atomic>
 #include <crsetup.h>
 #include <crimageinfo.h>
 #include <crskin.h>
@@ -348,6 +349,9 @@ private:
     ldomDocument* m_doc;
     lString8 m_stylesheet;
     LVRendPageList m_pages;
+    std::atomic<bool> m_stopRender;
+    bool m_isRenderStopped;   // what was laid out is incomplete
+    lUInt32 m_renderedFlags;  // those of the document when it was laid out
     LVScrollInfo m_scrollinfo;
     LVImageSourceRef m_defaultCover;
     LVImageSourceRef m_backgroundImage;
@@ -505,6 +509,17 @@ public:
 
     /// draw current page to specified buffer
     void Draw(LVDrawBuf& drawbuf, bool autoResize = true);
+    /**
+     * Draws the current page of a long book in a new style, before everything else is laid out.
+     *
+     * The text is as it will be, but the number of the page isn't known yet. After this, the view is as it was before.
+     *
+     * @param min_pages a book with fewer pages doesn't take long enough for this
+     * @return false if nothing was drawn: everything is laid out already, or the page can't be known.
+     */
+    bool DrawAhead(LVDrawBuf& drawbuf, int min_pages = 100);
+    /// goToBookmark() for DrawAhead(): without laying out the book. Does nothing if that is done already.
+    void setPlaceAhead(ldomXPointer place);
 
     /// close document
     void close();
@@ -544,6 +559,10 @@ public:
     ldomXPointer getCurrentPageMiddleParagraph();
     /// render document, if not rendered
     void checkRender();
+    /// the same, but stopRender() can end it. \return false if it did
+    bool checkRenderUnlessStopped();
+    /// Ends checkRenderUnlessStopped() if that is running now. For any thread.
+    void stopRender();
     /// saves current position to navigation history, to be able return back
     bool savePosToNavigationHistory();
     /// saves position to navigation history, to be able return back
@@ -717,6 +736,8 @@ public:
     /// update selection ranges
     void updateSelections();
     void updateBookMarksRanges();
+    /// where the marked bookmarks are. chapter: if not NULL, only those in this element
+    void findBookmarkRanges(ldomXRangeList& ranges, ldomNode* chapter);
     /// get page document range, -1 for current page
     LVRef<ldomXRange> getPageDocumentRange(int pageIndex = -1);
     /// get page text, -1 for current page

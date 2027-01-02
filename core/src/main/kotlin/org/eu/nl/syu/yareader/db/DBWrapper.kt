@@ -56,7 +56,7 @@ interface LibraryPlatform {
 }
 
 /** Reads and writes the library. Not for more than one thread at a time, see [LibraryDatabase]. */
-class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatform) : AutoCloseable {
+class DBWrapper(private val db: SqlDatabase, internal val platform: LibraryPlatform) : AutoCloseable {
 
     val writeCount: Long get() = db.writeCount
 
@@ -128,6 +128,66 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
             return books.associateWith { true }
         // One of them can't be saved. The others can.
         return books.associateWith { saveBookInfo(it) }
+    }
+
+    /**
+     * Saves books that were just read, each with its cover. One that can't be saved doesn't stop the others.
+     *
+     * Here a big cover isn't made smaller any more: that takes longer than everything else, see [LibraryDatabase.limitCover].
+     * @return for each book, in the same order, whether it is saved
+     */
+    fun saveNewBooks(books: List<Pair<BookInfo, ByteArray?>>): List<Boolean> {
+        // One transaction for all, with their covers: each waits for the storage
+        val areSaved = db.withoutWaiting {
+            saveTogether(books.map { it.first }) {
+                books.all { (book, cover) ->
+                    (saveUnknownBook(book) || saveBookInfoParts(book)).also { if (it && cover != null) writeCover(book.id!!, cover) }
+                }
+            }
+        }
+        if (areSaved) return books.map { true }
+        // One of them can't be saved. The others can.
+        return books.map { (book, cover) -> saveBookInfo(book).also { if (it && cover != null) saveBookCoverData(book, cover) } }
+    }
+
+    /**
+     * Almost all books of an import are of this kind: the library has nothing of the file, or only its name. Then there is nothing
+     * to compare, to keep or to remove, and a book takes a few statements instead of two dozens.
+     *
+     * @return false if it isn't of this kind. Then nothing was done
+     */
+    private fun saveUnknownBook(book: BookInfo): Boolean = with(DBContract.BookTable) {
+        val path = book.fileInfo.pathNameWA
+        val fingerprint = book.fileInfo.fingerprint
+        if (book.id != null || path.isNullOrEmpty() || fingerprint.isNullOrEmpty() || book.allBookmarks.isNotEmpty()) return false
+        val before = BookInfo()
+        db.query(
+            "SELECT ${DBContract.ID}, CASE WHEN $IS_ONLY_LISTED THEN 1 ELSE 0 END, $COLUMN_NAME_MODIFICATION_TIME, $COLUMN_NAME_FILENAME, " +
+                    "$COLUMN_NAME_DIRECTORY FROM $TABLE_NAME " +
+                    "WHERE $COLUMN_NAME_FINGERPRINT=? OR $COLUMN_NAME_FILEPATH=?", listOf(fingerprint, path)
+        ).use { rs ->
+            if (rs.next()) {
+                if (rs.int(1) == 0) return false
+                before.id = rs.long(0)
+                before.fileInfo.modificationTime = rs.long(2)
+                // What stays as it is isn't written, and its index isn't either
+                before.fileInfo.pathName = book.fileInfo.pathName
+                before.fileInfo.archiveName = book.fileInfo.archiveName
+                before.fileInfo.fileName = rs.text(3)
+                before.fileInfo.dirPath = rs.longOrNull(4)?.let(mDirectoriesHandbook::getById)?.name
+                if (rs.next()) return false
+            }
+        }
+        val values = QueryHelper(book, before)
+        book.id = before.id?.takeIf(values::update) ?: if (before.id == null) values.insert() else null
+        val id = book.id ?: throw SqlException("'$path' can't be saved")
+        with(DBContract.BookAuthorTable) { saveLinks(id, TABLE_NAME, COLUMN_NAME_BOOK, COLUMN_NAME_AUTHOR, getAuthorIds(book.authors), emptyList()) }
+        with(DBContract.BookKeywordTable) { saveLinks(id, TABLE_NAME, COLUMN_NAME_BOOK, COLUMN_NAME_KEYWORD, getKeywordIds(book.keywords), emptyList()) }
+        with(DBContract.BookGenreTable) { saveLinks(id, TABLE_NAME, COLUMN_NAME_BOOK, COLUMN_NAME_GENRE, book.genresIds.orEmpty(), emptyList()) }
+        with(DBContract.BookUnsupportedGenreTable) {
+            saveLinks(id, TABLE_NAME, COLUMN_NAME_BOOK, COLUMN_NAME_UNSUPPORTED_GENRE, getUnsupportedGenreIds(book.unsupportedGenres), emptyList())
+        }
+        true
     }
 
     /**
@@ -326,26 +386,29 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
      */
     fun saveBookCoverData(bookInfo: BookInfo, data: ByteArray?): Boolean {
         val bookId = bookInfo.id ?: findBooks(bookInfo)?.firstOrNull()?.id ?: return false
-        val stored = data?.let { CoverSize.limit(it, platform::shrinkCover) }
-        val isTooBig = stored != null && stored.size > CoverSize.MAX_STORED_SIZE
-        if (isTooBig) log.error("a cover of ${stored.size} bytes is left out")
         return try {
-            db.transaction {
-                db.delete(DBContract.BookCoverTable.TABLE_NAME, "${DBContract.BookCoverTable.COLUMN_NAME_BOOK}=?", listOf(bookId))
-                if (stored != null && !isTooBig) db.insert(
-                    DBContract.BookCoverTable.TABLE_NAME,
-                    mapOf(
-                        DBContract.BookCoverTable.COLUMN_NAME_BOOK to bookId,
-                        DBContract.BookCoverTable.COLUMN_NAME_COVER_DATA to stored,
-                    )
-                )
-                commit()
-            }
-            !isTooBig
+            val limited = data?.let { CoverSize.limit(it, platform::shrinkCover) }
+            db.transaction { writeCover(bookId, limited).also { commit() } }
         } catch (e: SqlException) {
             log.error("saveBookCoverData(): $e")
             false
         }
+    }
+
+    /** In a transaction. @return false if it is too big */
+    private fun writeCover(bookId: Long, stored: ByteArray?): Boolean {
+        val isTooBig = stored != null && stored.size > CoverSize.MAX_STORED_SIZE
+        if (isTooBig) log.error("a cover of ${stored.size} bytes is left out")
+        if (stored == null || isTooBig) db.delete(DBContract.BookCoverTable.TABLE_NAME, "${DBContract.BookCoverTable.COLUMN_NAME_BOOK}=?", listOf(bookId))
+        else db.insert(
+            DBContract.BookCoverTable.TABLE_NAME,
+            mapOf(
+                DBContract.BookCoverTable.COLUMN_NAME_BOOK to bookId,
+                DBContract.BookCoverTable.COLUMN_NAME_COVER_DATA to stored,
+            ),
+            OnConflict.REPLACE
+        )
+        return !isTooBig
     }
 
     /**
@@ -512,7 +575,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
      */
     fun loadRecentBooks(maxCount: Int): Collection<BookInfo>? {
         val lastVisited = DBContract.BookTable.COLUMN_NAME_LAST_VISITED_TIME
-        val books = loadBooks("loadRecentBooks", "WHERE $lastVisited>0 ORDER BY $lastVisited DESC LIMIT ?", listOf(maxCount))
+        val books = loadBooks("loadRecentBooks", "WHERE $lastVisited>0 AND $IS_SHOWN ORDER BY $lastVisited DESC LIMIT ?", listOf(maxCount))
         loadBookmarksOfAll(books)
         return books
     }
@@ -536,9 +599,132 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
     }
 
     fun loadMissingBooks(): Collection<BookInfo>? {
-        val books = loadBooks("loadMissingBooks", "WHERE ${DBContract.BookTable.COLUMN_NAME_FILE_MISSING} != 0")
+        val books = loadBooks("loadMissingBooks", "WHERE ${DBContract.BookTable.COLUMN_NAME_FILE_MISSING} != 0 AND $IS_SHOWN")
         loadBookmarksOfAll(books)
         return books.ifEmpty { null }
+    }
+
+    /** What the library has, for a search of its folder. */
+    fun loadKnownFiles(): List<KnownFile> = with(DBContract.BookTable) {
+        db.query(
+            "SELECT $COLUMN_NAME_FILEPATH, $COLUMN_NAME_FILESIZE, CASE WHEN $IS_ONLY_LISTED THEN 1 ELSE 0 END, $COLUMN_NAME_FILE_MISSING, ${DBContract.ID} FROM $TABLE_NAME"
+        ).use { rs ->
+            buildList { while (rs.next()) rs.text(0)?.let { add(KnownFile(rs.long(4), it, rs.long(1), rs.int(2) != 0, rs.int(3) != 0)) } }
+        }
+    }
+
+    /** Files that were no books when they were last read, each with its size then. */
+    fun loadRefusedFiles(): Map<String, Long> = with(DBContract.RefusedFileTable) {
+        db.query("SELECT $COLUMN_NAME_FILEPATH, $COLUMN_NAME_FILESIZE FROM $TABLE_NAME").use { rs ->
+            buildMap { while (rs.next()) rs.text(0)?.let { put(it, rs.long(1)) } }
+        }
+    }
+
+    /** The fingerprints of all books. */
+    fun loadFingerprints(): Set<String> = with(DBContract.BookTable) {
+        db.query("SELECT $COLUMN_NAME_FINGERPRINT FROM $TABLE_NAME WHERE IFNULL($COLUMN_NAME_FINGERPRINT, '')!=''").use { rs ->
+            buildSet { while (rs.next()) rs.text(0)?.let(::add) }
+        }
+    }
+
+    /**
+     * Shows new files as books before they are read, see [BookInfo.isOnlyListed]. Paths that the library has are left alone.
+     *
+     * @return how many are new
+     */
+    fun listFiles(files: List<FileInfo>): Int = db.withoutWaiting {
+        db.transaction {
+            val count = files.count { file ->
+                db.insert(
+                    DBContract.BookTable.TABLE_NAME,
+                    mapOf(
+                        DBContract.BookTable.COLUMN_NAME_FILEPATH to file.pathNameWA,
+                        DBContract.BookTable.COLUMN_NAME_DIRECTORY to getDirectoryId(file.dirPath),
+                        DBContract.BookTable.COLUMN_NAME_FILENAME to file.fileName,
+                        DBContract.BookTable.COLUMN_NAME_FORMAT to documentFormatToInt(DocumentFormat.byExtension(file.fileName.orEmpty()) ?: DocumentFormat.NONE),
+                        DBContract.BookTable.COLUMN_NAME_FILESIZE to file.size,
+                        DBContract.BookTable.COLUMN_NAME_MODIFICATION_TIME to file.modificationTime,
+                    ),
+                    OnConflict.IGNORE
+                ) >= 0
+            }
+            commit()
+            count
+        }
+    }
+
+    /**
+     * Ends what [listFiles] has begun: what is still only listed is no book.
+     *
+     * @param refused the files of the library folder that are none, null to leave those as they were
+     * @return how many were taken out of the library
+     */
+    fun forgetListedFiles(refused: Map<String, Long>?): Int = db.withoutWaiting {
+        db.transaction {
+            val count = db.delete(DBContract.BookTable.TABLE_NAME, "$IS_ONLY_LISTED AND $IS_IN_LIBRARY_FOLDER")
+            if (refused != null) with(DBContract.RefusedFileTable) {
+                db.execute("DELETE FROM $TABLE_NAME")
+                for ((path, size) in refused) db.insert(TABLE_NAME, mapOf(COLUMN_NAME_FILEPATH to path, COLUMN_NAME_FILESIZE to size))
+            }
+            commit()
+            count
+        }
+    }
+
+    /** Which folder the books of the library folder are in, if that wasn't known before. See [useLibraryFolder]. */
+    fun rememberLibraryFolder(folder: String) {
+        if (folder.isNotEmpty() && loadLibraryFolder() == null) writeLibraryFolder(folder)
+    }
+
+    private fun loadLibraryFolder(): String? = with(DBContract.LibraryFolderTable) {
+        db.query("SELECT $COLUMN_NAME_FOLDER FROM $TABLE_NAME").use { rs -> if (rs.next()) rs.text(0) else null }
+    }
+
+    private fun writeLibraryFolder(folder: String?) = with(DBContract.LibraryFolderTable) {
+        db.execute("DELETE FROM $TABLE_NAME")
+        if (folder != null) db.insert(TABLE_NAME, mapOf(COLUMN_NAME_FOLDER to folder))
+    }
+
+    /**
+     * From now on, the addresses in the library folder are about this [folder]. Its books take the place of those of the
+     * last one, and of all others without a file: these are still known, with everything that was read in them, but they
+     * are not shown until they have a file again. Those that were in this folder before are there at once.
+     *
+     * @return whether it is another folder than before
+     */
+    fun useLibraryFolder(folder: String): Boolean = db.transaction {
+        val book = DBContract.BookTable.TABLE_NAME
+        val path = DBContract.BookTable.COLUMN_NAME_FILEPATH
+        val missing = DBContract.BookTable.COLUMN_NAME_FILE_MISSING
+        val last = loadLibraryFolder()
+        with(DBContract.LeftBookTable) {
+            // Some have got a file in the meantime
+            db.delete(TABLE_NAME, "$COLUMN_NAME_BOOK IN (SELECT ${DBContract.ID} FROM $book WHERE IFNULL($missing, 0)=0)")
+            if (last != folder) writeLibraryFolder(folder)
+            if (last != null && last != folder) {
+                db.delete(book, "$IS_ONLY_LISTED AND $IS_IN_LIBRARY_FOLDER")
+                db.execute("INSERT OR IGNORE INTO $TABLE_NAME ($COLUMN_NAME_BOOK) SELECT ${DBContract.ID} FROM $book WHERE IFNULL($missing, 0)!=0")
+                db.execute(
+                    "INSERT OR REPLACE INTO $TABLE_NAME ($COLUMN_NAME_BOOK, $COLUMN_NAME_FOLDER)" +
+                            " SELECT ${DBContract.ID}, ? FROM $book WHERE IFNULL($missing, 0)=0 AND $IS_IN_LIBRARY_FOLDER",
+                    listOf(last)
+                )
+                val prefix = "'${BookAddress.LEFT}' || ${DBContract.ID} || ':'"
+                db.execute("UPDATE $book SET $path=$prefix || $path, $missing=1 WHERE $IS_IN_LIBRARY_FOLDER")
+                db.execute(
+                    "UPDATE OR IGNORE $book SET $path=substr($path, length($prefix) + 1), $missing=0" +
+                            " WHERE ${DBContract.ID} IN (SELECT $COLUMN_NAME_BOOK FROM $TABLE_NAME WHERE $COLUMN_NAME_FOLDER=?)" +
+                            " AND substr($path, 1, length($prefix))=$prefix",
+                    listOf(folder)
+                )
+                db.delete(TABLE_NAME, "$COLUMN_NAME_BOOK IN (SELECT ${DBContract.ID} FROM $book WHERE IFNULL($missing, 0)=0)")
+                // The same path is another book now
+                db.execute("DELETE FROM ${DBContract.CurrentBookTable.TABLE_NAME} WHERE ${inLibraryFolder(DBContract.CurrentBookTable.COLUMN_NAME_FILEPATH)}")
+                clearOverviewCache()
+            }
+        }
+        commit()
+        last != null && last != folder
     }
 
     private fun loadBookById(bookInfo: BookInfo, bookId: Long): Boolean {
@@ -651,6 +837,8 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
             log.error("markBooksOfOtherDevices() failed", e)
             return 0
         }
+        // The folder there isn't the one here
+        writeLibraryFolder(null)
         return recordMissingBooks(changes)
     }
 
@@ -750,7 +938,8 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
      */
     fun loadBookList(
         sorting: BooksSorting,
-        filters: BookFilters
+        filters: BookFilters,
+        withLeft: Boolean = false
     ): Collection<BookInfo>? {
         val joinClause = StringBuilder()
         val whereClause = StringBuilder()
@@ -763,6 +952,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
         var haveKeywordJoin = false
         val categoryConditions = linkedMapOf<String, MutableList<SqlCondition>>()
         val args = ArrayList<Any?>()
+        whereClause.append("WHERE ").append(if (withLeft) "1" else IS_SHOWN)
 
         fun addCategoryCondition(category: String, condition: SqlCondition) {
             categoryConditions.getOrPut(category) { mutableListOf() }.add(condition)
@@ -937,7 +1127,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
             }
 
             if (categoryConditions.isNotEmpty()) {
-                whereClause.append("WHERE ")
+                whereClause.append(" AND ")
                 whereClause.append(categoryConditions.values.joinToString(" AND ") { conditions ->
                     conditions.flatMapTo(args) { it.args }
                     conditions.singleOrNull()?.sql ?: conditions.joinToString(separator = " OR ", prefix = "(", postfix = ")") { it.sql }
@@ -1102,6 +1292,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
         val joinClause = StringBuilder()
         val whereClause = StringBuilder()
         val args = ArrayList<Any?>()
+        whereClause.append("WHERE ").append(IS_SHOWN)
         if (words.isNotEmpty()) {
             joinClause.append(" LEFT JOIN ${DBContract.BookAuthorTable.TABLE_NAME} ON")
             joinClause.append(" ${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_BOOK}=${DBContract.BookTable.TABLE_NAME}.${DBContract.ID}")
@@ -1113,7 +1304,7 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
                 DBContract.BookTable.COLUMN_NAME_TITLE,
                 "${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME}",
             ).map { db.contains(it, words) }
-            whereClause.append("WHERE ").append(conditions.joinToString(" OR ") { it.sql })
+            whereClause.append(conditions.joinToString(" OR ", " AND (", ")") { it.sql })
             conditions.flatMapTo(args) { it.args }
         }
         val books = loadBooks("searchBooks", "$joinClause $whereClause ${orderBy(sorting)}", args, isDistinct = true)
@@ -2049,6 +2240,12 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
                 // found, updating
                 if (null == bookInfo.id && null != oldValue.id)
                     bookInfo.id = oldValue.id
+                if (!isStoredBookUnknownToCaller) keepLeftAddress(bookInfo, oldValue)
+                // Nobody knew yet that this file is the book that was found
+                if (fileInfo.pathNameWA != oldValue.fileInfo.pathNameWA) db.delete(
+                    DBContract.BookTable.TABLE_NAME, "${DBContract.BookTable.COLUMN_NAME_FILEPATH}=? AND ${DBContract.ID}!=? AND $IS_ONLY_LISTED",
+                    listOf(fileInfo.pathNameWA, oldValue.id)
+                )
                 if (isStoredBookUnknownToCaller) {
                     log.debug("book is already stored, preserving reading data: '${fileInfo.pathNameWA}'")
                     loadBookmarks(oldValue)
@@ -2096,6 +2293,15 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
             log.error("error while writing to DB", e)
         }
         return false
+    }
+
+    /** Somebody has loaded the book, and then the user has chosen another library folder. That must not bring it back. */
+    private fun keepLeftAddress(bookInfo: BookInfo, stored: BookInfo) {
+        val left = stored.fileInfo.address?.place as? BookAddress.Place.Left ?: return
+        val path = bookInfo.fileInfo.pathNameWA ?: return
+        if (left.before != "${stored.id}:$path") return
+        bookInfo.fileInfo.address = stored.fileInfo.address
+        bookInfo.isFileMissing = true
     }
 
     /**
@@ -2821,6 +3027,23 @@ class DBWrapper(private val db: SqlDatabase, private val platform: LibraryPlatfo
 
     companion object {
         private const val BULK_BOOKMARKS_THRESHOLD = 10
+
+        /** See [BookInfo.isOnlyListed]. Nobody has done anything with the book either. */
+        private val IS_ONLY_LISTED = with(DBContract.BookTable) {
+            "(IFNULL($COLUMN_NAME_TITLE, '')='' AND IFNULL($COLUMN_NAME_FINGERPRINT, '')='' AND " +
+                    listOf(COLUMN_NAME_LAST_VISITED_TIME, COLUMN_NAME_STATUS, COLUMN_NAME_RATING).joinToString(" AND ") { "IFNULL($it, 0)=0" } + ")"
+        }
+
+        private fun inLibraryFolder(path: String) = listOf(BookAddress.LIBRARY, "/${BookAddress.LIBRARY}")
+            .joinToString(" OR ", "(", ")") { "substr($path, 1, ${it.length})='$it'" }
+
+        private val IS_IN_LIBRARY_FOLDER = inLibraryFolder(DBContract.BookTable.COLUMN_NAME_FILEPATH)
+
+        /** Not one of the books that [useLibraryFolder] has taken out of sight. */
+        private val IS_SHOWN = with(DBContract.BookTable) {
+            "(IFNULL($TABLE_NAME.$COLUMN_NAME_FILE_MISSING, 0)=0 OR $TABLE_NAME.${DBContract.ID} NOT IN " +
+                    "(SELECT ${DBContract.LeftBookTable.COLUMN_NAME_BOOK} FROM ${DBContract.LeftBookTable.TABLE_NAME}))"
+        }
         private val log = SRLog.create("dbwrapper")
 
     private fun documentFormatToInt(format: DocumentFormat): Int {

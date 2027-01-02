@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.reader
 
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -225,6 +226,7 @@ class ReaderSession(
     /** On the thread of the engine. */
     private fun closeDocument() {
         isPageAhead = false
+        isLookAhead = false
         contents = null
         _state.update { it.copy(page = 0, pageCount = 0, percent = 0, chapter = null, canGoBack = false) }
         document.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
@@ -313,9 +315,12 @@ class ReaderSession(
     /** What whoever has asked for a book wants, see [load]. */
     private class Opening(val position: String?, val onAnotherBook: () -> Unit, val onFirstPage: (() -> Unit)?)
 
-    private suspend fun findStored(address: BookAddress, bookId: Long?): BookInfo? =
-        bookId?.let { id -> library.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull { it.id == id } }
+    private suspend fun findStored(address: BookAddress, bookId: Long?): BookInfo? {
+        val stored = bookId?.let { id -> library.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull { it.id == id } }
             ?: library.awaitLoadBookInfo(FileInfo(address.toText()))
+        // Nobody knows yet which book that file is: the library may have it from another place, with what was read in it
+        return stored?.takeUnless { it.isOnlyListed && address.isInLibrary }
+    }
 
     /** Runs on the thread of the engine. After it, this is still the book that is to be opened. */
     private suspend fun <T> withEngine(block: () -> T): T = BackgroundThread.await(block).also { currentCoroutineContext().ensureActive() }
@@ -406,19 +411,29 @@ class ReaderSession(
         val place = opening.position ?: look.lastPosition?.startPos
         when (load { document.loadForPage(file, address, place) }) {
             EngineDocument.Loaded.NOTHING -> throw IOException("Cannot read document")
-            EngineDocument.Loaded.WHOLE -> return true
+            EngineDocument.Loaded.WHOLE -> {
+                // Usually it is laid out as well. Otherwise that takes as long as loading it
+                document.setBookmarks(look)
+                showDetails(look)
+                images.invalidate()
+                if (place != null && images.prepareAhead(place)) showFirstPage(opening)
+                return true
+            }
             EngineDocument.Loaded.PART -> Unit
         }
         document.setBookmarks(look)
         showDetails(look)
         if (place != null) moveTo(place)
         images.invalidate()
-        if (images.prepare(0) == null) return false
+        if (images.prepare(0) != null) showFirstPage(opening)
+        return false
+    }
+
+    private fun showFirstPage(opening: Opening) {
         hideProgress()
         isPageAhead = true
         surface.show(images)
         opening.onFirstPage?.let { tell -> BackgroundThread.postGUI { if (isPageAhead || isOpen) tell() } }
-        return false
     }
 
     @Throws(IOException::class)
@@ -542,7 +557,7 @@ class ReaderSession(
 
     private fun showProgress(step: ReaderProgress.Step, percent: Int) {
         // Who can read already isn't waiting
-        if (!isPageAhead) _state.update { it.copy(progress = ReaderProgress(step, percent)) }
+        if (!isPageAhead && !isLookAhead) _state.update { it.copy(progress = ReaderProgress(step, percent)) }
     }
 
     private fun hideProgress() = _state.update { it.copy(progress = null) }
@@ -700,7 +715,7 @@ class ReaderSession(
     fun setSettings(all: SRProperties) {
         settings = SRProperties(all)
         isTimeKeptWhenFinished = all.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true)
-        BackgroundThread.postBackground {
+        changeLook {
             applied = null
             useSettings()
         }
@@ -709,8 +724,49 @@ class ReaderSession(
     private fun useSettings() {
         applySettings(book?.language)
         keepClearOfCamera()
+        showLookAhead()
         redraw()
     }
+
+    /** How many changes of the look are waiting for the engine. */
+    private val changesOfLook = AtomicInteger()
+
+    /** Runs [work] on the thread of the engine. What it is laying out now is of no use any more. */
+    private fun changeLook(work: () -> Unit) {
+        changesOfLook.incrementAndGet()
+        document.stopLayout()
+        BackgroundThread.postBackground {
+            changesOfLook.decrementAndGet()
+            work()
+        }
+    }
+
+    /**
+     * The page is shown in its new look, but where all others begin isn't known yet. Unlike while [isPageAhead], the user
+     * can do everything: it is done as soon as the book is laid out. On the thread of the engine.
+     */
+    @Volatile
+    private var isLookAhead = false
+
+    /** Shows what a change looks like before all of a long book is laid out again. On the thread of the engine. */
+    private fun showLookAhead() {
+        isLookAhead = false
+        images.invalidate()
+        // The places of what is selected are only known after that
+        if (!isOpen || changesOfLook.get() > 0 || selection.current?.isNotEmpty == true) return
+        surface.unlessTurning {
+            if (!images.prepareAhead()) return@unlessTurning
+            isLookAhead = true
+            surface.show(images)
+        }
+    }
+
+    /**
+     * Without this, drawing would do it too, but nothing could end that.
+     *
+     * @return false if the look has changed again. Then the page is drawn after that change.
+     */
+    private fun layOut(): Boolean = !isOpen || changesOfLook.get() == 0 && document.layOut()
 
     /** What the engine has got for the book that is being opened, else null. On its thread. */
     private var applied: SRProperties? = null
@@ -763,7 +819,12 @@ class ReaderSession(
         val before = BookInfo(current)
         BookStyles.read(props, current, ReaderEngines.active.defaultRenderingMode)
         val changes = BookStyles.changes(before, current)
-        onEngine({ useStyles(changes) }, ::redraw)
+        if (changes.isEmpty()) return
+        changeLook {
+            useStyles(changes)
+            showLookAhead()
+            redraw()
+        }
         if (!OpenedBook.isShownAlike(before, current)) save()
     }
 
@@ -826,7 +887,7 @@ class ReaderSession(
         if (isOpen) savePlaceSoon()
         val id = synchronized(images) { ++lastDraw }
         onEngine({
-            if (id == lastDraw) surface.unlessTurning(::drawPage)
+            if (id == lastDraw && layOut()) surface.unlessTurning(::drawPage)
         }, onDrawn)
     }
 
@@ -853,6 +914,7 @@ class ReaderSession(
             hideProgress()
             return
         }
+        isLookAhead = false
         selection.followPage()
         surface.show(images)
         updateState()

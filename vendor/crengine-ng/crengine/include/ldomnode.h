@@ -170,6 +170,8 @@ public:
     void initNodeRendMethodRecursive();
     /// init render method for the whole subtree
     void initNodeStyleRecursive(LVDocViewCallback* progressCallback);
+    /// the same only for one element with all that is in it, and for those it is in up to this one
+    void initNodeStyleOf(ldomNode* inner);
 
     /// remove node, clear resources
     void destroy();

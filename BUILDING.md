@@ -97,7 +97,7 @@ script-host/build.sh                # runs extensions; without it, their pages a
 ./gradlew :desktop:run
 ```
 
-`tools/linux-package/build.sh` makes a `.deb` and a `.tar.gz` in `build/linux-package`, with a Java of their own, and on Arch Linux also a `.pkg.tar.zst`. It needs Podman or Docker: the native parts are built with Ubuntu 22.04, the oldest system that the packages run on, from a copy in `~/.cache/ruina-package`. What was built for this computer stays as it is. The version is the number of commits, as on Android, so commit first.
+`tools/linux-package/build.sh` makes a `.deb` and a `.tar.gz` in `build/linux-package`, with a Java of their own, and on Arch Linux also a `.pkg.tar.zst`. It needs Podman or Docker: the native parts are built with Ubuntu 22.04, the oldest system that the packages run on, from a copy in `~/.cache/ruina-package`. What was built for this computer stays as it is. The version is the number of commits, as on Android, so commit first. `record-start.sh` starts the program once in a session that nobody sees, so that Java can prepare what the start and an import need (`ruina.aot`, needs `zip`); without `xvfb-run` or `kwin_wayland` the package works, but starts three times slower.
 
 ## Testing
 

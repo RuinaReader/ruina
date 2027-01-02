@@ -27,6 +27,7 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.sync.AndroidSync
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.PictureMemory
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
@@ -48,5 +49,11 @@ class RuinaApplication : Application() {
             LastBookSnapshot.forget(this, books)
             books.forEach { BookOverviewCache.forget(library, it) }
         })
+    }
+
+    /** Who needs less memory in the background is closed later, and is there at once when the user comes back. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND) PictureMemory.clear()
     }
 }

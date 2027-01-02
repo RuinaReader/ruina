@@ -53,46 +53,45 @@
 
 #endif
 
+#include <atomic>
+
 #define CACHED_UNSIGNED_METRIC_NOT_SET 0xFFFF
+/// Several threads may read it at the same time. Only one may write, which FONT_GUARD sees to, see LVFontThreads.
 class LVFontGlyphUnsignedMetricCache
 {
 private:
     static const int COUNT = 360;
-    lUInt16* ptrs[COUNT]; //support up to 0X2CFFF=360*512-1
+    std::atomic<std::atomic<lUInt16>*> ptrs[COUNT]; //support up to 0X2CFFF=360*512-1
 public:
-    lUInt16 get(lChar32 ch) {
-        FONT_GLYPH_CACHE_GUARD
+    lUInt16 get(lChar32 ch) const {
         int inx = (ch >> 9) & 0x1ff;
         if (inx >= COUNT)
             return CACHED_UNSIGNED_METRIC_NOT_SET;
-        lUInt16* ptr = ptrs[inx];
+        const std::atomic<lUInt16>* ptr = ptrs[inx].load(std::memory_order_acquire);
         if (!ptr)
             return CACHED_UNSIGNED_METRIC_NOT_SET;
-        return ptr[ch & 0x1FF];
+        return ptr[ch & 0x1FF].load(std::memory_order_relaxed);
     }
     void put(lChar32 ch, lUInt16 m) {
-        FONT_GLYPH_CACHE_GUARD
         int inx = (ch >> 9) & 0x1ff;
         if (inx >= COUNT)
             return;
-        lUInt16* ptr = ptrs[inx];
+        std::atomic<lUInt16>* ptr = ptrs[inx].load(std::memory_order_relaxed);
         if (!ptr) {
-            ptr = new lUInt16[512];
-            ptrs[inx] = ptr;
-            memset(ptr, CACHED_UNSIGNED_METRIC_NOT_SET, sizeof(lUInt16) * 512);
+            ptr = new std::atomic<lUInt16>[512];
+            for (int i = 0; i < 512; i++)
+                ptr[i].store(CACHED_UNSIGNED_METRIC_NOT_SET, std::memory_order_relaxed);
+            ptrs[inx].store(ptr, std::memory_order_release);
         }
-        ptr[ch & 0x1FF] = m;
+        ptr[ch & 0x1FF].store(m, std::memory_order_relaxed);
     }
     void clear() {
-        FONT_GLYPH_CACHE_GUARD
-        for (int i = 0; i < 360; i++) {
-            if (ptrs[i])
-                delete[] ptrs[i];
-            ptrs[i] = NULL;
-        }
+        for (int i = 0; i < COUNT; i++)
+            delete[] ptrs[i].exchange(NULL, std::memory_order_relaxed);
     }
     LVFontGlyphUnsignedMetricCache() {
-        memset(ptrs, 0, 360 * sizeof(lUInt16*));
+        for (int i = 0; i < COUNT; i++)
+            ptrs[i].store(NULL, std::memory_order_relaxed);
     }
     ~LVFontGlyphUnsignedMetricCache() {
         clear();
@@ -104,7 +103,7 @@ public:
 class LVFontGlyphSignedMetricCache: public LVFontGlyphUnsignedMetricCache
 {
 public:
-    lInt16 get(lChar32 ch) {
+    lInt16 get(lChar32 ch) const {
         return (lInt16)(LVFontGlyphUnsignedMetricCache::get(ch) - CACHED_SIGNED_METRIC_SHIFT);
     }
     void put(lChar32 ch, lInt16 m) {
@@ -125,7 +124,7 @@ protected:
     FT_Matrix _matrix; // helper matrix for fake italic metrics
     int _size;         // caracter height in pixels
     int _height;       // full line height in pixels
-    int _hyphen_width;
+    std::atomic<int> _hyphen_width;
     int _baseline;
     int _weight; // original font weight 400: normal, 700: bold, 100..900 thin..black
     int _italic; // 0: regular, 1: italic, 2: fake/synthesized italic
@@ -139,7 +138,7 @@ protected:
     hinting_mode_t _hintingMode;
     shaping_mode_t _shapingMode;
     int _gammaIndex;
-    bool _fallbackFontIsSet;
+    std::atomic<bool> _fallbackFontIsSet;
     LVFontRef _fallbackFont;
     /**
      * @brief Fallback mask for this fallback font.
@@ -161,9 +160,6 @@ protected:
     // For use with SHAPING_MODE_HARFBUZZ:
     LVFontLocalGlyphCache _glyph_cache2;
     LVShapedWords _shaped_words;
-    lChar32 _shaped_def_char; // what the words were shaped with
-    bool _shaped_with_fallback;
-    std::vector<LVShapedWords::Glyph> _shaped_glyphs, _word_glyphs; // kept to spare the allocations
     // For use with SHAPING_MODE_HARFBUZZ_LIGHT:
     LVHashTable<struct LVCharTriplet, struct LVCharPosInfo> _width_cache2;
 #endif
@@ -419,6 +415,8 @@ public:
                                int target_w = -1, int target_h = -1,
                                lUInt32 fallbackPassMask = 0);
 
+    virtual bool prepareForThreads();
+
     virtual bool measureFine(const lChar32* text, int len, lInt32& width, TextLangCfg* lang_cfg = NULL,
                              int letter_spacing = 0, lUInt32 hints = 0);
 
@@ -446,8 +444,6 @@ protected:
     FT_UInt getCharIndex(lUInt32 code, lChar32 def_char);
     bool getGlyphIndexInfo(lUInt32 glyph_index, glyph_info_t* glyph);
     void DrawStretchedGlyph(LVDrawBuf* buf, int glyph_index, int x, int y, int w, int h, lUInt32* palette = NULL);
-    /// Where the text measured last ends: 1/64 pixels to add to its width
-    lInt32 _measured_rest;
     int drawText(LVDrawBuf* buf, int x, int x_fine, int y, const lChar32* text, int len,
                  lChar32 def_char, lUInt32* palette, bool addHyphen, TextLangCfg* lang_cfg,
                  lUInt32 flags, int letter_spacing, int spacing_fine, int width, int text_decoration_back_gap,
@@ -471,12 +467,12 @@ protected:
     bool addHBFeature(const char* tag);
     bool delHBFeature(const char* tag);
     void setupHBFeatures();
-    /// Shapes text into _hb_buffer. script: HB_SCRIPT_INVALID to let HarfBuzz find out
-    void shapeText(const lChar32* text, int len, hb_script_t script, hb_language_t language, lChar32 def_char, bool hasFallback, lUInt32 hints);
-    /// Adds what is in _hb_buffer to the glyphs, up to a character
-    void takeGlyphs(std::vector<LVShapedWords::Glyph>& glyphs, int len);
-    /// Shapes simple text into _shaped_glyphs, word by word
-    void shapeWords(const lChar32* text, int len, hb_script_t script, hb_language_t language, lChar32 def_char, bool hasFallback);
+    /// Shapes text into a buffer. script: HB_SCRIPT_INVALID to let HarfBuzz find out
+    void shapeText(hb_buffer_t* buffer, const lChar32* text, int len, hb_script_t script, hb_language_t language, lChar32 def_char, bool hasFallback, lUInt32 hints);
+    /// Adds what is in the buffer to the glyphs, up to a character
+    void takeGlyphs(hb_buffer_t* buffer, std::vector<LVShapedWords::Glyph>& glyphs, int len);
+    /// Shapes simple text into the glyphs of scratch, word by word
+    void shapeWords(struct MeasureScratch& scratch, const lChar32* text, int len, hb_script_t script, hb_language_t language, lChar32 def_char, bool hasFallback);
 #endif
 };
 

@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.ui
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringArrayResource
@@ -30,8 +32,14 @@ import org.jetbrains.compose.resources.getStringArray
 // The texts are in the app's own files and stay in memory once they were read, so this doesn't have to wait for anything.
 
 /** In the language of the app. */
-fun textOf(text: StringResource, vararg arguments: Any): String = runBlocking { if (arguments.isEmpty()) getString(text) else getString(text, *arguments) }
+fun textOf(text: StringResource, vararg arguments: Any): String = read { if (arguments.isEmpty()) getString(text) else getString(text, *arguments) }
 
-fun textOf(text: PluralStringResource, count: Int, vararg arguments: Any): String = runBlocking { getPluralString(text, count, *arguments) }
+fun textOf(text: PluralStringResource, count: Int, vararg arguments: Any): String = read { getPluralString(text, count, *arguments) }
 
-fun textsOf(texts: StringArrayResource): List<String> = runBlocking { getStringArray(texts) }
+fun textsOf(texts: StringArrayResource): List<String> = read { getStringArray(texts) }
+
+/**
+ * The texts are kept together with the place where they were first asked for. Without a dispatcher that would be the
+ * thread, and with it everything that the thread knows, such as a window that was closed long ago.
+ */
+private fun <T> read(text: suspend CoroutineScope.() -> T): T = runBlocking(Dispatchers.Unconfined, text)

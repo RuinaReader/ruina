@@ -18,7 +18,10 @@
 
 package org.eu.nl.syu.yareader.ui.components.book
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,13 +59,16 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
@@ -103,6 +109,7 @@ private val HEAD_HEIGHT = 60.dp
  *
  * @param marble the colours of the paper: those of a book, on a screen that is about it.
  * @param bar stays at the bottom, for the buttons that end what is done here.
+ * @param fadesTitle another title fades in, for a page that changes while it is looked at.
  */
 @Composable
 fun ChapterScreen(
@@ -115,6 +122,7 @@ fun ChapterScreen(
     seed: Float = 2f,
     state: LazyListState = rememberLazyListState(),
     bar: (@Composable () -> Unit)? = null,
+    fadesTitle: Boolean = false,
     content: LazyListScope.() -> Unit
 ) {
     val ground = MaterialTheme.colorScheme.background
@@ -175,7 +183,7 @@ fun ChapterScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BackButton(onBack)
-                Box(modifier = Modifier.weight(1f)) { Title(title) }
+                Box(modifier = Modifier.weight(1f)) { Title(title, fadesTitle) }
                 IncognitoButton()
             }
         }
@@ -190,18 +198,23 @@ fun ChapterScreen(
 
 /** As high as the way back beside it. */
 @Composable
-private fun Title(title: String) {
+private fun Title(title: String, fades: Boolean) {
+    // The first one is there from the start
+    val first = remember { title }
+    val shown = remember(title) { Animatable(if (fades && title != first) 0f else 1f) }
+    LaunchedEffect(shown) { shown.animateTo(1f, tween(300)) }
     Box(
         modifier = Modifier
             .padding(vertical = (48.dp - besideWindowButtonsHeight(48.dp)) / 2)
             .heightIn(min = besideWindowButtonsHeight(48.dp))
             .background(MaterialTheme.colorScheme.background.copy(alpha = .9f), RoundedCornerShape(24.dp))
+            .then(if (fades) Modifier.animateContentSize(tween(300)) else Modifier)
             .padding(horizontal = 18.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         Text(
             text = title,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.graphicsLayer { alpha = shown.value }.semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
             // A second line would cover the page
             autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 24.sp, stepSize = 1.sp),

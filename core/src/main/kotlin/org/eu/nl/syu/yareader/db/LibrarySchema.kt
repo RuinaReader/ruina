@@ -36,9 +36,12 @@ import org.eu.nl.syu.yareader.db.DBContract.CurrentBookTable
 import org.eu.nl.syu.yareader.db.DBContract.DefinitionHistoryTable
 import org.eu.nl.syu.yareader.db.DBContract.DirectoryTable
 import org.eu.nl.syu.yareader.db.DBContract.KeywordTable
+import org.eu.nl.syu.yareader.db.DBContract.LeftBookTable
+import org.eu.nl.syu.yareader.db.DBContract.LibraryFolderTable
 import org.eu.nl.syu.yareader.db.DBContract.OverviewCacheTable
 import org.eu.nl.syu.yareader.db.DBContract.ReadingPaceTable
 import org.eu.nl.syu.yareader.db.DBContract.ReadingSessionTable
+import org.eu.nl.syu.yareader.db.DBContract.RefusedFileTable
 import org.eu.nl.syu.yareader.db.DBContract.SeriesCoverTable
 import org.eu.nl.syu.yareader.db.DBContract.SeriesTable
 import org.eu.nl.syu.yareader.db.DBContract.TextSearchHistoryTable
@@ -90,6 +93,9 @@ object LibrarySchema : SqlSchema {
     override fun opened(database: SqlDatabase) {
         database.create(SeriesCoverTable.SQL_CREATE)
         database.create(ReadingPaceTable.SQL_CREATE)
+        database.create(LibraryFolderTable.SQL_CREATE)
+        database.create(LeftBookTable.SQL_CREATE)
+        database.create(RefusedFileTable.SQL_CREATE)
     }
 
     override fun upgrade(database: SqlDatabase, oldVersion: Int) {

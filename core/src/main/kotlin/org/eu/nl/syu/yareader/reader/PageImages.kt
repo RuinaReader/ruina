@@ -139,6 +139,37 @@ class PageImages(
         }
     }
 
+    /**
+     * Draws the current page in its new look before the engine knows where everything else is, if it can. On its thread.
+     *
+     * This picture is only to be looked at until the next [prepare] draws the page again, with its number.
+     *
+     * @param place where to go before, for a book that was just opened. null for the page that is shown
+     */
+    fun prepareAhead(place: String? = null): Boolean {
+        BackgroundThread.ensureBackground()
+        synchronized(lock) {
+            val last = if (place == null) position else unknownPosition()
+            if (!areOld || last == null) return false
+            val pixels = allocator.allocate(width, height) ?: return false
+            beforeDrawing()
+            if (!document.renderPageAhead(pixels, place)) {
+                release(pixels)
+                return false
+            }
+            clear()
+            current = PageImage(pixels, last)
+            return true
+        }
+    }
+
+    private fun unknownPosition() = PositionProperties().also {
+        it.pageMode = 1
+        it.pageWidth = width
+        it.pageHeight = height
+        it.fullHeight = height
+    }
+
     private fun draw(position: PositionProperties): PageImage? {
         val pixels = allocator.allocate(width, height) ?: return null
         beforeDrawing()

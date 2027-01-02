@@ -139,6 +139,27 @@ class LVDocViewWrapper : EngineDocument {
         return true
     }
 
+    override fun renderPageAhead(target: PixelTarget, position: String?): Boolean {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) return false
+        synchronized(mSyncObject) {
+            return renderPageAhead_native(mNativeDataPointer, target, position)
+        }
+    }
+
+    override fun layOut(): Boolean {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) return true
+        synchronized(mSyncObject) {
+            return layOut_native(mNativeDataPointer)
+        }
+    }
+
+    override fun stopLayout() {
+        // For any thread, so not `synchronized`: that would wait for the layout
+        if (0L != mNativeDataPointer) stopLayout_native(mNativeDataPointer)
+    }
+
     override fun resize(width: Int, height: Int): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
@@ -850,6 +871,9 @@ class LVDocViewWrapper : EngineDocument {
     private external fun getLoadedFile_native(instance: Long, file: LoadedFile): Boolean
 
     private external fun renderPage_native(instance: Long, target: PixelTarget)
+    private external fun renderPageAhead_native(instance: Long, target: PixelTarget, position: String?): Boolean
+    private external fun layOut_native(instance: Long): Boolean
+    private external fun stopLayout_native(instance: Long)
     private external fun resize_native(instance: Long, width: Int, height: Int)
     private external fun processCommand_native(instance: Long, command: Int, param: Int): Boolean
     private external fun getCurrentPageBookmark_native(instance: Long): Bookmark?

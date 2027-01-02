@@ -42,10 +42,8 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.asDispatcher
-import org.eu.nl.syu.yareader.db.BookFilters
-import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.LibraryAccess
-import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitAllBooks
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
@@ -599,9 +597,9 @@ class DeviceSync(private val platform: SyncPlatform) {
 
         val sessions = database.awaitGlobalReadingHistory().groupBy { it.bookId }
         val icons = database.awaitLoadSeriesIcons()
-        var bookList = database.awaitBookList(BooksSorting(), BookFilters())
+        var bookList = database.awaitAllBooks()
         if (platform.storage.hasLibrary && PrivateBooks.move(platform.storage, database, ::isOpen, platform.sources::moved, bookList)) {
-            bookList = database.awaitBookList(BooksSorting(), BookFilters())
+            bookList = database.awaitAllBooks()
         }
         val known = HashMap(before.books)
         val records = HashMap(before.records)
@@ -801,7 +799,7 @@ class DeviceSync(private val platform: SyncPlatform) {
             if (changed > 0) {
                 // The books may belong to other series now
                 val iconsNow = database.awaitLoadSeriesIcons()
-                booksNow = database.awaitBookList(BooksSorting(), BookFilters())
+                booksNow = database.awaitAllBooks()
                 if (iconsNow != null && booksNow.isNotEmpty())
                     iconMemory = iconExchange.look(iconMemory, SeriesIconExchange.seriesOf(bookList), iconsNow, booksNow, now)
             }

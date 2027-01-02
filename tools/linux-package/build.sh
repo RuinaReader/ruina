@@ -20,7 +20,8 @@
 #
 #   tools/linux-package/build.sh
 #
-# Needs Podman or Docker, dpkg-deb, zip and a JDK 25 with jlink and jpackage (JAVA_HOME). It makes no sound and opens no window.
+# Needs Podman or Docker, dpkg-deb, zip and a JDK 25 with jlink and jpackage (JAVA_HOME). It makes no sound and opens no window
+# that could be seen; for a fast start of the program it needs xvfb-run or kwin_wayland, see record-start.sh.
 
 set -euo pipefail
 
@@ -66,18 +67,30 @@ install -m 755 -s "$natives/libcrengine_ng_jni.so" "$natives/script-host" "$out/
     --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,jdk.crypto.ec,jdk.localedata,jdk.net,jdk.security.auth,jdk.unsupported
 # The memory: Java would take a share of that of the computer and keep it, but only about 20 MB are in use at a time.
 # With these it needs a quarter less, and less of the processor too. The pauses are a few milliseconds long.
+# When it cleans up, it gives back at once what is free (ShrinkHeapInSteps); SpareMemory sees to it that it does.
+# Only with the quick compiler of Java: the program is seldom open long enough for what the other one makes, which needs more of the
+# processor than an import of a thousand books and keeps the window from moving smoothly meanwhile. What is slow without it is
+# done by the engine, such as the hashes of files.
 "$JAVA_HOME/bin/jpackage" --type app-image --name ruina --dest "$out" --input "$out/input" --runtime-image "$out/runtime" \
     --main-jar desktop.jar --main-class org.eu.nl.syu.yareader.desktop.MainKt \
     --app-version "$number" --vendor "Ruina Contributors" \
     --java-options --enable-native-access=ALL-UNNAMED \
     --java-options --add-exports=java.desktop/sun.awt=ALL-UNNAMED --java-options --add-exports=java.desktop/sun.awt.X11=ALL-UNNAMED \
-    --java-options -XX:+UseSerialGC --java-options -Xms32m --java-options -Xmx1g --java-options -XX:MetaspaceSize=80m \
-    --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=30 --java-options -XX:TrimNativeHeapInterval=10000 \
+    --java-options -XX:TieredStopAtLevel=1 --java-options -XX:+UseSerialGC --java-options -Xms32m --java-options -Xmx1g --java-options -XX:MetaspaceSize=80m \
+    --java-options -XX:MinHeapFreeRatio=15 --java-options -XX:MaxHeapFreeRatio=30 --java-options -XX:-ShrinkHeapInSteps --java-options -XX:TrimNativeHeapInterval=10000 \
     --java-options "-Druina.version=$number" \
     --java-options '-Druina.resources=$APPDIR/resources' \
     --java-options '-Druina.engine=$APPDIR/libcrengine_ng_jni.so' \
     --java-options '-Druina.scripts=$APPDIR/script-host'
 rm -r "$out/input" "$out/runtime"
+
+# Only for a heap above 32 GB
+rm -f "$out/ruina/lib/runtime/lib/server/classes_nocoops.jsa"
+# makepkg gives all files this time, and Java compares that of the jars with what was recorded
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+export SOURCE_DATE_EPOCH
+find "$out/ruina" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+"$here/record-start.sh" "$out/ruina"
 
 mkdir "$out/ruina/share"
 cp "$here/ruina.desktop" COPYING "$out/ruina/share/"

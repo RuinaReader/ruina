@@ -199,7 +199,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     override fun setSetting(name: String, value: String) {
         val current = _properties.value
         if (current.getProperty(name) == value) return
-        
+        // Otherwise the library couldn't tell the books of both
+        if (name == PropNames.App.SYNC_DIR) current.getProperty(name)?.let { last -> dbServiceAccessor.withLibrary { it.rememberLibraryFolder(last) } }
+
         val newProps = SRProperties(current)
         newProps.setProperty(name, value)
         _properties.value = newProps
@@ -377,7 +379,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
                 
                 setSetting(PropNames.App.SYNC_DIR, uri.toString())
-                requestSync(true)
+                // At once: until then, the library shows the books of the last folder
+                performSyncNow(forceImport = false)
 
                 Toast.makeText(context, textOf(Res.string.sync_folders_created, created.joinToString(", ")), Toast.LENGTH_SHORT).show()
             }
@@ -672,8 +675,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (files != null && removed != null && backup != null && autoBackup != null && images != null && audio != null) {
             setSetting(PropNames.App.SYNC_DIR, uri.toString())
             root.findFile("logs") ?: root.createDirectory("logs")
-            if (startSync)
-                requestSync(true)
+            if (startSync) performSyncNow(forceImport = false)
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), textOf(Res.string.sync_folder_setup_successful), Toast.LENGTH_SHORT).show()
             }

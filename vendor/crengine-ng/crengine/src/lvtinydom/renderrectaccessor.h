@@ -29,6 +29,7 @@ class RenderRectAccessor: public lvdomElementFormatRec
     ldomNode* _node;
     bool _modified;
     bool _dirty;
+    bool _temporary;
 public:
     //RenderRectAccessor & operator -> () { return *this; }
     int getX();
@@ -78,6 +79,11 @@ public:
     void push();
     void clear();
     RenderRectAccessor(ldomNode* node);
+    enum Use {
+        Temporary
+    };
+    /// An empty one that is never stored, unless push() is called
+    RenderRectAccessor(ldomNode* node, Use);
     ~RenderRectAccessor();
 };
 

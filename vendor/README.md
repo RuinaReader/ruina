@@ -29,10 +29,14 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - `LVDocView::LoadDocumentPart` loads only the chapters around a page, so that a long EPUB can be read at once while the rest is still loaded. The cache is written later, by `updateCache()`, and never for such a part. Tests: `tests_loading.cpp`.
 - Without the fonts of the book (`PROP_EMBEDDED_FONTS`), the `font-family` of its styles doesn't count either, except for text of fixed width (`lvstsheet.cpp`). Upstream only leaves out the font files. Test: `EngineSettingsAuditTest` of `:desktop`.
 - `PROP_PARAGRAPH_SPACE` is the least space between two paragraphs that follow each other, in percent of a line (`getLeastParagraphSpace` in `lvrend.cpp`). Books with more space, or with blank paragraphs in between, stay as they are. Test: `EngineSettingsAuditTest` of `:desktop`.
-- A book is read faster: SHA-256 and CRC32 with the instructions of the processor (`lvfasthash.cpp`), the shapes of words are kept (`lvshapedwords.cpp`), Latin text needs fewer questions to the Unicode tables (`lvtextfm.cpp`), and the files of an EPUB are looked up by a table instead of one by one.
+- A book is read faster: SHA-256 and CRC32 with the instructions of the processor (`lvfasthash.cpp`; its header is in `include`, because the app uses it too), the shapes of words are kept (`lvshapedwords.cpp`), Latin text needs fewer questions to the Unicode tables (`lvtextfm.cpp`), and the files of an EPUB are looked up by a table instead of one by one.
 - For the metadata alone no CRC32 is calculated, and `LVStream::setKnownSha256` takes a hash that the app knows already.
 - A document frees its nodes while it is still registered (`tinyNodeCollection::destroyNodes`). Before, a part of each closed book stayed in memory.
 - With `crengine.render.dpi` above 96, pictures aren't made larger twice, and large sizes no longer overflow (`lvtextfm.cpp`, `lvrend.cpp`).
+- After a change of the style, `LVDocView::DrawAhead` lays out only the chapter that is being read and draws its page; `checkRenderUnlessStopped` lays out the book afterwards, and `stopRender` ends that from any thread when the style changes again. Tests: `ReaderSessionTest` of the app, those with "before the rest".
+- While a long book is laid out, its paragraphs are measured ahead by other threads (`ldomparagraphsahead.cpp`, `lvfontthreads.cpp`): FreeType faces aren't safe to share, so each thread has its own. The result must be the same as with one thread.
+- Opening a known book in another size doesn't lay it out before its page is shown: the pages of the last document are forgotten (`createEmptyDocument`), and its bookmark is the one that was given (`getCurrentFileHistRecord`).
+- For the metadata alone the style sheet isn't read (`loadDocumentInt`).
 
 ### Left out on purpose
 

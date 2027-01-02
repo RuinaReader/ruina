@@ -34,6 +34,7 @@
 #include <lvmemman.h>
 
 #include <stdlib.h> // qsort()
+#include <utility>
 
 /** \brief template which implements vector of pointer
 
@@ -55,6 +56,12 @@ public:
             : _list(NULL)
             , _size(0)
             , _count(0) { }
+    /// exchanges the items of both
+    void swap(LVPtrVector& other) {
+        std::swap(_list, other._list);
+        std::swap(_size, other._size);
+        std::swap(_count, other._count);
+    }
     /// retrieves item from specified position
     T* operator[](int pos) const {
         return _list[pos];

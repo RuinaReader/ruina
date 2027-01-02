@@ -78,6 +78,7 @@ class LibraryCommand(private val program: DesktopProgram, private val print: (St
 
     private fun useFolder(folder: File): Int {
         if (!File(folder, "files").run { isDirectory || mkdirs() }) throw IOException("'$folder' can't be used")
+        program.rememberLibraryFolder()
         return if (program.settings.change(PropNames.App.SYNC_DIR to folder.path)) 0 else 1
     }
 

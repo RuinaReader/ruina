@@ -31,7 +31,7 @@
  */
 
 #include <lvstring.h>
-#include "lvstream/lvfasthash.h"
+#include "lvfasthash.h"
 
 #include <stdlib.h>
 #include <assert.h>

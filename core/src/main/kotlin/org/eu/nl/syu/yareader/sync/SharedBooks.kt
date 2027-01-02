@@ -29,7 +29,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
-import java.security.MessageDigest
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 
 /** When books go to the user's other devices by themselves. */
 enum class BookMode(val key: String) {
@@ -280,7 +280,7 @@ class BookDelivery(
         private val RESERVED_WINDOWS_NAME = Regex("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", RegexOption.IGNORE_CASE)
 
         internal fun hashOf(input: InputStream): String {
-            val digest = MessageDigest.getInstance("SHA-256")
+            val digest = ReaderEngines.newSha256()
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val size = input.read(buffer)

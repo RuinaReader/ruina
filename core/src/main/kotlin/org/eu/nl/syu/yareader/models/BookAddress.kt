@@ -27,6 +27,7 @@ import java.net.URLDecoder
  * - `/Books/book.epub`: a normal file, also one of the app's own copies
  * - `content://…`: given by another Android app
  * - `restored://…`: known from a backup, without a file
+ * - `left:…`: was in a library folder that the user has left for another one
  * - `/Books/pack.zip@/one.fb2`: a book in an archive, which can be in all these places
  */
 class BookAddress private constructor(
@@ -46,6 +47,13 @@ class BookAddress private constructor(
         data class FromOutside(val address: String) : Place
 
         data class Nowhere(val fingerprint: String) : Place
+
+        /**
+         * In a former library folder. Another file can have its path in the folder of today.
+         *
+         * @property before the id of the book and its address, as only the database makes it
+         */
+        data class Left(val before: String) : Place
     }
 
     val isInLibrary get() = place is Place.InLibrary
@@ -66,6 +74,7 @@ class BookAddress private constructor(
             is Place.OnDevice -> place.path
             is Place.FromOutside -> decoded(place.address)
             is Place.Nowhere -> ""
+            is Place.Left -> place.before
         }).substringAfterLast('/')
 
     /** Another book of the same archive. */
@@ -79,9 +88,10 @@ class BookAddress private constructor(
     override fun hashCode() = 31 * place.hashCode() + entryInArchive.hashCode()
 
     companion object {
-        private const val LIBRARY = "stream:/"
+        internal const val LIBRARY = "stream:/"
         private const val BACKUP = "restored://"
         private const val OUTSIDE = "content:"
+        internal const val LEFT = "left:"
         private const val ARCHIVE = "@/"
 
         fun parse(text: String): BookAddress {
@@ -103,6 +113,7 @@ class BookAddress private constructor(
             text.startsWith("/$LIBRARY") -> Place.InLibrary(text.substring(LIBRARY.length + 1).trimStart('/'))
             text.startsWith(BACKUP) -> Place.Nowhere(text.substring(BACKUP.length))
             text.startsWith(OUTSIDE) -> Place.FromOutside(text)
+            text.startsWith(LEFT) -> Place.Left(text.substring(LEFT.length))
             else -> Place.OnDevice(text)
         }
 
@@ -111,6 +122,7 @@ class BookAddress private constructor(
             is Place.OnDevice -> place.path
             is Place.FromOutside -> place.address
             is Place.Nowhere -> BACKUP + place.fingerprint
+            is Place.Left -> LEFT + place.before
         }
 
         private fun textOf(place: Place, entryInArchive: String?) =

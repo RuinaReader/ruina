@@ -391,7 +391,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
                 if (isStillAsked(query, sort, filter)) _catalogBooks.value = catalogBooks
                 _allBooks.value = allBooks
                 // The books don't have to wait for this
-                _seriesSuggestions.value = app.seriesSuggestions.find(allBooks)
+                _seriesSuggestions.value = app.seriesSuggestions.find(allBooks.filterNot { it.isOnlyListed })
                 _allAuthors.value = allBooks.asSequence()
                     .flatMap { it.authors.orEmpty().asSequence() }
                     .map { it.trim() }
@@ -414,7 +414,8 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
         if (encryptionCheck?.isActive == true) return
         val unchecked = books.filter { book ->
             val id = book.id
-            book.encryption == null && !book.isFileMissing && id != null && id !in encryptionTried
+            // (The import that has listed a file looks into it anyway)
+            book.encryption == null && !book.isFileMissing && !book.isOnlyListed && id != null && id !in encryptionTried
         }
         if (unchecked.isEmpty()) return
         encryptionCheck = viewModelScope.launch(Dispatchers.IO) {

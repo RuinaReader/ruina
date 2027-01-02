@@ -18,15 +18,8 @@
 
 package org.eu.nl.syu.yareader.desktop.library
 
-import java.awt.Color
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
-import javax.imageio.IIOImage
-import javax.imageio.ImageIO
-import javax.imageio.ImageWriteParam
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.db.DBWrapper
@@ -37,6 +30,17 @@ import org.eu.nl.syu.yareader.db.LibrarySchema
 import org.eu.nl.syu.yareader.desktop.db.DesktopDatabase
 import org.eu.nl.syu.yareader.image.CoverSize
 import org.eu.nl.syu.yareader.models.BookAddress
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.BlendMode
+import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.Color
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.MipmapMode
+import org.jetbrains.skia.Paint
 
 /**
  * The library's database of this program.
@@ -83,36 +87,31 @@ class DesktopLibrary(private val queue: TaskQueue, file: File, libraryFolder: Fi
 
 internal object DesktopLibraryPlatform : LibraryPlatform {
 
-    // JPEG, PNG, GIF and BMP. A big cover of another kind is left out by the database
+    // With Skia, which gives the memory back at once. A big cover needs up to 100 MB, and Java would keep that for long
     override fun shrinkCover(data: ByteArray): ByteArray? {
-        val picture = ImageIO.createImageInputStream(ByteArrayInputStream(data)).use { input ->
-            val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
-            try {
-                reader.input = input
-                val step = CoverSize.sampleSize(maxOf(reader.getWidth(0), reader.getHeight(0)))
-                reader.read(0, reader.defaultReadParam.apply { setSourceSubsampling(step, step, 0, 0) })
-            } finally {
-                reader.dispose()
-            }
+        val picture = try {
+            Image.makeFromEncoded(data)
+        } catch (_: IllegalArgumentException) {
+            return null
         }
-        // JPEG has no transparency: it would become black
-        val opaque = BufferedImage(picture.width, picture.height, BufferedImage.TYPE_INT_RGB)
-        opaque.createGraphics().apply { drawImage(picture, 0, 0, Color.WHITE, null) }.dispose()
-        val output = ByteArrayOutputStream()
-        val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
-        try {
-            ImageIO.createImageOutputStream(output).use {
-                writer.output = it
-                val options = writer.defaultWriteParam.apply {
-                    compressionMode = ImageWriteParam.MODE_EXPLICIT
-                    compressionQuality = CoverSize.JPEG_QUALITY / 100f
+        return picture.use {
+            val step = CoverSize.sampleSize(maxOf(picture.width, picture.height))
+            Bitmap().use { small ->
+                small.allocPixels(ImageInfo.makeN32Premul(maxOf(1, picture.width / step), maxOf(1, picture.height / step)))
+                val isDrawn = small.peekPixels()?.use { picture.scalePixels(it, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false) }
+                if (isDrawn != true) return null
+                // JPEG has no transparency: it would become black
+                Canvas(small).use { canvas ->
+                    Paint().use { white ->
+                        white.color = Color.WHITE
+                        white.blendMode = BlendMode.DST_OVER
+                        canvas.drawPaint(white)
+                    }
                 }
-                writer.write(null, IIOImage(opaque, null, null), options)
+                small.setImmutable()
+                Image.makeFromBitmap(small).use { it.encodeToData(EncodedImageFormat.JPEG, CoverSize.JPEG_QUALITY)?.use { jpeg -> jpeg.bytes } }
             }
-        } finally {
-            writer.dispose()
         }
-        return output.toByteArray()
     }
 
     override fun textOfHtml(html: String): String = HtmlText.of(html)

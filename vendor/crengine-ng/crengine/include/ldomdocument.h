@@ -31,6 +31,8 @@
 #include <ldomxrangelist.h>
 #include <lvembeddedfont.h>
 
+#include <atomic>
+
 class LVRendPageList;
 
 class ListNumberingProps
@@ -47,11 +49,15 @@ typedef LVRef<ListNumberingProps> ListNumberingPropsRef;
 
 class ldomDocument: public lxmlDocBase
 {
+    friend struct ldomNode;
     friend class ldomDocumentWriter;
     friend class ldomDocumentWriterFilter;
 private:
     LVTocItem m_toc;
     LVPageMap m_pagemap;
+    class ldomParagraphsAhead* _ahead; // only while a long document is rendered
+    const std::atomic<bool>* _stop;    // set by another thread, NULL as long as nobody may do that
+    int countTexts(ldomNode* fragment, double most);
     font_ref_t _def_font; // default font
     css_style_ref_t _def_style;
     lUInt32 _last_docflags;
@@ -143,6 +149,7 @@ public:
 
     /// save document formatting parameters after render
     void updateRenderContext();
+    lUInt32 calcStylesheetHash();
     /// check document formatting parameters before render - whether we need to reformat; returns false if render is necessary
     bool checkRenderContext();
 
@@ -225,6 +232,39 @@ public:
     virtual bool render(LVRendPageList* pages, LVDocViewCallback* callback, int width, int dy,
                         bool showCover, int y0, font_ref_t def_font, int def_interline_space,
                         CRPropRef props, int usable_left_overflow = 0, int usable_right_overflow = 0);
+    /**
+     * Lets another thread end render(). If it does, nothing but render() and renderFragment() may be used after that, and
+     * render() has to begin anew.
+     *
+     * @param stop is looked at now and then. NULL if the next render() must not be ended
+     */
+    void setStop(const std::atomic<bool>* stop) {
+        _stop = stop;
+    }
+    bool isStopped() const {
+        return _stop && *_stop;
+    }
+    /// Whether render() with these values would lay out the document, or only read the pages it has
+    bool isLayoutNeeded(int width, int dy, font_ref_t def_font, int def_interline_space, CRPropRef props);
+    int getTextCount() const {
+        return _textCount;
+    }
+    /// The chapter around a place, if it can be laid out without the rest of the book, see renderFragment(). Else NULL.
+    ldomNode* getFragment(const ldomXPointer& place);
+    /// Whether not more than this part of all texts is in there, from 0 to 1
+    bool isPartOfText(ldomNode* fragment, double most);
+    /**
+     * Lays out one chapter in a new style, as render() will. That is fast even if the book is long.
+     *
+     * The chapter is then far below the others, and the rest of the book is as it was. So nothing but drawing that
+     * chapter makes sense before render() was called, which then lays out everything.
+     *
+     * @param pages those of the chapter
+     * @param has_footnotes the book has footnotes at the bottom of pages. Those of this chapter could be in another one
+     * @return false if its pages could differ from those that it will have
+     */
+    bool renderFragment(LVRendPageList* pages, ldomNode* fragment, bool has_footnotes, int width, int dy, font_ref_t def_font,
+                        int def_interline_space, CRPropRef props, int usable_left_overflow, int usable_right_overflow);
     /// set global rendering properties
     virtual bool setRenderProps(int width, int dy, bool showCover, int y0, font_ref_t def_font,
                                 int def_interline_space, CRPropRef props);

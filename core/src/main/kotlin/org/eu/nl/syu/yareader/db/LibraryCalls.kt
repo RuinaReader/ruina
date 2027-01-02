@@ -20,7 +20,9 @@ package org.eu.nl.syu.yareader.db
 
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.audio.AudioSeries
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
@@ -106,6 +108,10 @@ suspend fun LibraryAccess.awaitRecentBooks(maxCount: Int): List<BookInfo> =
 suspend fun LibraryAccess.awaitBookList(sorting: BooksSorting, filters: BookFilters): List<BookInfo> =
     ask { answer -> loadBookList(sorting, filters.copy()) { answer(it?.toList().orEmpty()) } }
 
+/** Also those that the library doesn't show since the user has chosen another folder for it. */
+suspend fun LibraryAccess.awaitAllBooks(): List<BookInfo> =
+    ask { answer -> loadBookList(BooksSorting(), BookFilters(), withLeft = true) { answer(it?.toList().orEmpty()) } }
+
 suspend fun LibraryAccess.awaitSearchBooks(query: String, sorting: BooksSorting): List<BookInfo> =
     ask { answer -> searchBooks(query, sorting) { answer(it?.toList().orEmpty()) } }
 
@@ -144,6 +150,30 @@ suspend fun LibraryAccess.awaitClearDefinitionHistory(): Boolean =
 
 suspend fun LibraryAccess.awaitLoadBookPaths(): Set<String> =
     ask { answer -> loadBookPaths(answer) }
+
+suspend fun LibraryAccess.awaitLoadKnownFiles(): List<KnownFile>? =
+    ask { answer -> loadKnownFiles(answer) }
+
+suspend fun LibraryAccess.awaitLoadRefusedFiles(): Map<String, Long> =
+    ask { answer -> loadRefusedFiles(answer) }
+
+suspend fun LibraryAccess.awaitLoadFingerprints(): Set<String>? =
+    ask { answer -> loadFingerprints(answer) }
+
+suspend fun LibraryAccess.awaitListFiles(files: List<FileInfo>): Int =
+    ask { answer -> listFiles(files, answer) }
+
+suspend fun LibraryAccess.awaitForgetListedFiles(refused: Map<String, Long>?): Int =
+    ask { answer -> forgetListedFiles(refused, answer) }
+
+suspend fun LibraryAccess.awaitUseLibraryFolder(folder: String): Boolean =
+    ask { answer -> useLibraryFolder(folder, answer) }
+
+/** See [LibraryDatabase.limitCover]. */
+suspend fun LibraryAccess.awaitLimitedCover(data: ByteArray): ByteArray {
+    val database = suspendCancellableCoroutine { continuation -> withLibrary { if (continuation.isActive) continuation.resume(it) } }
+    return withContext(Dispatchers.Default) { database.limitCover(data) }
+}
 
 suspend fun LibraryAccess.awaitLoadMissingBooks(): List<BookInfo> =
     ask { answer -> loadMissingBooks { answer(it?.toList().orEmpty()) } }

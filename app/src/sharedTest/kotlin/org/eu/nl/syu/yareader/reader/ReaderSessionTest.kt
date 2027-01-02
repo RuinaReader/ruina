@@ -74,7 +74,14 @@ class ReaderSessionTest {
 
         override fun unlessTurning(work: () -> Unit) = !isTurning.also { if (!it) work() }
         override fun stopTurning() { isTurning = false }
-        override fun show(images: PageImages) { shown++ }
+        override fun show(images: PageImages) {
+            shown++
+            onShow?.invoke(images)
+        }
+
+        /** On any thread. */
+        @Volatile
+        var onShow: ((PageImages) -> Unit)? = null
 
         @Volatile
         var marked = 0
@@ -351,6 +358,110 @@ class ReaderSessionTest {
         val second = session()
         second.openWatched(books().first { it.fileInfo.pathNameWA == address }.id, position = place)
         assertEquals(50, second.state.value.page)
+    }
+
+    /** What was on the screen since then, one after the other. */
+    private fun watch(): List<String> = java.util.Collections.synchronizedList(ArrayList<String>()).also { seen ->
+        screen.onShow = { images -> images.current?.let { seen += TestEngine.pixels(it.pixels).contentHashCode().toString() } }
+    }
+
+    /** Without the status bar: the number of the page in it is only known when everything is laid out. */
+    private fun sized(size: Int, change: SRProperties.() -> Unit = {}) = settings {
+        setInt("crengine.font.size", size)
+        setInt("window.status.line", 0)
+        change()
+    }
+
+    /** In a long book, at a page in the middle of a chapter in the middle of the book. */
+    private fun sessionInLongBook(): ReaderSession = session().apply {
+        onMain { setSettings(sized(24)) }
+        writeLongBook()
+        open()
+        goToPage(state.value.pageCount / 2 + 1)
+    }
+
+    @Test
+    fun aLongBookShowsItsPageInANewLookBeforeTheRest() {
+        val session = sessionInLongBook()
+        val (page, pages) = session.state.value.run { page to pageCount }
+        val place = onMain { session.placeNow() }
+        val looks = listOf(sized(30), sized(30) { setInt("crengine.interline.space", 130) }, sized(20), sized(24))
+        for (look in looks) {
+            val seen = watch()
+            onMain { session.setSettings(look) }
+            settle()
+            assertTrue("$seen", seen.size >= 2)
+            assertEquals("the page that came first is the one that stays", 1, seen.distinct().size)
+            assertNull(session.state.value.progress)
+        }
+        assertEquals(page to pages, session.state.value.run { this.page to pageCount })
+        assertEquals(place, onMain { session.placeNow() })
+    }
+
+    /** As with a slider. What is laid out for a look that nobody wants any more is in vain. */
+    @Test
+    fun manyLooksInARowEndWithTheLastOne() {
+        val session = sessionInLongBook()
+        val place = onMain { session.placeNow() }
+        onMain { session.setSettings(sized(33)) }
+        settle()
+        val expected = session.state.value.run { page to pageCount }
+        val picture = TestEngine.pixels(session.images.current!!.pixels)
+        for (pause in listOf(0L, 5, 40)) {
+            for (size in listOf(24, 25, 26, 27, 28, 29, 30, 31, 32, 33)) {
+                onMain { session.setSettings(sized(size)) }
+                await { delay(pause) }
+            }
+            settle()
+            assertEquals(expected, session.state.value.run { page to pageCount })
+            assertTrue(picture.contentEquals(TestEngine.pixels(session.images.current!!.pixels)))
+        }
+        onMain { session.setSettings(sized(24)) }
+        settle()
+        assertEquals(place, onMain { session.placeNow() })
+    }
+
+    @Test
+    fun aPageCanBeTurnedRightAfterANewLook() {
+        val session = sessionInLongBook()
+        onMain { session.setSettings(sized(30)) }
+        settle()
+        val page = session.state.value.page
+        onMain { session.setSettings(sized(24)) }
+        settle()
+        onMain {
+            session.setSettings(sized(30))
+            session.run(ReaderCommand.DCMD_PAGEDOWN, 1)
+        }
+        settle()
+        assertEquals(page + 1, session.state.value.page)
+        // Closed while it is laid out
+        onMain {
+            session.setSettings(sized(20))
+            session.close()
+        }
+        settle()
+        assertFalse(session.isOpen)
+    }
+
+    /** The engine has it in its cache as it was before. */
+    @Test
+    fun aKnownLongBookInANewLookIsShownAtItsPlaceBeforeTheRest() {
+        val first = sessionInLongBook()
+        val page = first.state.value.page
+        val place = onMain { first.placeNow() }
+        await { delay(1500) }
+        first.end()
+        val second = session()
+        onMain { second.setSettings(sized(32)) }
+        val seen = watch()
+        assertEquals(1, second.openWatched().size)
+        assertEquals("$seen", 1, seen.distinct().size)
+        assertTrue(second.state.value.page > page)
+        onMain { second.setSettings(sized(24)) }
+        settle()
+        assertEquals(page, second.state.value.page)
+        assertEquals(place, onMain { second.placeNow() })
     }
 
     private fun ReaderSession.end() {

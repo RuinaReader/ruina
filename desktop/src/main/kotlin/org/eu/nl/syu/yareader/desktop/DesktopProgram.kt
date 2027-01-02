@@ -83,6 +83,12 @@ class DesktopProgram private constructor(
     /** The folder that the user has chosen, null if there is none. */
     val libraryFolder: File? get() = settings.getString(PropNames.App.SYNC_DIR)?.ifEmpty { null }?.let(::File)
 
+    /** Before the user chooses another one: otherwise the library couldn't tell the books of both. */
+    fun rememberLibraryFolder() {
+        val folder = libraryFolder ?: return
+        library.withLibrary { it.rememberLibraryFolder(folder.path) }
+    }
+
     val storage = BookStorage(
         folders.books, library = { libraryFolder?.let(::PlainFolder) }, trash = Trash(File(folders.state, "trash.json"), settings)
     )

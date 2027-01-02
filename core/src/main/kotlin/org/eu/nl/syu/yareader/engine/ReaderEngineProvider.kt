@@ -18,7 +18,9 @@
 
 package org.eu.nl.syu.yareader.engine
 
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
+import org.eu.nl.syu.yareader.models.BookInfo
 
 /**
  * Entry point of a reader engine.
@@ -42,6 +44,24 @@ interface ReaderEngineProvider {
      * [EngineDocument.createDocView] must follow on the 'BackgroundThread' thread.
      */
     fun createDocument(): EngineDocument
+
+    /**
+     * Finds out what an import has to know of a book without opening it, where that can be done. Called on any thread, for
+     * many books at once: only that makes an import fast. Books that are in an archive or encrypted are never asked for.
+     *
+     * [info] gets the same as from [EngineDocument.updateBookInfo], exactly, and the cover has to be that of
+     * [EngineDocument.getBookCoverData].
+     *
+     * @param input if it has no fingerprint, [info] gets that of the file all the same: it is faster to read the file only once
+     * @return null if the book has to be opened for it, or if the fingerprint is missing and can't be found out quickly. [info]
+     * must not be used then
+     */
+    fun readDetails(input: EngineInput, name: String, info: BookInfo): BookDetails? = null
+
+    /**
+     * For the fingerprints of books, see [ReaderEngines.newSha256]. An engine that has a faster one than Java can give that. On any thread.
+     */
+    fun createSha256(): MessageDigest = MessageDigest.getInstance("SHA-256")
 
     /** Rendering mode for books that are opened for the first time */
     val defaultRenderingMode: EngineRenderingMode
@@ -72,4 +92,7 @@ var libraryFile: java.io.File? = null
 /** The engine in use. It is set once at the start of the app, so that shared code doesn't depend on an engine's sources. */
 object ReaderEngines {
     lateinit var active: ReaderEngineProvider
+
+    /** The fastest there is for the contents of whole files. */
+    fun newSha256(): MessageDigest = if (::active.isInitialized) active.createSha256() else MessageDigest.getInstance("SHA-256")
 }

@@ -69,6 +69,7 @@ public:
     int addElem(lUInt32 dataIndex, lUInt32 parentIndex, lUInt32 childCount, lUInt32 attrCount);
     /// get text item from buffer by offset
     lString8 getText(int offset);
+    lString32 getText32(int offset);
     /// get node parent by offset
     lUInt32 getParent(int offset);
     /// set node parent by offset

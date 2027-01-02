@@ -309,6 +309,60 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPage_1native(
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    renderPageAhead_native
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/PixelTarget;Ljava/lang/String;)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPageAhead_1native(
+    JNIEnv *env, jobject _this, jlong instance, jobject target, jstring jposition) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  auto *docview = wrapper->getDocView();
+  // (A PDF is never laid out)
+  if (wrapper->isPdfDocumentOpened() || docview->IsRendered() || !docview->isDocumentOpened())
+    return JNI_FALSE;
+  if (jposition != nullptr) {
+    const ldomXPointer place = docview->getDocument()->createXPointer(CRJNIEnv(env).fromJavaString(jposition));
+    if (place.isNull())
+      return JNI_FALSE;
+    docview->setPlaceAhead(place);
+  }
+  LVDocViewCallbackJNIBridge callback(env, docview, _this);
+  PixelTargetLock lock(env, target);
+  LVDrawBuf *drawbuf = lock.buf();
+  if (drawbuf == nullptr)
+    return JNI_FALSE;
+  drawbuf->setSmoothScalingImages(true);
+  return docview->DrawAhead(*drawbuf) ? JNI_TRUE : JNI_FALSE;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    layOut_native
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_layOut_1native(
+    JNIEnv *env, jobject _this, jlong instance) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  if (wrapper->isPdfDocumentOpened())
+    return JNI_TRUE;
+  auto *docview = wrapper->getDocView();
+  LVDocViewCallbackJNIBridge callback(env, docview, _this);
+  return docview->checkRenderUnlessStopped() ? JNI_TRUE : JNI_FALSE;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    stopLayout_native
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_stopLayout_1native(JNIEnv *, jobject, jlong instance) {
+  ((LVDocViewWrapperPrivate *)instance)->getDocView()->stopRender();
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    resize_native
  * Signature: (II)V
  */

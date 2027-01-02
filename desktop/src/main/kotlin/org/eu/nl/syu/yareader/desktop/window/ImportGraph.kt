@@ -55,7 +55,9 @@ fun NavGraphBuilder.importGraph(app: AppScreens, imports: LibraryImports, folder
 
     composable(LibraryRoutes.Import) {
         val scope = rememberCoroutineScope()
-        var running by remember { mutableStateOf<Import?>(null) }
+        // record-start.sh has to see the page of an import, so that Java prepares it
+        val isRecording = System.getProperty("ruina.recording") != null
+        var running by remember { mutableStateOf(if (isRecording) Import(Res.string.sync_folder) { imports.searchLibrary() } else null) }
         val counts by produceState(0 to 0, running) { value = withContext(Dispatchers.IO) { imports.countOwn() } }
 
         fun pick(what: Choice, title: StringResource, use: suspend (List<File>) -> (() -> Unit)?) {
@@ -90,7 +92,7 @@ fun NavGraphBuilder.importGraph(app: AppScreens, imports: LibraryImports, folder
                 onRequestPermission = {},
                 onSelectFolder = {
                     pick(Choice.FOLDER, Res.string.sync_folder) { folders ->
-                        if (app.window.chooseLibraryFolder(folders.first().path)) ({ imports.searchLibrary(isForced = true) }) else null
+                        if (app.window.chooseLibraryFolder(folders.first().path)) ({ imports.searchLibrary() }) else null
                     }
                 },
                 onSync = { running = Import(Res.string.sync_folder) { imports.searchLibrary() } },

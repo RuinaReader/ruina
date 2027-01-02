@@ -50,7 +50,7 @@ android {
         ?.takeUnless { isForDeviceTests }
         ?.let { path ->
             signingConfigs.create("ruina") {
-                val password = providers.gradleProperty("ruinaKeystorePassword").get()
+                val password = providers.gradleProperty("ruinaKeystorePassword").getOrElse(System.getenv("RUINA_PASS"))
                 storeFile = file(path)
                 storePassword = password
                 keyAlias = providers.gradleProperty("ruinaKeyAlias").getOrElse("ruina")

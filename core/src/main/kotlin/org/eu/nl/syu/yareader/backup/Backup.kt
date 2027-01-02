@@ -29,10 +29,8 @@ import kotlinx.serialization.json.Json
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.asDispatcher
-import org.eu.nl.syu.yareader.db.BookFilters
-import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.LibraryAccess
-import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitAllBooks
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
@@ -94,7 +92,7 @@ class Backup(
         withContext(TaskQueues.main.asDispatcher()) { sync.holdingAll { withContext(Dispatchers.IO) { addIcons(pending) } } }
     }
 
-    private suspend fun allBooks(): List<BookInfo> = library.awaitBookList(BooksSorting(), BookFilters()).toList()
+    private suspend fun allBooks(): List<BookInfo> = library.awaitAllBooks().toList()
 
     /** The later choices first, as long as there is room for their pictures. */
     private suspend fun seriesIcons(): List<SeriesIconEntry> {

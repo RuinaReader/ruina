@@ -230,7 +230,7 @@ fun ImportScreen(
                     val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(uri, takeFlags)
                     if (settingsViewModel.setupSyncFolder(uri, startSync = false)) {
-                        startImport(Res.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) }
+                        startImport(Res.string.sync_folder) { settingsViewModel.syncNow() }
                     }
                 } else {
                     MessageDialog(Res.string.warning, Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage).showDialog()

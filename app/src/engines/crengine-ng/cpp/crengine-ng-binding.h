@@ -130,6 +130,39 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getArchiveItems_1native(
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    readDetails_native
+ * Signature: (Ljava/lang/String;IZ[Ljava/lang/String;[J)[B
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_readDetails_1native(
+    JNIEnv *, jclass, jstring, jint, jboolean, jobjectArray, jlongArray);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    startHash_native
+ * Signature: ()[B
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_startHash_1native(JNIEnv *, jclass);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    updateHash_native
+ * Signature: ([B[BII)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_updateHash_1native(JNIEnv *, jclass, jbyteArray, jbyteArray, jint, jint);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    finishHash_native
+ * Signature: ([B)[B
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_finishHash_1native(JNIEnv *, jclass, jbyteArray);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getFontFaceList_native
  * Signature: ()[Ljava/lang/String;
  */

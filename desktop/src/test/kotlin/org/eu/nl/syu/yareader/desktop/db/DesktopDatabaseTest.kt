@@ -75,7 +75,7 @@ class DesktopDatabaseTest {
         fun value(name: String) = database.texts("PRAGMA $name").single()
         assertEquals("2", value("user_version"))
         assertEquals("1", value("foreign_keys"))
-        assertEquals("truncate", value("journal_mode"))
+        assertEquals("wal", value("journal_mode"))
         assertEquals("2", value("synchronous"))
         assertEquals("2500", value("busy_timeout"))
         assertEquals("1", value("auto_vacuum"))
@@ -83,6 +83,30 @@ class DesktopDatabaseTest {
         assertEquals("UTF-8", value("encoding"))
         assertEquals(1, database.texts("SELECT locale FROM android_metadata").size)
         assertEquals(listOf("icon"), database.texts("SELECT name FROM sqlite_master WHERE name='icon'"))
+    }
+
+    @Test
+    fun `what was saved without waiting is in the file soon, and alone if the log is lost`() {
+        val data = ByteArray(100_000) { it.toByte() }
+        database.withoutWaiting {
+            assertEquals("1", database.texts("PRAGMA synchronous").single())
+            database.transaction {
+                repeat(100) { database.insert("book", mapOf("title" to "a$it", "cover" to data)) }
+                commit()
+            }
+        }
+        assertEquals("2", database.texts("PRAGMA synchronous").single())
+        assertThrows(IllegalStateException::class.java) { database.transaction { database.withoutWaiting { } } }
+        val end = System.nanoTime() + 20_000_000_000
+        while (file.length() < 10_000_000 && System.nanoTime() < end) Thread.sleep(20)
+        // The next one begins the log again, which is small then
+        while (File("${file.path}-wal").length() > 5_000_000 && System.nanoTime() < end) {
+            Thread.sleep(50)
+            add("more")
+        }
+        assertTrue(File("${file.path}-wal").length() <= 5_000_000)
+        val copy = File(folder.root, "alone.db").apply { writeBytes(file.readBytes()) }
+        openTestDatabase(copy).use { assertTrue(it.titles().containsAll(List(100) { i -> "a$i" })) }
     }
 
     @Test
@@ -351,12 +375,13 @@ class DesktopDatabaseTest {
     }
 
     @Test
-    fun `another program can't read in the middle and waits two and a half seconds`() {
+    fun `another program sees nothing unfinished, and waits two and a half seconds before it gives up saving`() {
         openTestDatabase(file).use { other ->
             database.transaction {
                 add("a")
+                assertEquals(emptyList<String>(), other.titles())
                 val start = System.nanoTime()
-                assertThrows(SqlException::class.java) { other.titles() }
+                assertThrows(SqlException::class.java) { other.insert("book", mapOf("title" to "b")) }
                 assertTrue(System.nanoTime() - start > 2_000_000_000)
                 commit()
             }

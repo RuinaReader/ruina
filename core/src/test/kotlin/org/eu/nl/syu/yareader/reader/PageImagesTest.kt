@@ -45,6 +45,8 @@ class PageImagesTest {
         var page = 0
         var isScrolled = false
         var y = 0
+        var isAheadPossible = true
+        var placeAhead: String? = null
 
         val document = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(EngineDocument::class.java)) { _, method, args ->
             when (method.name) {
@@ -53,6 +55,10 @@ class PageImagesTest {
                 "renderPage" -> true.also {
                     (args[0] as Picture).page = page
                     drawn++
+                }
+                "renderPageAhead" -> isAheadPossible.also {
+                    placeAhead = args[1] as String?
+                    if (it) (args[0] as Picture).page = AHEAD
                 }
                 "processCommand" -> run(args[0] as ReaderCommand, args[1] as Int)
                 else -> error(method.name)
@@ -74,6 +80,10 @@ class PageImagesTest {
             val wanted = if (command == ReaderCommand.DCMD_PAGEDOWN) page + param else page - param
             return (wanted in 0..9).also { if (it) page = wanted }
         }
+    }
+
+    private companion object {
+        const val AHEAD = 77
     }
 
     private object Here : TaskQueue {
@@ -125,6 +135,38 @@ class PageImagesTest {
         assertEquals(2, drawn)
         // And the one before is there to turn back
         assertEquals(0, images.ready(-1).page)
+    }
+
+    @Test
+    fun aPictureAheadIsOnlyForTheMeantime() {
+        assertFalse("nothing has changed", images.prepare(0).let { images.prepareAhead() })
+        images.invalidate()
+        assertTrue(images.prepareAhead())
+        assertEquals(AHEAD, images.current.page)
+        // It doesn't say which page it is, so nobody may take it for one
+        assertNull(images.ready(0))
+        assertEquals(0, images.prepare(0).page)
+        assertEquals(allocated - 1, released.size)
+    }
+
+    @Test
+    fun whatCanNotBeDrawnAheadLeavesTheOldPicture() {
+        val old = images.prepare(0)
+        images.invalidate()
+        book.isAheadPossible = false
+        assertFalse(images.prepareAhead())
+        assertSame(old, images.current)
+        assertFalse(old!!.isReleased)
+        assertEquals(allocated - 1, released.size)
+    }
+
+    @Test
+    fun aBookThatWasJustOpenedHasAPictureAheadOfItsPlace() {
+        assertFalse("nobody knows which page", images.prepareAhead())
+        assertTrue(images.prepareAhead("/body/p[3]"))
+        assertEquals("/body/p[3]", book.placeAhead)
+        assertEquals(AHEAD, images.current.page)
+        assertTrue(images.isPageMode)
     }
 
     @Test

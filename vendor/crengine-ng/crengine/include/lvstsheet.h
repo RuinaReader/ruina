@@ -155,6 +155,10 @@ public:
     bool isFullChecking() {
         return _type == cssrt_ancessor || _type == cssrt_predsibling;
     }
+    /// Whether siblings without attributes may differ in it
+    bool looksAtSiblings() const {
+        return _type == cssrt_predecessor || _type == cssrt_predsibling || _type == cssrt_pseudoclass;
+    }
     lUInt32 getHash();
     lUInt32 getWeight();
 };
@@ -222,6 +226,8 @@ public:
     int getSpecificity() {
         return _specificity;
     }
+    /// Whether siblings with the same name and without attributes may differ in it
+    bool looksAtSiblings() const;
     LVCssSelector* getNext() {
         return _next;
     }
@@ -250,6 +256,7 @@ class LVStyleSheet
 
     LVPtrVector<LVCssSelector> _selectors;
     LVPtrVector<LVPtrVector<LVCssSelector>> _stack;
+    LVArray<lUInt8> _same_for_siblings; // by element, 0: not known, 1: no, 2: yes
     LVPtrVector<LVCssSelector>* dup() {
         LVPtrVector<LVCssSelector>* res = new LVPtrVector<LVCssSelector>();
         res->reserve(_selectors.length());
@@ -292,6 +299,7 @@ public:
         _selector_count_stack.clear();
         _selectors.clear();
         _stack.clear();
+        _same_for_siblings.clear();
     }
     /// set document to retrieve ID values from
     void setDocument(lxmlDocBase* doc) {
@@ -309,6 +317,8 @@ public:
     bool parseCharsetRule(const char*& str);
     /// apply stylesheet to node style
     void apply(const ldomNode* node, css_style_rec_t* style);
+    /// Whether all elements with this name give the same result in apply(), as long as they have the same parent and no attributes
+    bool isSameForSiblings(lUInt16 id);
     /// calculate hash
     lUInt32 getHash();
 };

@@ -48,6 +48,8 @@ class BookAddressTest {
         check("/Books/pack.zip@/one.fb2", Place.OnDevice("/Books/pack.zip"), "one.fb2")
         check("content://com.example/document/primary%3Abook.epub", Place.FromOutside("content://com.example/document/primary%3Abook.epub"))
         check("restored://0123abcd", Place.Nowhere("0123abcd"))
+        check("left:12:stream:/files/a/book.epub", Place.Left("12:stream:/files/a/book.epub"))
+        check("left:12:stream:/files/pack.zip@/one.fb2", Place.Left("12:stream:/files/pack.zip"), "one.fb2")
         check("", Place.OnDevice(""))
     }
 
@@ -82,6 +84,7 @@ class BookAddressTest {
         assertNotEquals(archive, one)
         assertNull(archive.entryInArchive)
         assertFalse(BookAddress.parse("/Books/pack.zip").isInLibrary)
+        assertFalse("another file can have its path", BookAddress.parse("left:12:stream:/files/pack.zip").isInLibrary)
     }
 
     @Test
@@ -93,6 +96,7 @@ class BookAddressTest {
         assertEquals("A+B é.epub", nameOf("content://documents/primary%3ABooks%2FA+B%20%C3%A9.epub"))
         assertEquals("%zz", nameOf("content://documents/%zz"))
         assertEquals("", nameOf("restored://12:34"))
+        assertEquals("book.epub", nameOf("left:12:stream:/files/a/book.epub"))
     }
 
     @Test

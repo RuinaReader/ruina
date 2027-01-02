@@ -98,6 +98,9 @@ interface ImportListener {
     /** Can come later than the next [onStarted]: books are saved in groups. */
     fun onFinished(item: String, status: ItemStatus)
     fun onError(error: ImportError)
+
+    /** The library has other books than before, and the import goes on. Not called after each book, and not at the end. */
+    fun onLibraryChanged() = Unit
 }
 
 /**

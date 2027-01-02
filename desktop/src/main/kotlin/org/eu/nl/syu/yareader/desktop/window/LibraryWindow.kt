@@ -209,6 +209,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
         try {
             val folder = File(address).canonicalFile
             if (!File(folder, SyncFolder.BOOKS).run { isDirectory || mkdirs() }) throw IOException("no folder for books can be made")
+            program.rememberLibraryFolder()
             if (!program.settings.change(PropNames.App.SYNC_DIR to folder.path)) throw IOException("the settings can't be written")
             main.getSettingsManager().reloadSettings(true)
             program.audio.library.rescan(isThorough = false)

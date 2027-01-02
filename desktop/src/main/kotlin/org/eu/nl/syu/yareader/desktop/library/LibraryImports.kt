@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -134,7 +135,9 @@ class LibraryImports(private val program: DesktopProgram, private val memory: Ke
                 watch()
                 return@async false
             }
+            progress.onNewBooks = { program.services.libraryImports.tryEmit(Unit) }
             val running = Running(program.importJob(progress))
+            val start = TimeSource.Monotonic.markNow()
             try {
                 running.work()
             } catch (e: CancellationException) {
@@ -144,6 +147,7 @@ class LibraryImports(private val program: DesktopProgram, private val memory: Ke
                 progress.onError(ImportError.ReadDataFailed)
             }
             val result = progress.status
+            log.info("${result.totalFiles} files in ${start.elapsedNow()}, ${result.addedCount} are in the library now")
             if (kind != ImportKind.ImportFonts) {
                 if (result.addedCount > 0) program.backup.addPendingIcons()
                 if (result.addedCount + running.changedBooks > 0) {

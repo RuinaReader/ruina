@@ -43,7 +43,9 @@
 //--------------------------------------------------------
 // cache memory sizes
 //--------------------------------------------------------
-#define TEXT_CACHE_UNPACKED_SPACE  (35 * DOC_BUFFER_SIZE / 100)
+// All the text of a very long book (1500 chapters) fits in here. With less, each new layout would unpack it from the cache
+// again. Other books only take what they need.
+#define TEXT_CACHE_UNPACKED_SPACE  (DOC_BUFFER_SIZE / 2 * 3)
 #define TEXT_CACHE_CHUNK_SIZE      0x008000 // 32K
 #define ELEM_CACHE_UNPACKED_SPACE  (45 * DOC_BUFFER_SIZE / 100)
 #define ELEM_CACHE_CHUNK_SIZE      0x004000 // 16K
@@ -450,6 +452,21 @@ void tinyNodeCollection::setNodeFontIndex(lUInt32 dataIndex, lUInt16 index) {
         _styleStorage->setStyleData(dataIndex, &info);
         _nodeStyleHash = 0;
     }
+}
+
+void tinyNodeCollection::copyNodeStyle(lUInt32 fromDataIndex, lUInt32 dataIndex) {
+    ldomNodeStyleInfo from, info;
+    _styleStorage->getStyleData(fromDataIndex, &from);
+    _styleStorage->getStyleData(dataIndex, &info);
+    if (info._styleIndex == from._styleIndex && info._fontIndex == from._fontIndex)
+        return;
+    // (First, in case it has one of them already)
+    _styles.addIndexRef(from._styleIndex);
+    _fonts.addIndexRef(from._fontIndex);
+    _styles.release(info._styleIndex);
+    _fonts.release(info._fontIndex);
+    _styleStorage->setStyleData(dataIndex, &from);
+    _nodeStyleHash = 0;
 }
 
 lUInt16 tinyNodeCollection::getNodeStyleIndex(lUInt32 dataIndex) {

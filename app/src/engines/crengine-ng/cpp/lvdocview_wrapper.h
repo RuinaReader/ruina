@@ -83,6 +83,33 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPage_1native
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    renderPageAhead_native
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/PixelTarget;Ljava/lang/String;)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPageAhead_1native
+        (JNIEnv *, jobject, jlong, jobject, jstring);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    layOut_native
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_layOut_1native
+        (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    stopLayout_native
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_stopLayout_1native
+        (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    resize_native
  * Signature: (JII)V
  */

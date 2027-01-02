@@ -46,4 +46,13 @@ class BannerMotionTest {
             for (x in 60..262) assertTrue(kotlin.math.abs(Motion.height(x.toFloat(), time)) < 9f)
         }
     }
+
+    @Test
+    fun aHandWritesWhatMayBeWrittenAtOnce() {
+        val pens = generateSequence(0f) { Motion.follow(it, 1f, 1 / 60f) }.take(180).toList()
+        assertTrue(pens.zipWithNext().all { (a, b) -> b in a..a + .014f })
+        // Half of it isn't there before half a second, and all after two
+        assertTrue(pens[30] < .5f)
+        assertEquals(1f, pens[120], .02f)
+    }
 }

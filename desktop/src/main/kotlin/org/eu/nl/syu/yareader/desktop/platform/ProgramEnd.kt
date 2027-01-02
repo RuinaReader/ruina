@@ -123,6 +123,8 @@ private class SystemExit {
     }
 
     fun now(status: Int) {
+        // While a package is made, Java records what the start needs, and only writes that at an end of its own
+        if (System.getProperty("ruina.recording") != null) Runtime.getRuntime().halt(status)
         function?.invokeWithArguments(status)
         // Still better than waiting for the shutdown hooks
         Runtime.getRuntime().halt(status)

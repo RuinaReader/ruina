@@ -771,6 +771,58 @@ object DBContract {
         )
     }
 
+    /**
+     * Which folder the addresses in the library folder are about. It has one row, or none as long as nobody knows.
+     */
+    object LibraryFolderTable {
+        const val TABLE_NAME = "library_folder"
+
+        // The address of the folder on Android, its path on Linux
+        const val COLUMN_NAME_FOLDER = "folder"
+
+        val SQL_CREATE = arrayOf("CREATE TABLE IF NOT EXISTS $TABLE_NAME ($COLUMN_NAME_FOLDER VARCHAR NOT NULL)")
+    }
+
+    /**
+     * Books that had no file any more when the user has chosen another library folder. The lists of the library leave them
+     * out until they have one again.
+     */
+    object LeftBookTable {
+        const val TABLE_NAME = "left_book"
+
+        // Foreign key to the book
+        const val COLUMN_NAME_BOOK = "book"
+
+        // The folder where its file is. NULL if it was missing before
+        const val COLUMN_NAME_FOLDER = "folder"
+
+        val SQL_CREATE = arrayOf(
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "$COLUMN_NAME_BOOK INTEGER PRIMARY KEY NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_FOLDER VARCHAR" +
+                    ")"
+        )
+    }
+
+    /**
+     * Files of the library folder that were read and are no books of it: damaged ones, second copies and so on.
+     */
+    object RefusedFileTable {
+        const val TABLE_NAME = "refused_file"
+
+        // As in the table of the books
+        const val COLUMN_NAME_FILEPATH = "filepath"
+
+        const val COLUMN_NAME_FILESIZE = "filesize"
+
+        val SQL_CREATE = arrayOf(
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "$COLUMN_NAME_FILEPATH VARCHAR PRIMARY KEY NOT NULL, " +
+                    "$COLUMN_NAME_FILESIZE INTEGER" +
+                    ")"
+        )
+    }
+
     object AudioSeriesTable {
         const val TABLE_NAME = "audio_series"
 

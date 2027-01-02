@@ -18,10 +18,14 @@
 
 package org.eu.nl.syu.yareader.ui.screens.importexport
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.progressSemantics
@@ -29,8 +33,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.library.ImportError
 import org.eu.nl.syu.yareader.library.ImportKind
@@ -49,7 +56,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * How far an import has got, and then what it has done.
+ * How far an import has got, and then what it has done. It shows that at a pace that can be followed, see [ImportPlayback],
+ * but can be closed as soon as the import is over.
  *
  * @param progress null while the import isn't ready to begin
  * @param task what is being done; found out if it is null
@@ -68,6 +76,9 @@ fun ImportProgressScreen(
     var error by remember { mutableStateOf<StringResource?>(null) }
     var status by remember { mutableStateOf(ImportStatus()) }
     var completed by remember { mutableStateOf(false) }
+    var playback by remember { mutableStateOf(ImportPlayback()) }
+    // The end was not only reached, but shown too
+    var isResultShown by remember { mutableStateOf(false) }
     val start by rememberUpdatedState(onStart)
 
     DisposableEffect(progress) {
@@ -81,6 +92,10 @@ fun ImportProgressScreen(
 
             override fun onItemProcessing(item: String) {
                 if (!isOver) status = status.copy(currentItem = item)
+            }
+
+            override fun onItemProcessed(item: String, status: ItemStatus) {
+                if (!isOver) playback.add(displayFileName(item))
             }
 
             override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {
@@ -112,13 +127,38 @@ fun ImportProgressScreen(
         }, TaskQueues.main)
         isRefused = start != null && progress.isBusy
         start?.invoke()
-        progress.status.let { if (it.isBusy) status = it }
+        progress.status.let {
+            if (it.isBusy) {
+                status = it
+                playback = ImportPlayback(it.processedCount)
+            }
+        }
         onDispose { progress.stopObserving() }
     }
 
-    val outcome = remember(status, completed) { ImportOutcome(status.processedItems, status.encryptedItems) }
+    LaunchedEffect(playback) {
+        val moves = AppServices.current.areAnimationsOn
+        var last = 0L
+        while (!isResultShown) {
+            val seen = status
+            withFrameNanos { now ->
+                // After a frame that took long, or a rest, it goes on from where it was, and does not jump
+                val seconds = ((now - last) / 1e9f).coerceIn(0f, .05f)
+                last = now
+                // If nothing was added, there is nothing to look at on the way to the result
+                val isVain = completed && (status.canceled || status.addedCount == 0)
+                if (!moves || isVain) playback.finish(status.processedCount, status.totalFiles)
+                isResultShown = playback.advance(seconds, status.processedCount, status.totalFiles, displayFileName(status.currentItem)) && completed
+            }
+            // No frames without need: a big file can take long
+            if (playback.isResting) snapshotFlow { status != seen || completed }.first { it }
+        }
+    }
+
+    val outcome = remember(isResultShown) { ImportOutcome(status.processedItems, status.encryptedItems) }
     ChapterScreen(
-        title = stringResource(if (completed) outcome.title(error) else task ?: status.kind.title),
+        title = stringResource(if (isResultShown) outcome.title(error) else task ?: status.kind.title),
+        fadesTitle = true,
         onBack = if (completed) onClose else onBack,
         modifier = modifier,
         showIncognitoStrip = showIncognitoStrip,
@@ -130,49 +170,65 @@ fun ImportProgressScreen(
             )
         }
     ) {
+        // It stays, and the name on its ribbon is written to the end below the result
+        item(key = "banner") {
+            val semantics = when {
+                isResultShown -> Modifier
+                status.totalFiles > 0 -> Modifier.progressSemantics(playback.percent / 100f)
+                else -> Modifier.progressSemantics()
+            }
+            // The name is written as far as the page has come
+            RuinaBanner(
+                modifier = Modifier.padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 16.dp, bottom = 12.dp).fillMaxWidth().then(semantics),
+                progress = { if (isResultShown) 1f else playback.share },
+                comesToRest = { isResultShown }
+            )
+        }
         error?.takeIf { it != Res.string.canceled }?.let { error ->
-            item {
+            item(key = "error") {
                 Text(
                     text = stringResource(error),
-                    modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
+                    modifier = Modifier.takingTurns(this).padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.error
                 )
             }
         }
-        if (completed) {
+        if (isResultShown) {
             importOutcome(outcome)
         } else {
-            item { Progress(status.addedCount + status.skippedCount, status.totalFiles, status.percent, displayFileName(status.currentItem)) }
+            item(key = "progress") { Progress(playback, status.totalFiles, Modifier.takingTurns(this)) }
         }
     }
 }
 
+private val ImportStatus.processedCount get() = addedCount + skippedCount
+
+/** What was there fades away before the next appears in its place. */
+private fun Modifier.takingTurns(scope: LazyItemScope): Modifier = with(scope) {
+    animateItem(fadeInSpec = tween(260, delayMillis = 140), placementSpec = null, fadeOutSpec = tween(140))
+}
+
 @Composable
-private fun Progress(processed: Int, total: Int, percent: Int, name: String) {
-    Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val share by rememberUpdatedState(if (total > 0) percent / 100f else 0f)
-        // The name on the ribbon is written as far as the import has come
-        RuinaBanner(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (total > 0) Modifier.progressSemantics(share) else Modifier.progressSemantics()),
-            progress = { share }
+private fun Progress(playback: ImportPlayback, total: Int, modifier: Modifier) {
+    Column(modifier = modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Its place is kept until the files are counted, so that nothing below it jumps
+        val shown by animateFloatAsState(if (total > 0) 1f else 0f, label = "count")
+        Text(
+            text = if (total > 0) stringResource(Res.string.processed_____files, playback.count, total) else "",
+            modifier = Modifier.graphicsLayer { alpha = shown },
+            // Digits of one width, or the line would tremble
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
         )
-        if (total > 0) {
+        Crossfade(playback.name, animationSpec = tween(180), label = "file") { name ->
             Text(
-                text = stringResource(Res.string.processed_____files, processed, total),
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.titleMedium
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -214,25 +270,25 @@ private fun LazyListScope.importOutcome(outcome: ImportOutcome) {
     items(counts) { (label, count) ->
         Text(
             text = stringResource(label, count),
-            modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 6.dp),
+            modifier = Modifier.takingTurns(this).padding(horizontal = CHAPTER_MARGIN, vertical = 6.dp),
             style = MaterialTheme.typography.bodyLarge
         )
     }
     if (outcome.encrypted.isNotEmpty()) {
-        item { ChapterSection(stringResource(Res.string.import_count_encrypted, outcome.encrypted.size)) }
+        item { ChapterSection(stringResource(Res.string.import_count_encrypted, outcome.encrypted.size), Modifier.takingTurns(this)) }
         items(outcome.encrypted) { book ->
             val state = stringResource(if (book.isAdded) Res.string.import_encrypted_added else Res.string.import_encrypted_skipped)
-            ImportedFile(book.name, listOfNotNull(book.encryption.scheme, state).joinToString(" · "))
+            ImportedFile(book.name, listOfNotNull(book.encryption.scheme, state).joinToString(" · "), Modifier.takingTurns(this))
         }
     }
     if (outcome.failures.isEmpty()) return
-    item { ChapterSection(stringResource(Res.string.import_count_failed, outcome.failures.size)) }
-    items(outcome.failures) { (name, reason) -> ImportedFile(name, stringResource(reason)) }
+    item { ChapterSection(stringResource(Res.string.import_count_failed, outcome.failures.size), Modifier.takingTurns(this)) }
+    items(outcome.failures) { (name, reason) -> ImportedFile(name, stringResource(reason), Modifier.takingTurns(this)) }
 }
 
 @Composable
-private fun ImportedFile(name: String, state: String) {
-    Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
+private fun ImportedFile(name: String, state: String, modifier: Modifier) {
+    Column(modifier = modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
         Text(name, style = MaterialTheme.typography.titleMedium)
         Text(
             text = state,

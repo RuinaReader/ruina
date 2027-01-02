@@ -234,6 +234,8 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - What the panels of the reader want to know or change is in `ReaderPanels`, for both systems
 - On Linux `LibraryWindow` holds the screens. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
 - The size of the interface on Linux is the scale of the screen (`ScreenScale`, Java doesn't know it) times the setting `INTERFACE_SCALE`, as `LocalDensity`. So measure with `isWideWindow` or `LocalDensity`, never with `containerDpSize`
+- On Linux `SpareMemory` gives memory back when the program rests. Java wouldn't: it keeps what an import needed. Big pictures are handled with Skia, not with `BufferedImage`, whose memory stays until Java cleans up
+- On Android `PictureMemory` is emptied in the background. Add each new cache of pictures to it
 - What Escape does before it goes back is an `EscapeHandler`. It is nothing on Android
 - What the systems do in their own way is in `ui/platform` of `:ui`: file dialogs, times, full windows, whether the desktop is dark (`LocalSystemIsDark`, on Linux from `DesktopPreferences`). The way back is `androidx.compose.ui.backhandler`
 - `viewModel()` needs a block that makes the model: without it, it only works on Android
@@ -247,6 +249,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `ReaderView` of `:app` shows the pages on Android and has the gestures, keys and the voice. What it wants of the window is in `ReaderHost`: navigation, messages, device
 - The page isn't drawn again while text is selected: `TextSelection` only asks the engine for the places of the lines, and the surface draws them over the page in the colour of `SelectionTint`. The engine draws only search results and what is read aloud
 - `QuoteScreen` shares selected text as a picture (`QuotePicture`) or as text. Giving something to other apps or the clipboard is `AppServices.sharing`
+- After a change of the style, the page is drawn at once with `renderPageAhead`, and the book is laid out behind it. Until then the number of pages isn't known. Don't ask the engine for a place in between: it would lay out the whole book first
 - `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
 - `ReaderSessionTest` runs with the real engine on both systems
 - `ReadingClock` counts the reading time by pages: skimmed pages, short looks into a book and hours on one page don't count. A sitting is one `ReadingSession` that grows; `words` and `wordsTime` of it give the reading speed. Never count time by how long a book is open
@@ -291,6 +294,7 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 - Values only as `%1$s` or `%1$d`. Anything else, such as `%s` or `%.2f`, is shown as it is; `TextFormatsTest` finds it. A single `%` is just a percent sign.
 - No escapes for quotes: write `'`, not `\'`.
 - A text without a translation is shown in English.
+- `textOf` keeps its dispatcher (`Dispatchers.Unconfined`): without it, the cache of the texts holds the thread that asked first, and with it the window.
 - Icons are in `Icons.kt` of `:ui`, one line each. Its comment says where to get another one.
 
 ## Database
@@ -298,6 +302,7 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 `DBWrapper` (all queries), `LibrarySchema` and `LibraryDatabase` (its queue) are in `:core`. They use `SqlDatabase`: `AndroidDatabase` over the SQLite of the device, `DesktopDatabase` over a bundled one.
 
 - **Only SQL that SQLite 3.8 can read**: no `STRICT`, generated columns or indexes on expressions. Android 6 deletes a database that it can't read.
+- On Linux the database has a log (WAL), which is moved into the file a moment after saving. `withoutWaiting` is for what the next import would find again: it doesn't wait for the disk.
 - Values are arguments, never a part of the SQL. Searches use `SqlDatabase.contains`.
 - No row may be above 2 MB, Android can't read it again. `CoverSize` keeps covers small.
 - An upgrade adds only what is missing, and lets errors out. Never catch them in `LibrarySchema`.
@@ -306,6 +311,14 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 ## Import
 
 `ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; the files of the next few books are opened, copied and hashed at the same time (`prepare`), while the engine reads one after the other; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. On Linux `LibraryImports` does the same, and also looks for new books by itself. `ImportTest` runs on both systems.
+
+- New files are in the library at once, before any of them is read: such a book `isOnlyListed` and has no title, cover or hash until the import has read it. If the import is stopped, they are taken out again; if the app was closed, the next import reads them.
+- The library shows the books of the chosen folder only. Books of the folder before get an address that begins with `left:` and come back with their places and notes when their folder is chosen again. `awaitAllBooks` has them too: use it for backup and sync, never to show books.
+- The page of an import follows it at a pace that can be read, `ImportPlayback`. The import never waits for the page; the button to close it is there as soon as the import is over.
+- Files that are no books are remembered in `refused_file`, and only read again when they have changed.
+- `readDetails` of the engine reads simple EPUBs without opening them, on many threads; only books that it gives back as null go through the one thread of the engine. Saving runs beside reading, in groups (`ImportJob.Saving`). A thousand books take less than half a second on Linux: measure after changing anything here
+- Fingerprints of whole files come from `ReaderEngines.newSha256()`. Java's own is ten times slower on Linux, where only its quick compiler is used (`-XX:TieredStopAtLevel=1`)
+- Covers are made small once, by the import (`awaitLimitedCover`). `saveNewBooks` expects them like that.
 
 ## Backup
 

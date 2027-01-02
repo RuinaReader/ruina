@@ -132,3 +132,6 @@ class LoadedFile {
     var packedSize = 0L
     var archiveSize = 0L
 }
+
+/** A book that was not opened for it, see [ReaderEngineProvider.readDetails]. */
+class BookDetails(val file: LoadedFile, val cover: ByteArray?)

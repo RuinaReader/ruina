@@ -107,11 +107,15 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
     var failed by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
-        var alive = true
+        // Only the thread of the engine uses it, and it closes it after everything else that was asked of it
         var created: EngineDocument? = null
+        fun close() {
+            created?.let { runCatching { it.recycle() } }
+            created = null
+        }
         BackgroundThread.postBackground {
             try {
-                val engineDoc = ReaderEngines.active.createDocument()
+                val engineDoc = ReaderEngines.active.createDocument().also { created = it }
                 engineDoc.createDocView()
                 engineDoc.createDefaultDocument("", "")
                 val mode = ReaderEngines.active.defaultRenderingMode
@@ -122,23 +126,21 @@ fun TypographyPreview(properties: SRProperties, modifier: Modifier = Modifier) {
                 engineDoc.processCommand(ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS, mode.blockRenderingFlags)
                 val bytes = PREVIEW_XHTML.toByteArray(Charsets.UTF_8)
                 val ok = engineDoc.loadDocument(EngineInput.InMemory(bytes), "preview.xhtml", metadataOnly = false)
-                if (!ok || !alive) {
-                    engineDoc.recycle()
-                    if (!ok) failed = true
-                    return@postBackground
+                if (ok) {
+                    doc = engineDoc
+                } else {
+                    close()
+                    failed = true
                 }
-                created = engineDoc
-                doc = engineDoc
             } catch (e: Throwable) {
                 previewLog.debug("preview unavailable: ${e.message}")
+                close()
                 failed = true
             }
         }
         onDispose {
-            alive = false
-            val toClose = created ?: doc
             doc = null
-            if (toClose != null) BackgroundThread.postBackground { runCatching { toClose.recycle() } }
+            BackgroundThread.postBackground(::close)
         }
     }
 

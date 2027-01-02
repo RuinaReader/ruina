@@ -332,6 +332,9 @@ LVDocView::LVDocView(int bitsPerPixel, bool noDefaultDocument)
         , m_callback(NULL)
         , m_swapDone(false)
         , m_isPart(false)
+        , m_stopRender(false)
+        , m_isRenderStopped(false)
+        , m_renderedFlags(0)
         , m_partPlace(0)
         , m_drawBufferBits(GRAY_BACKBUFFER_BITS) {
 #if (COLOR_BACKBUFFER == 1)
@@ -845,6 +848,28 @@ void LVDocView::checkRender() {
     }
 }
 
+bool LVDocView::checkRenderUnlessStopped() {
+    LVLock lock(getMutex());
+    if (m_is_rendered || !m_doc)
+        return true;
+    m_stopRender = false;
+    m_doc->setStop(&m_stopRender);
+    Render();
+    m_doc->setStop(NULL);
+    clearImageCache();
+    if (m_isRenderStopped) {
+        m_isRenderStopped = false;
+        return false;
+    }
+    m_is_rendered = true;
+    _posIsSet = false;
+    return true;
+}
+
+void LVDocView::stopRender() {
+    m_stopRender = true;
+}
+
 /// ensure current position is set to current bookmark value
 void LVDocView::checkPos() {
     CHECK_RENDER("checkPos()");
@@ -980,6 +1005,94 @@ void LVDocView::Draw(LVDrawBuf& drawbuf, bool autoResize) {
     //CRLog::trace("Draw() : calling Draw(buf(%d x %d), %d, %d, false)",
     //drawbuf.GetWidth(), drawbuf.GetHeight(), offset, p);
     Draw(drawbuf, offset, p, false, autoResize);
+}
+
+// A chapter that is a bigger part of the book isn't much faster than everything
+#define MAX_PART_AHEAD 0.5
+
+// About as many as there are on a page of a novel
+#define TEXTS_OF_PAGE 8
+
+static bool isIn(ldomNode* outer, const ldomXPointer& place) {
+    ldomNode* node = place.isNull() ? NULL : place.getNode();
+    while (node && !node->isNull() && node != outer)
+        node = node->getParentNode();
+    return node == outer;
+}
+
+static bool hasFootnotes(const LVRendPageList& pages) {
+    for (int i = 0; i < pages.length(); i++) {
+        if (pages[i]->footnotes.length() > 0)
+            return true;
+    }
+    return false;
+}
+
+bool LVDocView::DrawAhead(LVDrawBuf& drawbuf, int min_pages) {
+    LVLock lock(getMutex());
+    if (m_is_rendered || !m_doc || m_isPart)
+        return false;
+    // Of a book that was just loaded from its cache file nobody has asked for the pages yet
+    const bool arePagesKnown = m_pages.length() > 0;
+    if (arePagesKnown ? m_pages.length() < min_pages : m_doc->getTextCount() < min_pages * TEXTS_OF_PAGE)
+        return false;
+    // Of two pages, the left one is known only by counting all pages before it
+    if (isPageMode() && getVisiblePageCount() != 1)
+        return false;
+    ldomNode* fragment = m_doc->getFragment(_posBookmark);
+    if (!fragment || !m_doc->isPartOfText(fragment, MAX_PART_AHEAD))
+        return false;
+    const int dx = m_pageRects[0].width() - m_pageMargins.left - m_pageMargins.right;
+    const int dy = m_pageRects[0].height() - m_pageMargins.top - m_pageMargins.bottom - getPageHeaderHeight();
+    setRenderProps(dx, dy);
+    if (!m_font || !m_infoFont)
+        return false;
+    // The cover has a page before the first chapter
+    if (m_showCover && fragment->getNodeIndex() == 0)
+        return false;
+    // Otherwise render() has nothing to do but to read the pages, if this doesn't get in its way
+    if (!m_doc->isLayoutNeeded(dx, dy, m_font, m_def_interline_space, m_props))
+        return false;
+    LVRendPageList pages;
+    const bool hasNotes = m_doc->getDocFlag(DOC_FLAG_ENABLE_FOOTNOTES) && (!arePagesKnown || hasFootnotes(m_pages) || !(m_renderedFlags & DOC_FLAG_ENABLE_FOOTNOTES));
+    if (!m_doc->renderFragment(&pages, fragment, hasNotes, dx, dy, m_font, m_def_interline_space, m_props, m_pageMargins.left, m_pageMargins.right))
+        return false;
+
+    const int page = _page, pos = _pos;
+    // (About where it was before)
+    if (m_pages.length() > 1)
+        m_partPlace = std::min(std::max(page, 0) / (double)(m_pages.length() - 1), 1.0);
+    else
+        m_partPlace = fragment->getNodeIndex() / (double)fragment->getParentNode()->getChildCount();
+    m_pages.swap(pages);
+    m_is_rendered = m_isPart = _posIsSet = true;
+    // Nobody knows where anything else is
+    ldomXRangeList selections, bookmarks;
+    for (int i = 0; i < m_doc->getSelections().length(); i++) {
+        ldomXRange* range = m_doc->getSelections()[i];
+        if (isIn(fragment, range->getStart()) && isIn(fragment, range->getEnd()))
+            selections.add(new ldomXRange(*range));
+    }
+    selections.getRanges(m_markRanges);
+    findBookmarkRanges(bookmarks, fragment);
+    bookmarks.getRanges(m_bmkRanges);
+    const int top = _posBookmark.toPoint().y;
+    // (A scrolled book also shows what is below the chapter)
+    const bool res = top >= m_pages[0]->start && (isPageMode() || top + m_dy <= m_doc->getFullHeight());
+    if (res) {
+        if (isPageMode())
+            _page = m_pages.FindNearestPage(top, 0);
+        else
+            _pos = top;
+        Draw(drawbuf, isPageMode() ? -1 : _pos, isPageMode() ? _page : -1, false, false);
+    }
+    m_pages.swap(pages);
+    m_is_rendered = m_isPart = _posIsSet = false;
+    m_partPlace = 0;
+    _page = page;
+    _pos = pos;
+    clearImageCache();
+    return res;
 }
 
 #if CR_ENABLE_PAGE_IMAGE_CACHE == 1
@@ -3407,8 +3520,11 @@ void LVDocView::Render(int dx, int dy, LVRendPageList* pages) {
 
         setRenderProps(dx, dy);
 
-        if (pages == NULL)
-            pages = &m_pages;
+        // If it is stopped, those from before are still of use
+        LVRendPageList newPages;
+        const bool isForView = pages == NULL;
+        if (isForView)
+            pages = &newPages;
 
         if (!m_font || !m_infoFont)
             return;
@@ -3420,6 +3536,13 @@ void LVDocView::Render(int dx, int dy, LVRendPageList* pages) {
                                           m_showCover, m_showCover ? dy + m_pageMargins.bottom * 4 : 0,
                                           m_font, m_def_interline_space, m_props,
                                           m_pageMargins.left, m_pageMargins.right);
+        if (m_doc->isStopped()) {
+            m_isRenderStopped = true;
+            return;
+        }
+        if (isForView && (did_rerender || newPages.length() > 0))
+            m_pages.swap(newPages);
+        m_renderedFlags = m_doc->getDocFlags();
 
 #if 0
         // For debugging lvpagesplitter.cpp (small books)
@@ -3906,12 +4029,7 @@ void LVDocView::updateSelections() {
     }
 }
 
-void LVDocView::updateBookMarksRanges() {
-    checkRender();
-    LVLock lock(getMutex());
-    clearImageCache();
-
-    ldomXRangeList ranges;
+void LVDocView::findBookmarkRanges(ldomXRangeList& ranges, ldomNode* chapter) {
     CRFileHistRecord* rec = m_highlightBookmarks ? getCurrentFileHistRecord() : NULL;
     if (rec) {
         LVPtrVector<CRBookmark>& bookmarks = rec->getBookmarks();
@@ -3920,13 +4038,13 @@ void LVDocView::updateBookMarksRanges() {
             int t = bmk->getType();
             if (t != bmkt_lastpos) {
                 ldomXPointer p = m_doc->createXPointer(bmk->getStartPos());
-                if (p.isNull())
+                if (p.isNull() || (chapter && !isIn(chapter, p)))
                     continue;
                 lvPoint pt = p.toPoint();
                 if (pt.y < 0)
                     continue;
                 ldomXPointer ep = (t == bmkt_pos) ? p : m_doc->createXPointer(bmk->getEndPos());
-                if (ep.isNull())
+                if (ep.isNull() || (chapter && !isIn(chapter, ep)))
                     continue;
                 lvPoint ept = ep.toPoint();
                 if (ept.y < 0)
@@ -3947,6 +4065,15 @@ void LVDocView::updateBookMarksRanges() {
             }
         }
     }
+}
+
+void LVDocView::updateBookMarksRanges() {
+    checkRender();
+    LVLock lock(getMutex());
+    clearImageCache();
+
+    ldomXRangeList ranges;
+    findBookmarkRanges(ranges, NULL);
     ranges.getRanges(m_bmkRanges);
 #if 0
 
@@ -4397,7 +4524,8 @@ CRFileHistRecord* LVDocView::getCurrentFileHistRecord() {
     lString32 authors = getAuthors();
     lString32 series = getSeries();
     //CRLog::trace("get bookmark");
-    ldomXPointer bmk = getBookmark();
+    // (Without the layout, getBookmark() would make it only to come to the same place)
+    ldomXPointer bmk = m_is_rendered ? getBookmark() : _posBookmark;
     lString32 fn = m_filename;
     //CRLog::debug("getHistory()->savePosition(%s, %d)", LCSTR(fn), m_filesize);
     CRFileHistRecord* res = getHistory()->savePosition(fn, m_filesize, title,
@@ -4842,7 +4970,9 @@ void LVDocView::createDefaultDocument(lString32 title, lString32 message) {
 bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lString32& entryInArchive) {
     m_swapDone = false;
 
-    setRenderProps(0, 0); // to allow apply styles and rend method while loading
+    // (Without the text there is nothing to apply them to, and reading the styles takes longer than reading the title)
+    if (!metadataOnly)
+        setRenderProps(0, 0); // to allow apply styles and rend method while loading
 
     lString32 fn = m_doc_props->getStringDef(DOC_PROP_FILE_NAME, "");
     if (m_callback)
@@ -4911,11 +5041,13 @@ bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lSt
             CRLog::info("EPUB format detected");
             createEmptyDocument();
             m_doc->setProps(m_doc_props);
-            setRenderProps(0, 0); // to allow apply styles and rend method while loading
+            if (!metadataOnly)
+                setRenderProps(0, 0); // to allow apply styles and rend method while loading
             setDocFormat(doc_format_epub);
             if (m_callback)
                 m_callback->OnLoadFileFormatDetected(doc_format_epub);
-            updateDocStyleSheet();
+            if (!metadataOnly)
+                updateDocStyleSheet();
             EpubPart part = { fragmentOf(m_partPosition), false, 0 };
             // Of two pages on the screen, the left one is known only by counting all pages before it
             const bool isPartWanted = !m_partPosition.empty() && (part.fragment == 1 || getVisiblePageCount() == 1);
@@ -4931,7 +5063,8 @@ bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lSt
                 return false;
             } else {
                 m_container = m_doc->getContainer();
-                setRenderProps(0, 0);
+                if (!metadataOnly)
+                    setRenderProps(0, 0);
                 REQUEST_RENDER("loadDocument")
                 if (m_callback) {
                     m_callback->OnLoadFileEnd();
@@ -5407,6 +5540,7 @@ void LVDocView::createEmptyDocument() {
     if (m_doc)
         delete m_doc;
     m_doc = new ldomDocument();
+    m_pages.clear();
     m_cursorPos.clear();
     m_markRanges.clear();
     m_bmkRanges.clear();
@@ -6147,6 +6281,14 @@ void LVDocView::goToBookmark(ldomXPointer bm) {
     _posBookmark = bm;
 }
 
+void LVDocView::setPlaceAhead(ldomXPointer place) {
+    LVLock lock(getMutex());
+    if (m_is_rendered)
+        return;
+    _posIsSet = false;
+    _posBookmark = place;
+}
+
 /// get page number by bookmark
 int LVDocView::getBookmarkPage(ldomXPointer bm) {
     LVLock lock(getMutex());
@@ -6445,7 +6587,9 @@ void LVDocView::setBookmarkList(LVPtrVector<CRBookmark>& bookmarks) {
     for (int i = 0; i < bookmarks.length(); i++) {
         v.add(new CRBookmark(*bookmarks[i]));
     }
-    updateBookMarksRanges();
+    // (Otherwise it is done after the layout, which would take a while in a long book)
+    if (m_is_rendered)
+        updateBookMarksRanges();
 }
 
 /// removes bookmark from list, and deletes it, false if not found

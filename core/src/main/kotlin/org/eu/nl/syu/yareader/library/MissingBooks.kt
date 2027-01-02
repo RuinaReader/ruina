@@ -18,31 +18,31 @@
 
 package org.eu.nl.syu.yareader.library
 
+import org.eu.nl.syu.yareader.db.KnownFile
 import org.eu.nl.syu.yareader.db.MissingChange
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 
 /**
- * Which [books] have lost their file since the last time, and which ones have it again.
+ * Which [books] of the library have lost their file since the last time, and which ones have it again.
  *
  * @param found all books that are in the library folder now
  */
-fun findMissingChanges(storage: BookStorage, books: Collection<BookInfo>, found: Set<BookAddress>): List<MissingChange> =
+fun findMissingChanges(storage: BookStorage, books: Collection<KnownFile>, found: Set<BookAddress>): List<MissingChange> =
     books.mapNotNull { book ->
-        val address = book.fileInfo.address ?: return@mapNotNull null
-        val id = book.id ?: return@mapNotNull null
+        val address = BookAddress.parse(book.path)
         val state = when {
             address.file in found -> FileState.FOUND
-            // It has never had a file on this device
-            address.place is BookAddress.Place.Nowhere -> return@mapNotNull null
+            // It has never had a file on this device, or that is in another folder now
+            address.place is BookAddress.Place.Nowhere || address.place is BookAddress.Place.Left -> return@mapNotNull null
             // Looking again is slow, so it is only done for a book that would get lost now
-            address.isInLibrary && book.isFileMissing -> return@mapNotNull null
+            address.isInLibrary && book.isMissing -> return@mapNotNull null
             else -> storage.find(address)
         }
         // What is only out of reach stays as it was
         if (state == FileState.NO_ACCESS) return@mapNotNull null
         val isMissing = state == FileState.NOT_THERE
-        if (isMissing == book.isFileMissing) null else MissingChange(id, address.toText(), isMissing)
+        if (isMissing == book.isMissing) null else MissingChange(book.bookId, address.toText(), isMissing)
     }
 
 /**

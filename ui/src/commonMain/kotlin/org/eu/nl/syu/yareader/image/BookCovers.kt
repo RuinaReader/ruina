@@ -105,6 +105,8 @@ class BookCovers(
     suspend fun loadSeriesPicture(seriesName: String): ByteArray? = library.awaitLoadSeriesPicture(seriesName)
 
     private suspend fun loadData(book: BookInfo, width: Int, height: Int): ByteArray? {
+        // The import reads the file in a moment, and the engine has enough to do until then
+        if (book.isOnlyListed) return letterCover(book, width, height).run { try { encodePng() } finally { release() } }
         library.awaitBookCoverData(book)?.let { return it }
         val own = BackgroundThread.await { readCover(book, width, height) }
         val data = own ?: letterCover(book, width, height).let { fallback ->
@@ -162,6 +164,6 @@ class BookCovers(
         private fun identity(book: BookInfo): String =
             book.fileInfo.pathNameWA ?: book.fileInfo.fingerprint ?: book.fileInfo.fileName ?: book.id?.toString() ?: "unknown"
 
-        private fun key(book: BookInfo, width: Int, height: Int) = "${identity(book)}|${book.fileInfo.modificationTime}|$width|$height"
+        private fun key(book: BookInfo, width: Int, height: Int) = "${identity(book)}|${book.fileInfo.modificationTime}|${book.isOnlyListed}|$width|$height"
     }
 }

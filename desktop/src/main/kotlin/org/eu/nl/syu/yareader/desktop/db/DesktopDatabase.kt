@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.desktop.db
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READWRITE
 import java.io.File
 import java.io.IOException
 import java.nio.channels.FileChannel
@@ -28,9 +29,12 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.NewerDatabaseException
 import org.eu.nl.syu.yareader.db.SqlCondition
 import org.eu.nl.syu.yareader.db.SqlDatabase
@@ -44,7 +48,7 @@ import org.eu.nl.syu.yareader.db.transaction
  *
  * Any thread may use it. While one is in a transaction, the others wait, as on Android.
  */
-class DesktopDatabase private constructor(private val connection: SQLiteConnection) : SqlDatabase {
+class DesktopDatabase private constructor(private val file: File, private val connection: SQLiteConnection) : SqlDatabase {
 
     private class Level {
         var isSuccessful = false
@@ -54,6 +58,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
     private val lock = ReentrantLock()
     private val writes = AtomicLong(SqlDatabase.firstWriteCount())
     private val levels = ArrayDeque<Level>()
+    @Volatile
     private var isClosed = false
 
     override val writeCount: Long get() = writes.get()
@@ -77,7 +82,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
         guarded {
             checkUsable()
             run(sql, args)
-            writes.incrementAndGet()
+            noteWrite()
         }
     }
 
@@ -88,7 +93,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
     override fun executeUpdate(sql: String, args: List<Any?>): Int = guarded {
         checkUsable()
         run(sql, args)
-        number("SELECT changes()").toInt().also { if (it > 0) writes.incrementAndGet() }
+        number("SELECT changes()").toInt().also { if (it > 0) noteWrite() }
     }
 
     override val isInTransaction get() = lock.isHeldByCurrentThread && levels.isNotEmpty()
@@ -135,6 +140,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
         if (!connection.inTransaction()) throw undoneBySqlite()
         try {
             run("COMMIT")
+            storeLaterIfMuch()
         } catch (e: Exception) {
             if (connection.inTransaction()) {
                 try {
@@ -144,6 +150,53 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
                 }
             }
             throw e
+        }
+    }
+
+    private fun noteWrite() {
+        writes.incrementAndGet()
+        if (levels.isEmpty()) storeLaterIfMuch()
+    }
+
+    override fun <T> withoutWaiting(block: () -> T): T = guarded {
+        checkUsable()
+        check(levels.isEmpty()) { "within a transaction" }
+        run("PRAGMA synchronous=NORMAL")
+        try {
+            block()
+        } finally {
+            run("PRAGMA synchronous=FULL")
+            storeLater()
+        }
+    }
+
+    /**
+     * What is saved is first only added to a second file, the log, which is fast. SQLite takes it from there as well, but it should
+     * not become too big. By itself, SQLite would let whoever saves something move it into the database, and wait for the disk.
+     */
+    private fun storeLaterIfMuch() {
+        if (log.length() > MUCH_IN_LOG) storeLater()
+    }
+
+    private val log = File("${file.path}-wal")
+    private val isStoring = AtomicBoolean()
+
+    private fun storeLater() {
+        if (!isStoring.compareAndSet(false, true)) return
+        thread(isDaemon = true, name = "db log") {
+            try {
+                // More often comes at once
+                Thread.sleep(STORE_DELAY)
+                isStoring.set(false)
+                // Beside the other connection, so that nobody has to wait. It is kept if the program ends before that is done
+                if (!isClosed) BundledSqlite.driver.open(file.path, SQLITE_OPEN_READWRITE).use { own ->
+                    own.prepare("PRAGMA wal_checkpoint(PASSIVE)").use { while (it.step()) Unit }
+                }
+            } catch (e: SQLiteException) {
+                SRLog.create("database").warn("the log isn't stored yet", e)
+            } finally {
+                isStoring.set(false)
+            }
         }
     }
 
@@ -298,8 +351,6 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
         if (version > schema.version) throw NewerDatabaseException(version, schema.version)
 
         if (number("PRAGMA page_count") == 0L) run("PRAGMA auto_vacuum=1")
-        val journal = text("PRAGMA journal_mode=TRUNCATE")
-        if (!journal.equals("truncate", ignoreCase = true)) throw SqlException("the journal is still '$journal'")
         run("PRAGMA synchronous=FULL")
         run("PRAGMA foreign_keys=ON")
 
@@ -318,10 +369,31 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
             }
             forgetStatements()
         }
+        useLog()
         schema.opened(this)
     }
 
+    /** Only now: an upgrade that fails must leave the file as it was. Older versions of the app can still open it. */
+    private fun useLog() {
+        val journal = try {
+            text("PRAGMA journal_mode=WAL")
+        } catch (e: SQLiteException) {
+            "none: $e"
+        }
+        if (!journal.equals("wal", ignoreCase = true)) {
+            // Not every file system can do it
+            SRLog.create("database").warn("there is no log for the database: $journal")
+            run("PRAGMA journal_mode=TRUNCATE")
+            return
+        }
+        run("PRAGMA wal_autocheckpoint=0")
+        run("PRAGMA journal_size_limit=$MUCH_IN_LOG")
+    }
+
     companion object {
+        /** In bytes */
+        private const val MUCH_IN_LOG = 4L * 1024 * 1024
+        private const val STORE_DELAY = 1000L
         private const val BUSY_MILLIS = 2500
         private const val KEPT_STATEMENTS = 25
 
@@ -340,7 +412,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
             } catch (e: SQLiteException) {
                 throw SqlException("can't open $file", e)
             }
-            val database = DesktopDatabase(connection)
+            val database = DesktopDatabase(file, connection)
             try {
                 database.guarded { database.prepare(schema) }
             } catch (e: Throwable) {

@@ -576,6 +576,12 @@ class BookInfo() {
     }
 
     /**
+     * The library has found the file, but nobody has read it yet, so only its name is known. An import does that as soon as
+     * it has listed all files.
+     */
+    val isOnlyListed: Boolean get() = title.isNullOrBlank() && fileInfo.fingerprint.isNullOrEmpty() && !fileInfo.isRestoredPlaceholder
+
+    /**
      * This was read from a file, and [stored] is what the library says about the same book. The user can edit all
      * details, and rename and disband series, which the file knows nothing about. So the library counts, however
      * often the file is read, and the file only adds what the library does not know.

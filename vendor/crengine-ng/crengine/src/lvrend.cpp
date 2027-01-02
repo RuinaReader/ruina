@@ -6881,6 +6881,8 @@ void renderBlockElementEnhanced(FlowState* flow, ldomNode* enode, int x, int con
     // possibility of hiding them from the normal paging flow
     bool force_pb = false;
     if (nodeElementId == el_DocFragment) {
+        if (enode->getDocument()->isStopped())
+            return;
         if (enode->hasAttribute(attr_NonLinear)) {
             flow->newSequence(true);
             force_pb = enode->getDocument()->getDocFlag(DOC_FLAG_NONLINEAR_PAGEBREAK);

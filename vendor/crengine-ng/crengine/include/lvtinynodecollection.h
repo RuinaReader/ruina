@@ -144,6 +144,7 @@ struct img_scaling_options_t
 /// storage of ldomNode
 class tinyNodeCollection
 {
+    friend class ldomParagraphsAhead;
     friend struct ldomNode;
     friend class tinyElement;
     friend class ldomDocument;
@@ -239,6 +240,8 @@ protected:
     tinyNodeCollection();
     tinyNodeCollection(tinyNodeCollection& v);
 public:
+    /// Gives an element the style and the font of another one
+    void copyNodeStyle(lUInt32 fromDataIndex, lUInt32 dataIndex);
     int getSpaceWidthScalePercent() {
         return _spaceWidthScalePercent;
     }

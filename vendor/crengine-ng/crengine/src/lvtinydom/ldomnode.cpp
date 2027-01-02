@@ -38,6 +38,7 @@
 #include "datastorageitem.h"
 #include "lvbase64nodestream.h"
 #include "nodeimageproxy.h"
+#include "ldomparagraphsahead.h"
 #include "renderrectaccessor.h"
 #include "../textlang.h"
 
@@ -2756,7 +2757,7 @@ lString32 ldomNode::getText(lChar32 blockDelimiter, int maxSize) const {
             return txt;
         } break;
         case NT_PTEXT:
-            return Utf8ToUnicode(getDocument()->_textStorage->getText(_data._ptext_addr));
+            return getDocument()->_textStorage->getText32(_data._ptext_addr);
         case NT_TEXT:
             return _data._text_ptr->getText32();
     }
@@ -2958,8 +2959,23 @@ static void updateStyleData( ldomNode * node )
 }
 #endif
 
-static void updateStyleDataRecursive(ldomNode* node, LVDocViewCallback* progressCallback, int& lastProgressPercent) {
+/// Whether an element gets the same style as another one with the same name and parent
+static bool hasOnlyUsualStyle(ldomNode* node) {
+    const lUInt16 id = node->getNodeId();
+    // These look at their attributes, children or parents, see setNodeStyle()
+    if (id == 0 || id == el_DocFragment || id == el_body || id == el_table || id == el_case || id == el_default || id == el_img || id == el_stylesheet || id == el_annotation || id == el_pseudoElem)
+        return false;
+    if ((id >= EL_BOXING_START && id <= EL_BOXING_END) || (id >= EL_MATHML_START && id <= EL_MATHML_END))
+        return false;
+    return node->getAttrCount() == 0;
+}
+
+/// same: an element whose style this one has as well, or NULL
+/// inner: if not NULL, only the style of this one is wanted, and of what it is in
+static void updateStyleDataRecursive(ldomNode* node, LVDocViewCallback* progressCallback, int& lastProgressPercent, ldomNode* same = NULL, ldomNode* inner = NULL) {
     if (!node->isElement())
+        return;
+    if (node->getNodeId() == el_DocFragment && node->getDocument()->isStopped())
         return;
     bool styleSheetChanged = false;
 
@@ -2982,12 +2998,31 @@ static void updateStyleDataRecursive(ldomNode* node, LVDocViewCallback* progress
         }
     }
 
-    node->initNodeStyle();
+    if (same)
+        node->getDocument()->copyNodeStyle(same->getDataIndex(), node->getDataIndex());
+    else
+        node->initNodeStyle();
+    if (inner && inner != node) {
+        ldomNode* next = inner;
+        while (next->getParentNode() != node)
+            next = next->getParentNode();
+        updateStyleDataRecursive(next, progressCallback, lastProgressPercent, NULL, inner);
+        if (styleSheetChanged)
+            node->getDocument()->getStyleSheet()->pop();
+        return;
+    }
+    // Most paragraphs of a chapter are like the one before
+    ldomNode* usual = NULL;
     int n = node->getChildCount();
     for (int i = 0; i < n; i++) {
         ldomNode* child = node->getChildNode(i);
-        if (child && child->isElement())
-            updateStyleDataRecursive(child, progressCallback, lastProgressPercent);
+        if (child && child->isElement()) {
+            const bool isUsual = hasOnlyUsualStyle(child);
+            const bool isSame = isUsual && usual && usual->getNodeId() == child->getNodeId()
+                                && node->getDocument()->getStyleSheet()->isSameForSiblings(child->getNodeId());
+            updateStyleDataRecursive(child, progressCallback, lastProgressPercent, isSame ? usual : NULL);
+            usual = isUsual ? child : NULL;
+        }
     }
     if (styleSheetChanged)
         node->getDocument()->getStyleSheet()->pop();
@@ -3003,6 +3038,12 @@ void ldomNode::initNodeStyleRecursive(LVDocViewCallback* progressCallback) {
     //recurseElements( updateStyleData );
     if (progressCallback)
         progressCallback->OnNodeStylesUpdateEnd();
+}
+
+void ldomNode::initNodeStyleOf(ldomNode* inner) {
+    getDocument()->_fontMap.clear();
+    int lastProgressPercent = -1;
+    updateStyleDataRecursive(this, NULL, lastProgressPercent, NULL, inner);
 }
 
 /// calls specified function recursively for all elements of DOM tree
@@ -4325,7 +4366,20 @@ int ldomNode::renderFinalBlock(LFormattedTextRef& frmtext, RenderRectAccessor* f
         // Not resuable: remove it, just to be sure it's properly freed
         cache.remove(this);
     }
-    f = getDocument()->createFormattedText();
+    // Another thread may have laid it out already, while this is being rendered
+    ldomParagraphsAhead::Result ahead = ldomParagraphsAhead::Nothing;
+    if (getDocument()->_ahead && rm == erm_final && float_footprint) {
+        int h = 0;
+        ahead = getDocument()->_ahead->take(this, fmt, width, getDocument()->getPageHeight(), float_footprint, f, h);
+        if (ahead == ldomParagraphsAhead::HasLines) {
+            cache.set(this, f);
+            float_footprint->store(this);
+            frmtext = f;
+            return h;
+        }
+    }
+    if (ahead == ldomParagraphsAhead::Nothing)
+        f = getDocument()->createFormattedText();
     if (rm != erm_final)
         return 0;
 
@@ -4341,7 +4395,8 @@ int ldomNode::renderFinalBlock(LFormattedTextRef& frmtext, RenderRectAccessor* f
 
     // Add this node's inner content (text and children nodes) as source text
     // and image fragments into the empty LFormattedText object
-    ::renderFinalBlock(this, f.get(), fmt, flags, 0, -1, lang_cfg);
+    if (ahead == ldomParagraphsAhead::Nothing)
+        ::renderFinalBlock(this, f.get(), fmt, flags, 0, -1, lang_cfg);
     // We need to store this LFormattedTextRef in the cache for it to
     // survive when leaving this function (some callers do use it).
     cache.set(this, f);

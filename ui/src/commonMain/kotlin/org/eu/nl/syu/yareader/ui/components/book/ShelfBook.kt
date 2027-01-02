@@ -84,7 +84,7 @@ class ShelfCover(look: BookLook?) {
 
 @Composable
 fun rememberShelfCover(book: BookInfo, covers: BookCovers?, widthPx: Int): ShelfCover {
-    val cover = remember(book.id, book.fileInfo.pathNameWA, book.title, widthPx) { ShelfCover(BookLooks.cached(book, widthPx)) }
+    val cover = remember(book.id, book.fileInfo.pathNameWA, book.title, book.isOnlyListed, widthPx) { ShelfCover(BookLooks.cached(book, widthPx)) }
     LoadCover(cover, covers) { BookLooks.load(book, it, widthPx) }
     return cover
 }

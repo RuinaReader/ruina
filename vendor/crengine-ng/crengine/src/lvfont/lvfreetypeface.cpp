@@ -37,6 +37,7 @@
 
 #include "lvfontglyphcache.h"
 #include "lvcolrv1.h"
+#include "lvfontthreads.h"
 #include "../textlang.h"
 #include "lvgammacorrection.h"
 
@@ -518,6 +519,10 @@ LVFont* LVFreeTypeFace::getFallbackFont(lUInt32 fallbackPassMask) {
     if ((full_mask & (fallbackPassMask | _fallback_mask)) == full_mask)
         return NULL;
     if (!_fallbackFontIsSet) {
+        if (LVFontThreads::isOther()) {
+            LVFontThreads::giveUp();
+            return NULL;
+        }
         if (fallback_count > 0) {
             // restore this fallback font index
             int index = -1;
@@ -537,9 +542,10 @@ LVFont* LVFreeTypeFace::getFallbackFont(lUInt32 fallbackPassMask) {
         }
         _fallbackFontIsSet = true;
     }
-    LVFontRef res = _fallbackFont;
+    // (Without a reference of our own, as other threads may be here as well)
+    LVFont* res = _fallbackFont.get();
     // Get first unprocessed font
-    if (!res.isNull()) {
+    if (res) {
         if (res->getFallbackMask() & fallbackPassMask) { // already processed
             if ((fallbackPassMask | _fallback_mask) != fallbackPassMask) {
                 // (full_mask & fallbackPassMask) != full_mask, then recursion is not endless
@@ -550,7 +556,7 @@ LVFont* LVFreeTypeFace::getFallbackFont(lUInt32 fallbackPassMask) {
             }
         }
     }
-    return res.get();
+    return res;
 }
 
 LVFreeTypeFace::LVFreeTypeFace(LVMutex& mutex, FT_Library library,
@@ -571,7 +577,6 @@ LVFreeTypeFace::LVFreeTypeFace(LVMutex& mutex, FT_Library library,
         , _aa_mode(font_aa_all)
         , _hintingMode(HINTING_MODE_AUTOHINT)
         , _shapingMode(SHAPING_MODE_FREETYPE)
-        , _measured_rest(0)
         , _fallbackFontIsSet(false)
         , _fallback_mask(0)
         , _synth_weight(0)
@@ -581,8 +586,6 @@ LVFreeTypeFace::LVFreeTypeFace(LVMutex& mutex, FT_Library library,
         , _scale_div(1)
 #if USE_HARFBUZZ == 1
         , _glyph_cache2(globalCache)
-        , _shaped_def_char(0)
-        , _shaped_with_fallback(false)
         , _width_cache2(1024)
 #endif
 {
@@ -617,11 +620,13 @@ void LVFreeTypeFace::clearCache() {
 }
 
 int LVFreeTypeFace::getHyphenWidth() {
-    FONT_GUARD
-    if (!_hyphen_width) {
-        _hyphen_width = getCharWidth(UNICODE_SOFT_HYPHEN_CODE);
+    int width = _hyphen_width;
+    if (!width) {
+        width = getCharWidth(UNICODE_SOFT_HYPHEN_CODE);
+        if (!LVFontThreads::hasGivenUp())
+            _hyphen_width = width;
     }
-    return _hyphen_width;
+    return width;
 }
 
 void LVFreeTypeFace::setKerning(bool kerningEnabled) {
@@ -1724,11 +1729,57 @@ bool LVFreeTypeFace::getGlyphExtraMetric(glyph_extra_metric_t metric, lUInt32 co
 
 #if USE_HARFBUZZ == 1
 
-void LVFreeTypeFace::shapeText(const lChar32* text, int len, hb_script_t script, hb_language_t language,
-                               lChar32 def_char, bool hasFallback, lUInt32 hints) {
-    hb_buffer_clear_contents(_hb_buffer);
+/// What measuring needs to work with. It is kept for the next time, to spare the allocations.
+struct MeasureScratch
+{
+    std::vector<LVShapedWords::Glyph> glyphs, word;
+    hb_buffer_t* buffer;
+    MeasureScratch()
+            : buffer(hb_buffer_create()) { }
+    ~MeasureScratch() {
+        hb_buffer_destroy(buffer);
+    }
+};
 
-    // hb_buffer_set_replacement_codepoint(_hb_buffer, def_char);
+/// Each thread has its own ones, and more than one because a font measures with its fallback fonts
+struct MeasureScratches
+{
+    std::vector<MeasureScratch*> all;
+    size_t used;
+    MeasureScratches()
+            : used(0) { }
+    ~MeasureScratches() {
+        for (size_t i = 0; i < all.size(); i++)
+            delete all[i];
+    }
+};
+
+static thread_local MeasureScratches t_scratches;
+
+class MeasureScratchUse
+{
+    MeasureScratches& _scratches;
+public:
+    MeasureScratch& scratch;
+    MeasureScratchUse()
+            : _scratches(t_scratches)
+            , scratch(take(_scratches)) { }
+    ~MeasureScratchUse() {
+        _scratches.used--;
+    }
+private:
+    static MeasureScratch& take(MeasureScratches& scratches) {
+        if (scratches.used == scratches.all.size())
+            scratches.all.push_back(new MeasureScratch);
+        return *scratches.all[scratches.used++];
+    }
+};
+
+void LVFreeTypeFace::shapeText(hb_buffer_t* buffer, const lChar32* text, int len, hb_script_t script, hb_language_t language,
+                               lChar32 def_char, bool hasFallback, lUInt32 hints) {
+    hb_buffer_clear_contents(buffer);
+
+    // hb_buffer_set_replacement_codepoint(buffer, def_char);
     // /\ This would just set the codepoint to use when parsing
     // invalid utf8/16/32. As we provide codepoints, Harfbuzz
     // won't use it. This does NOT set the codepoint/glyph that
@@ -1754,45 +1805,46 @@ void LVFreeTypeFace::shapeText(const lChar32* text, int len, hb_script_t script,
     // codepoint, re-shape with filterChar()...
     if (hasFallback) { // It has a fallback font, add chars as-is
         for (int i = 0; i < len; i++) {
-            hb_buffer_add(_hb_buffer, (hb_codepoint_t)(text[i]), i);
+            hb_buffer_add(buffer, (hb_codepoint_t)(text[i]), i);
         }
     } else { // No fallback font, check codepoint presence or get replacement char
+        FONT_GUARD
         for (int i = 0; i < len; i++) {
-            hb_buffer_add(_hb_buffer, (hb_codepoint_t)filterChar(text[i], def_char), i);
+            hb_buffer_add(buffer, (hb_codepoint_t)filterChar(text[i], def_char), i);
         }
     }
-    // Note: hb_buffer_add_codepoints(_hb_buffer, (hb_codepoint_t*)text, len, 0, len)
+    // Note: hb_buffer_add_codepoints(buffer, (hb_codepoint_t*)text, len, 0, len)
     // would do the same kind of loop we did above, so no speedup gain using it; and we
     // get to be sure of the cluster initial value we set to each of our added chars.
-    hb_buffer_set_content_type(_hb_buffer, HB_BUFFER_CONTENT_TYPE_UNICODE);
+    hb_buffer_set_content_type(buffer, HB_BUFFER_CONTENT_TYPE_UNICODE);
 
     // If we are provided with direction and hints, let harfbuzz know
     if (hints) {
         if (hints & LFNT_HINT_DIRECTION_KNOWN) {
             if (hints & LFNT_HINT_DIRECTION_IS_RTL)
-                hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_RTL);
+                hb_buffer_set_direction(buffer, HB_DIRECTION_RTL);
             else
-                hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_LTR);
+                hb_buffer_set_direction(buffer, HB_DIRECTION_LTR);
         }
         int hb_flags = HB_BUFFER_FLAG_DEFAULT; // (hb_buffer_flags_t won't let us do |= )
         if (hints & LFNT_HINT_BEGINS_PARAGRAPH)
             hb_flags |= HB_BUFFER_FLAG_BOT;
         if (hints & LFNT_HINT_ENDS_PARAGRAPH)
             hb_flags |= HB_BUFFER_FLAG_EOT;
-        hb_buffer_set_flags(_hb_buffer, (hb_buffer_flags_t)hb_flags);
+        hb_buffer_set_flags(buffer, (hb_buffer_flags_t)hb_flags);
     }
     if (language != HB_LANGUAGE_INVALID)
-        hb_buffer_set_language(_hb_buffer, language);
+        hb_buffer_set_language(buffer, language);
     if (script != HB_SCRIPT_INVALID)
-        hb_buffer_set_script(_hb_buffer, script);
+        hb_buffer_set_script(buffer, script);
     // Let HB guess what's not been set (script, direction, language)
-    hb_buffer_guess_segment_properties(_hb_buffer);
+    hb_buffer_guess_segment_properties(buffer);
 
     // Shape
-    hb_shape(_hb_font, _hb_buffer, _hb_features.ptr(), (unsigned int)_hb_features.length());
+    hb_shape(_shaped_words.getFont(), buffer, _hb_features.ptr(), (unsigned int)_hb_features.length());
 
     // Harfbuzz has guessed and set a direction even if we did not provide one.
-    if (hb_buffer_get_direction(_hb_buffer) == HB_DIRECTION_RTL) {
+    if (hb_buffer_get_direction(buffer) == HB_DIRECTION_RTL) {
         // "For buffers in the right-to-left (RTL) or bottom-to-top (BTT) text
         // flow direction, the directionality of the buffer itself is reversed
         // for final output as a matter of design. Therefore, HarfBuzz inverts
@@ -1804,14 +1856,14 @@ void LVFreeTypeFace::shapeText(const lChar32* text, int len, hb_script_t script,
         // looks more natural (like it happens when LTR).
         // But hb_buffer_reverse_clusters() is required to have the clusters
         // ordered as our text indices, so we can map them back to our text.
-        hb_buffer_reverse_clusters(_hb_buffer);
+        hb_buffer_reverse_clusters(buffer);
     }
 }
 
-void LVFreeTypeFace::takeGlyphs(std::vector<LVShapedWords::Glyph>& glyphs, int len) {
-    const unsigned int count = hb_buffer_get_length(_hb_buffer);
-    const hb_glyph_info_t* info = hb_buffer_get_glyph_infos(_hb_buffer, 0);
-    const hb_glyph_position_t* pos = hb_buffer_get_glyph_positions(_hb_buffer, 0);
+void LVFreeTypeFace::takeGlyphs(hb_buffer_t* buffer, std::vector<LVShapedWords::Glyph>& glyphs, int len) {
+    const unsigned int count = hb_buffer_get_length(buffer);
+    const hb_glyph_info_t* info = hb_buffer_get_glyph_infos(buffer, 0);
+    const hb_glyph_position_t* pos = hb_buffer_get_glyph_positions(buffer, 0);
     for (unsigned int i = 0; i < count && (int)info[i].cluster < len; i++) {
         LVShapedWords::Glyph glyph;
         glyph.advance = pos[i].x_advance;
@@ -1823,15 +1875,9 @@ void LVFreeTypeFace::takeGlyphs(std::vector<LVShapedWords::Glyph>& glyphs, int l
     }
 }
 
-void LVFreeTypeFace::shapeWords(const lChar32* text, int len, hb_script_t script, hb_language_t language,
+void LVFreeTypeFace::shapeWords(MeasureScratch& scratch, const lChar32* text, int len, hb_script_t script, hb_language_t language,
                                 lChar32 def_char, bool hasFallback) {
-    if (_shaped_def_char != def_char || _shaped_with_fallback != hasFallback) {
-        // Letters that the font doesn't have were replaced with others
-        _shaped_words.clear();
-        _shaped_words.isUsable(_hb_font, _hb_features.ptr(), _hb_features.length());
-        _shaped_def_char = def_char;
-        _shaped_with_fallback = hasFallback;
-    }
+    std::vector<LVShapedWords::Glyph>& shaped = scratch.glyphs;
     int end;
     for (int pos = 0; pos < len; pos = end) {
         end = LVShapedWords::wordEnd(text, len, pos);
@@ -1839,21 +1885,39 @@ void LVFreeTypeFace::shapeWords(const lChar32* text, int len, hb_script_t script
         const LVShapedWords::Glyph* glyphs;
         int count;
         if (!_shaped_words.find(text + pos, end - pos, spaceFollows, script, language, glyphs, count)) {
-            shapeText(text + pos, end - pos + (spaceFollows ? 1 : 0), script, language, def_char, hasFallback, LFNT_HINT_DIRECTION_KNOWN);
-            _word_glyphs.clear();
-            takeGlyphs(_word_glyphs, end - pos);
-            _shaped_words.add(text + pos, end - pos, spaceFollows, script, language, _word_glyphs);
-            glyphs = _word_glyphs.data();
-            count = (int)_word_glyphs.size();
+            shapeText(scratch.buffer, text + pos, end - pos + (spaceFollows ? 1 : 0), script, language, def_char, hasFallback, LFNT_HINT_DIRECTION_KNOWN);
+            scratch.word.clear();
+            takeGlyphs(scratch.buffer, scratch.word, end - pos);
+            if (!LVFontThreads::hasGivenUp())
+                _shaped_words.add(text + pos, end - pos, spaceFollows, script, language, scratch.word);
+            glyphs = scratch.word.data();
+            count = (int)scratch.word.size();
         }
+        const size_t from = shaped.size();
+        shaped.resize(from + count);
+        LVShapedWords::Glyph* to = shaped.data() + from;
         for (int i = 0; i < count; i++) {
-            _shaped_glyphs.push_back(glyphs[i]);
-            _shaped_glyphs.back().cluster += pos;
+            to[i] = glyphs[i];
+            to[i].cluster += pos;
         }
     }
 }
 
 #endif // USE_HARFBUZZ == 1
+
+bool LVFreeTypeFace::prepareForThreads() {
+#if USE_HARFBUZZ == 1
+    if (_face == NULL || _shapingMode != SHAPING_MODE_HARFBUZZ)
+        return false;
+    const bool hasFallback = getFallbackFont(0) != NULL;
+    return !_shaped_words.isUsable(_hb_font, _hb_features.ptr(), _hb_features.length(), '?', hasFallback) || !_shaped_words.hasToCheck();
+#else
+    return false;
+#endif
+}
+
+/// Where the text that this thread measured last ends: 1/64 pixels to add to its width
+static thread_local lInt32 t_measuredRest = 0;
 
 lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                                     int len,
@@ -1864,7 +1928,13 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                                     int letter_spacing,
                                     bool allow_hyphenation,
                                     lUInt32 hints, lUInt32 fallbackPassMask) {
+#if USE_HARFBUZZ == 1
+    // With words that are known, several threads can measure at the same time
+    CRGuard fontGuard(_shapingMode == SHAPING_MODE_HARFBUZZ ? NULL : _fontMutex);
+    CR_UNUSED(fontGuard);
+#else
     FONT_GUARD
+#endif
     if (len <= 0 || _face == NULL)
         return 0;
     LVFont* fallbackFont = getFallbackFont(fallbackPassMask);
@@ -1910,36 +1980,43 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
         // Text of a simple alphabet is put together from words that were shaped before, see LVShapedWords
         const hb_language_t language = lang_cfg ? lang_cfg->getHBLanguage() : HB_LANGUAGE_INVALID;
         const bool isRightToLeft = (hints & LFNT_HINT_DIRECTION_KNOWN) && (hints & LFNT_HINT_DIRECTION_IS_RTL);
+        const bool hasFallback = fallbackFont != NULL;
+        MeasureScratchUse use;
+        MeasureScratch& scratch = use.scratch;
+        scratch.glyphs.clear();
         hb_script_t script;
-        bool byWords = !isRightToLeft && LVShapedWords::isSimple(text, len, script)
-                       && _shaped_words.isUsable(_hb_font, _hb_features.ptr(), _hb_features.length());
-        _shaped_glyphs.clear();
+        // (isUsable() is asked in any case, because shapeText() needs the font it makes)
+        bool byWords = _shaped_words.isUsable(_hb_font, _hb_features.ptr(), _hb_features.length(), def_char, hasFallback)
+                       && !isRightToLeft && LVShapedWords::isSimple(text, len, script);
+        // Only the thread of the document compares both ways, so that it is the same text each time the book is laid out
+        if (byWords && _shaped_words.hasToCheck() && LVFontThreads::isOther())
+            byWords = false;
         if (byWords) {
-            shapeWords(text, len, script, language, def_char, fallbackFont != NULL);
+            shapeWords(scratch, text, len, script, language, def_char, hasFallback);
             if (_shaped_words.hasToCheck() && LVShapedWords::wordEnd(text, len, 0) < len) {
-                shapeText(text, len, HB_SCRIPT_INVALID, language, def_char, fallbackFont != NULL, hints);
-                _word_glyphs.clear();
-                takeGlyphs(_word_glyphs, len);
-                byWords = _word_glyphs == _shaped_glyphs;
+                shapeText(scratch.buffer, text, len, HB_SCRIPT_INVALID, language, def_char, hasFallback, hints);
+                scratch.word.clear();
+                takeGlyphs(scratch.buffer, scratch.word, len);
+                byWords = scratch.word == scratch.glyphs;
                 _shaped_words.checked(byWords);
                 if (!byWords)
-                    _shaped_glyphs = _word_glyphs;
+                    scratch.glyphs = scratch.word;
             }
         } else {
-            shapeText(text, len, HB_SCRIPT_INVALID, language, def_char, fallbackFont != NULL, hints);
-            takeGlyphs(_shaped_glyphs, len);
+            shapeText(scratch.buffer, text, len, HB_SCRIPT_INVALID, language, def_char, hasFallback, hints);
+            takeGlyphs(scratch.buffer, scratch.glyphs, len);
             // Some additional care might need to be taken, see:
             //   https://www.w3.org/TR/css-text-3/#letter-spacing-property
             // Don't apply letter-spacing if the script is cursive
-            if (letter_spacing_w != 0 && isHBScriptCursive(hb_buffer_get_script(_hb_buffer)))
+            if (letter_spacing_w != 0 && isHBScriptCursive(hb_buffer_get_script(scratch.buffer)))
                 letter_spacing_w = 0;
         }
         // todo: if letter_spacing, ligatures should be disabled (-liga, -clig)
         // todo: letter-spacing must not be applied at the beginning or at the end of a line
         // todo: it should be applied half-before/half-after each grapheme
         // cf in *some* minikin repositories: libs/minikin/Layout.cpp
-        const unsigned int glyph_count = (unsigned int)_shaped_glyphs.size();
-        const LVShapedWords::Glyph* glyphs = _shaped_glyphs.data();
+        const unsigned int glyph_count = (unsigned int)scratch.glyphs.size();
+        const LVShapedWords::Glyph* glyphs = scratch.glyphs.data();
 
 #ifdef DEBUG_MEASURE_TEXT
         printf("MTHB >>> measureText %x len %d is_rtl=%d [%s]\n", text, len, isRightToLeft, _faceName.c_str());
@@ -2142,7 +2219,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
             }
         }
 
-        _measured_rest = pen.rest();
+        t_measuredRest = pen.rest();
 
         // i is used below to "fill props for rest of chars", so make it accurate
         i = lastFitChar;
@@ -2204,7 +2281,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                 lastFitChar = i + 1;
             }
         }
-        _measured_rest = pen.rest();
+        t_measuredRest = pen.rest();
     } else {
 #endif // USE_HARFBUZZ==1 \
     // Simple FreeType text rendering
@@ -2293,8 +2370,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
 
     // find last word
     if (allow_hyphenation) {
-        if (!_hyphen_width)
-            _hyphen_width = getCharWidth(UNICODE_SOFT_HYPHEN_CODE);
+        const int _hyphen_width = getHyphenWidth();
         if (lastFitChar > 3) {
             int hwStart, hwEnd;
             bool hasRtl;
@@ -2528,13 +2604,15 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyphByIndex(lUInt32 index, int place) 
 int LVFreeTypeFace::getCharWidth(lChar32 ch, lChar32 def_char) {
     lUInt16 w = _wcache.get(ch);
     if (w == CACHED_UNSIGNED_METRIC_NOT_SET) {
+        FONT_GUARD
         glyph_info_t glyph;
         if (getGlyphInfo(ch, &glyph, def_char)) {
             w = glyph.width;
         } else {
             w = 0;
         }
-        _wcache.put(ch, w);
+        if (!LVFontThreads::hasGivenUp())
+            _wcache.put(ch, w);
     }
     return (int)w;
 }
@@ -2544,13 +2622,15 @@ int LVFreeTypeFace::getLeftSideBearing(lChar32 ch, bool negative_only, bool ital
         return 0;
     lInt16 b = _lsbcache.get(ch);
     if (b == CACHED_SIGNED_METRIC_NOT_SET) {
+        FONT_GUARD
         glyph_info_t glyph;
         if (getGlyphInfo(ch, &glyph, '?')) {
             b = glyph.originX;
         } else {
             b = 0;
         }
-        _lsbcache.put(ch, b);
+        if (!LVFontThreads::hasGivenUp())
+            _lsbcache.put(ch, b);
     }
     if (negative_only && b >= 0)
         return 0;
@@ -2562,13 +2642,15 @@ int LVFreeTypeFace::getRightSideBearing(lChar32 ch, bool negative_only, bool ita
         return 0;
     lInt16 b = _rsbcache.get(ch);
     if (b == CACHED_SIGNED_METRIC_NOT_SET) {
+        FONT_GUARD
         glyph_info_t glyph;
         if (getGlyphInfo(ch, &glyph, '?')) {
             b = glyph.rsb;
         } else {
             b = 0;
         }
-        _rsbcache.put(ch, b);
+        if (!LVFontThreads::hasGivenUp())
+            _rsbcache.put(ch, b);
     }
     if (negative_only && b >= 0)
         return 0;
@@ -2942,16 +3024,15 @@ bool LVFreeTypeFace::hasOTMathSupport() const {
 
 bool LVFreeTypeFace::measureFine(const lChar32* text, int len, lInt32& width, TextLangCfg* lang_cfg,
                                  int letter_spacing, lUInt32 hints) {
-    FONT_GUARD
 #if USE_HARFBUZZ == 1
     if (len <= 0 || len > MAX_FINE_WORD || !hasFinePositions() || _shapingMode == SHAPING_MODE_FREETYPE)
         return false;
     lUInt16 widths[MAX_FINE_WORD];
     lUInt8 flags[MAX_FINE_WORD];
-    _measured_rest = 0;
+    t_measuredRest = 0;
     if (measureText(text, len, widths, flags, 0x7FFF, '?', lang_cfg, letter_spacing, false, hints) != len)
         return false;
-    width = widths[len - 1] * 64 + _measured_rest;
+    width = widths[len - 1] * 64 + t_measuredRest;
     return true;
 #else
     return false;

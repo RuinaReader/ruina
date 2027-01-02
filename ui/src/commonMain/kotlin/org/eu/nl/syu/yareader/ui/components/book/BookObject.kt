@@ -97,11 +97,14 @@ object BookLooks {
 
     fun clear() {
         extras.clear()
-        ready.clear()
+        clearPictures()
     }
 
+    /** Keeps what takes long to work out and is small. */
+    fun clearPictures() = ready.clear()
+
     private fun key(book: BookInfo) =
-        "${book.id ?: 0}|${book.fileInfo.pathNameWA ?: book.fileInfo.fileName}|${book.fileInfo.modificationTime}|${book.title}"
+        "${book.id ?: 0}|${book.fileInfo.pathNameWA ?: book.fileInfo.fileName}|${book.fileInfo.modificationTime}|${book.title}|${book.isOnlyListed}"
 
     fun cached(book: BookInfo, width: Int): BookLook? = cachedPicture(key(book), width)
 
@@ -149,7 +152,7 @@ object BookLooks {
 
 @Composable
 fun rememberBookLook(book: BookInfo, covers: BookCovers?, widthPx: Int): State<BookLook?> =
-    produceState(BookLooks.cached(book, widthPx), book.id, book.fileInfo.pathNameWA, book.title, covers, widthPx) {
+    produceState(BookLooks.cached(book, widthPx), book.id, book.fileInfo.pathNameWA, book.title, book.isOnlyListed, covers, widthPx) {
         value = BookLooks.cached(book, widthPx) ?: covers?.let { BookLooks.load(book, it, widthPx) }
     }
 

@@ -25,6 +25,7 @@ import org.eu.nl.syu.yareader.backup.ReadingHistoryEntry
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.image.CoverSize
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -44,6 +45,10 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
     // Only for the queue
     private var books: DBWrapper? = null
 
+    /** For any thread. */
+    @Volatile
+    private var platform: LibraryPlatform? = null
+
     @Volatile
     var isOpen = false
         private set
@@ -56,7 +61,7 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
     init {
         queue.post {
             try {
-                books = open()
+                books = open().also { platform = it.platform }
                 isOpen = true
             } catch (e: Exception) {
                 log.error("Failed to open database", e)
@@ -123,14 +128,14 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
      * @param callback gets for each book, in the same order, whether it is saved
      */
     fun saveNewBooks(books: List<Pair<BookInfo, ByteArray?>>, callback: (List<Boolean>) -> Unit) {
-        ask("saveNewBooks", books.map { false }, callback) { library ->
-            val infos = books.map { it.first }
-            // Not by looking them up in the answer: a book is another key once it is saved
-            val isSaved = library.saveBookInfos(infos).values.toList().takeIf { it.size == books.size } ?: infos.map { library.saveBookInfo(it) }
-            for ((index, book) in books.withIndex()) if (isSaved[index] && book.second != null) library.saveBookCoverData(book.first, book.second)
-            isSaved
-        }
+        ask("saveNewBooks", books.map { false }, callback) { it.saveNewBooks(books) }
     }
+
+    /**
+     * A cover as it is going to be stored. Saving one does this too, but then all others have to wait for it: here it is
+     * done on the thread that calls.
+     */
+    fun limitCover(data: ByteArray): ByteArray = platform?.let { CoverSize.limit(data, it::shrinkCover) } ?: data
 
     /**
      * Find books by fingerprint or by book metadata (if fingerprint not specified)
@@ -170,6 +175,37 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
      */
     fun loadBookPaths(callback: (Set<String>) -> Unit) {
         ask("loadBookPaths", emptySet(), callback) { it.loadBookPaths() }
+    }
+
+    /** See [DBWrapper.loadKnownFiles]. null if it can't be read */
+    fun loadKnownFiles(callback: (List<KnownFile>?) -> Unit) {
+        ask("loadKnownFiles", null, callback) { it.loadKnownFiles() }
+    }
+
+    fun loadRefusedFiles(callback: (Map<String, Long>) -> Unit) {
+        ask("loadRefusedFiles", emptyMap(), callback) { it.loadRefusedFiles() }
+    }
+
+    fun loadFingerprints(callback: (Set<String>?) -> Unit) {
+        ask("loadFingerprints", null, callback) { it.loadFingerprints() }
+    }
+
+    /** See [DBWrapper.listFiles]. */
+    fun listFiles(files: List<FileInfo>, callback: ((Int) -> Unit)? = null) {
+        ask("listFiles", 0, callback) { it.listFiles(files) }
+    }
+
+    /** See [DBWrapper.forgetListedFiles]. */
+    fun forgetListedFiles(refused: Map<String, Long>?, callback: ((Int) -> Unit)? = null) {
+        ask("forgetListedFiles", 0, callback) { it.forgetListedFiles(refused) }
+    }
+
+    /** See [DBWrapper.rememberLibraryFolder]. */
+    fun rememberLibraryFolder(folder: String) = ask("rememberLibraryFolder", Unit, null) { it.rememberLibraryFolder(folder) }
+
+    /** See [DBWrapper.useLibraryFolder]. */
+    fun useLibraryFolder(folder: String, callback: ((Boolean) -> Unit)? = null) {
+        ask("useLibraryFolder", false, callback) { it.useLibraryFolder(folder) }
     }
 
     fun loadMissingBooks(callback: (Collection<BookInfo>?) -> Unit) {
@@ -334,6 +370,7 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
      * Load filtered book list (with bookmarks)
      * @param sorting book sorting attribute
      * @param filters book filters collection
+     * @param withLeft also those that are not shown since the user has chosen another library folder
      * @param callback callback to run at the end of the search
      *
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be empty.
@@ -341,9 +378,10 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
     fun loadBookList(
         sorting: BooksSorting,
         filters: BookFilters,
+        withLeft: Boolean = false,
         callback: (Collection<BookInfo>?) -> Unit
     ) {
-        ask("loadBookList", null, callback) { it.loadBookList(sorting, filters) }
+        ask("loadBookList", null, callback) { it.loadBookList(sorting, filters, withLeft) }
     }
 
     /**

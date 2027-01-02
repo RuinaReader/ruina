@@ -24,6 +24,7 @@
  */
 
 #include "crengine-ng-binding.h"
+#include "epubdetails.h"
 
 #include <crhyphman.h>
 #include <crlocaledata.h>
@@ -31,6 +32,7 @@
 #include <ldomdoccache.h>
 #include <lvcontaineriteminfo.h>
 #include <lvdocview.h>
+#include <lvfasthash.h>
 #include <lvfnt.h>
 #include <lvfntman.h>
 #include <lvgraydrawbuf.h>
@@ -38,6 +40,12 @@
 #include <lvtinydom_common.h>
 
 #include <cstdio>
+#include <fcntl.h>
+#include <new>
+#include <string>
+#include <type_traits>
+#include <unistd.h>
+#include <vector>
 
 #ifdef CR_HAS_POPPLER
 #include "lvpdfview.h"
@@ -443,6 +451,139 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getArchiveItems_1native(
     }
   }
   return jarray;
+}
+
+/// Not with CRJNIEnv: this must not touch the strings of the engine, see readDetails_native()
+static jstring javaString(JNIEnv *env, const std::string &utf8) {
+  std::vector<jchar> chars;
+  chars.reserve(utf8.size() + 1);
+  for (size_t i = 0; i < utf8.size();) {
+    const auto c = (unsigned char)utf8[i];
+    const int more = c < 0x80 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
+    lUInt32 code = more == 0 ? c : c & (0x3F >> more);
+    for (int k = 1; k <= more; k++)
+      code = code << 6 | ((unsigned char)utf8[i + k] & 0x3F);
+    if (code < 0x10000) {
+      chars.push_back((jchar)code);
+    } else {
+      chars.push_back((jchar)(0xD800 + ((code - 0x10000) >> 10)));
+      chars.push_back((jchar)(0xDC00 + ((code - 0x10000) & 0x3FF)));
+    }
+    i += more + 1;
+  }
+  return env->NewString(chars.data(), (jsize)chars.size());
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    readDetails_native
+ * Signature: (Ljava/lang/String;IZ[Ljava/lang/String;[J)[B
+ *
+ * The only one that many threads may call at once, and the only one that does not use the engine: its strings are not made for
+ * that.
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_readDetails_1native(
+    JNIEnv *env, jclass, jstring jpath, jint descriptor, jboolean withHash, jobjectArray texts, jlongArray numbers) {
+  int file = descriptor;
+  if (jpath != nullptr) {
+    // (Java writes a few characters in a way of its own here. Then the file isn't found, and the engine reads it)
+    const char *path = env->GetStringUTFChars(jpath, nullptr);
+    if (path == nullptr)
+      return nullptr;
+    file = open(path, O_RDONLY | O_CLOEXEC);
+    env->ReleaseStringUTFChars(jpath, path);
+  }
+  if (file < 0)
+    return nullptr;
+  EpubDetails details;
+  bool isRead = false;
+  try {
+    isRead = readEpubDetails(file, withHash, details);
+  } catch (const std::bad_alloc &) {
+    // The engine may manage with less
+  }
+  if (jpath != nullptr)
+    close(file);
+  if (!isRead)
+    return nullptr;
+  const std::string *values[] = {&details.title, &details.authors, &details.series, &details.language, &details.keywords, &details.description, &details.hash};
+  for (jsize i = 0; i < 7; i++) {
+    jstring text = javaString(env, *values[i]);
+    if (text == nullptr)
+      return nullptr;
+    env->SetObjectArrayElement(texts, i, text);
+    env->DeleteLocalRef(text);
+  }
+  const jlong both[] = {(jlong)details.seriesNumber, (jlong)details.size};
+  env->SetLongArrayRegion(numbers, 0, 2, both);
+  jbyteArray cover = env->NewByteArray((jsize)details.cover.size());
+  if (cover != nullptr)
+    env->SetByteArrayRegion(cover, 0, (jsize)details.cover.size(), (const jbyte *)details.cover.data());
+  return cover;
+}
+
+// A hash that is being calculated lives in an array of Java, so that nobody has to release it
+static_assert(std::is_trivially_copyable<LVFastSha256>::value, "it is copied");
+
+static LVFastSha256 readHash(JNIEnv *env, jbyteArray state) {
+  LVFastSha256 hash;
+  if (env->GetArrayLength(state) == (jsize)sizeof(hash))
+    env->GetByteArrayRegion(state, 0, sizeof(hash), (jbyte *)&hash);
+  return hash;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    startHash_native
+ * Signature: ()[B
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_startHash_1native(JNIEnv *env, jclass) {
+  if (!LVFastSha256::isSupported())
+    return nullptr;
+  const LVFastSha256 hash;
+  jbyteArray state = env->NewByteArray(sizeof(hash));
+  if (state != nullptr)
+    env->SetByteArrayRegion(state, 0, sizeof(hash), (const jbyte *)&hash);
+  return state;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    updateHash_native
+ * Signature: ([B[BII)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_updateHash_1native(
+    JNIEnv *env, jclass, jbyteArray state, jbyteArray data, jint offset, jint length) {
+  LVFastSha256 hash = readHash(env, state);
+  uint8_t part[16 * 1024];
+  while (length > 0) {
+    const jint count = length < (jint)sizeof(part) ? length : (jint)sizeof(part);
+    env->GetByteArrayRegion(data, offset, count, (jbyte *)part);
+    if (env->ExceptionCheck())
+      return;
+    hash.update(part, (size_t)count);
+    offset += count;
+    length -= count;
+  }
+  env->SetByteArrayRegion(state, 0, sizeof(hash), (const jbyte *)&hash);
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    finishHash_native
+ * Signature: ([B)[B
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_finishHash_1native(JNIEnv *env, jclass, jbyteArray state) {
+  uint8_t digest[32];
+  readHash(env, state).finish(digest);
+  jbyteArray result = env->NewByteArray(sizeof(digest));
+  if (result != nullptr)
+    env->SetByteArrayRegion(result, 0, sizeof(digest), (const jbyte *)digest);
+  return result;
 }
 
 /*

@@ -45,14 +45,25 @@ static void rr_unlock(ldomNode* node) {
 RenderRectAccessor::RenderRectAccessor(ldomNode* node)
         : _node(node)
         , _modified(false)
-        , _dirty(false) {
+        , _dirty(false)
+        , _temporary(false) {
 #ifdef DEBUG_RENDER_RECT_ACCESS
     rr_lock(_node);
 #endif
     _node->getRenderData(*this);
 }
 
+RenderRectAccessor::RenderRectAccessor(ldomNode* node, Use)
+        : _node(node)
+        , _modified(false)
+        , _dirty(false)
+        , _temporary(true) {
+    lvdomElementFormatRec::clear();
+}
+
 RenderRectAccessor::~RenderRectAccessor() {
+    if (_temporary)
+        return;
     if (_modified)
         _node->setRenderData(*this);
 #ifdef DEBUG_RENDER_RECT_ACCESS

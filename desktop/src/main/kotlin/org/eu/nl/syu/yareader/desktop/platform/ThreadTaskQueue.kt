@@ -18,8 +18,8 @@
 
 package org.eu.nl.syu.yareader.desktop.platform
 
-import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.eu.nl.syu.yareader.core.Cancellable
@@ -37,13 +37,16 @@ class ThreadTaskQueue(name: String) : TaskQueue {
 
     private fun run() {
         ofThread.set(this)
-        while (true) {
-            val task = tasks.take()
-            try {
-                task()
-            } catch (e: Throwable) {
-                log.error("a task of '${Thread.currentThread().name}' has failed", e)
-            }
+        while (true) runNext()
+    }
+
+    /** In a function of its own, which forgets the task. In the loop, it would be kept until there is another one. */
+    private fun runNext() {
+        val task = tasks.take()
+        try {
+            task()
+        } catch (e: Throwable) {
+            log.error("a task of '${Thread.currentThread().name}' has failed", e)
         }
     }
 
@@ -59,7 +62,10 @@ class ThreadTaskQueue(name: String) : TaskQueue {
         private val log = SRLog.create("queue")
         private const val STACK_SIZE = 16L * 1024 * 1024
         private val ofThread = ThreadLocal<TaskQueue>()
-        private val clock = Executors.newSingleThreadScheduledExecutor { Thread(it, "delays").apply { isDaemon = true } }
+        private val clock = ScheduledThreadPoolExecutor(1) { Thread(it, "delays").apply { isDaemon = true } }.apply {
+            // Otherwise it keeps what was cancelled until its time has come
+            removeOnCancelPolicy = true
+        }
 
         /** The queue whose thread is running this. */
         fun current(): TaskQueue? = ofThread.get()
